@@ -58,8 +58,6 @@ server {
 	server_name ${SITE_ADDRESS};
 	include /etc/nginx/certificate.conf;
 	ssl_session_cache shared:tls:5m;
-	# Lower levels would write addresses of pages and people to the log.
-	error_log /dev/stderr crit;
 
 	client_max_body_size 25m;
 	gzip on;
