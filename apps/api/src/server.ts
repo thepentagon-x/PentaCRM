@@ -6,7 +6,9 @@ import { connectors } from '@pentacrm/connectors';
 import { createDb } from '@pentacrm/database';
 import { Redis } from 'ioredis';
 import { createTransport } from 'nodemailer';
+import { Server } from 'node:net';
 import path from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { buildApp } from './app';
 
 const config = loadConfig();
@@ -36,6 +38,12 @@ redis.on('error', (err) => app.log.error({ err: err.message }, 'redis error'));
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, async () => {
     app.log.info({ signal }, 'shutting down');
+    // Closing the HTTP server cuts connections that have not sent their request yet. So it first only stops taking
+    // new ones, and those that are open get a moment to finish.
+    await Promise.race([
+      new Promise<void>((resolve) => Server.prototype.close.call(app.server, () => resolve())),
+      setTimeout(1000),
+    ]);
     await app.close();
     await Promise.allSettled([db.$disconnect(), redis.quit()]);
     process.exit(0);
