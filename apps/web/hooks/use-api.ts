@@ -1,6 +1,6 @@
 'use client';
 import type { Lookups, Me } from '@pentacrm/contracts';
-import type { Permission } from '@pentacrm/domain';
+import type { Permission } from '@pentacrm/domain/permissions';
 import { toast } from '@pentacrm/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError, type Query } from '@/lib/api';

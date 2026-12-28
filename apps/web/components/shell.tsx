@@ -1,6 +1,6 @@
 'use client';
 import type { Notification, Paged, SearchResult } from '@pentacrm/contracts';
-import type { Permission } from '@pentacrm/domain';
+import type { Permission } from '@pentacrm/domain/permissions';
 import {
   Avatar,
   Badge,

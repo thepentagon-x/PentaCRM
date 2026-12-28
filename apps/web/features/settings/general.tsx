@@ -1,0 +1,140 @@
+'use client';
+import type { WorkspaceSettings } from '@pentacrm/contracts';
+import { Button, ErrorState, Field, Input, Section, Select, SkeletonRows, Switch } from '@pentacrm/ui';
+import { useState } from 'react';
+import { useAction, useApi, useMe } from '@/hooks/use-api';
+import { api } from '@/lib/api';
+import { SettingsHeading } from './layout';
+
+export const fieldErrors = (error: { details?: Record<string, unknown> } | null) =>
+  (error?.details?.fields ?? {}) as Record<string, string>;
+
+export function GeneralPage() {
+  const { data, error, refetch } = useApi<WorkspaceSettings>('/settings');
+  if (error && !data) return <ErrorState message={error.message} onRetry={() => void refetch()} />;
+  return data ? <GeneralForm initial={data} /> : <SkeletonRows />;
+}
+
+function GeneralForm({ initial }: { initial: WorkspaceSettings }) {
+  const [form, setForm] = useState(initial);
+  const save = useAction(() => api('/settings', { method: 'PATCH', body: form }), { success: 'Settings saved' });
+  const errors = fieldErrors(save.error);
+  return (
+    <>
+      <SettingsHeading title="General" />
+      <form
+        className="grid max-w-lg gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        <Field label="Workspace name" error={errors.name}>
+          <Input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        </Field>
+        <Field
+          label="Currency"
+          error={errors.defaultCurrency}
+          hint="Used for new records and for totals. Existing amounts are not converted."
+        >
+          <Input
+            required
+            maxLength={3}
+            value={form.defaultCurrency}
+            onChange={(e) => setForm({ ...form, defaultCurrency: e.target.value.toUpperCase() })}
+          />
+        </Field>
+        <Field
+          label="Country"
+          error={errors.defaultCountry}
+          hint="Two letters, such as US. Phone numbers without a country code are read as numbers from here."
+        >
+          <Input
+            required
+            maxLength={2}
+            value={form.defaultCountry}
+            onChange={(e) => setForm({ ...form, defaultCountry: e.target.value.toUpperCase() })}
+          />
+        </Field>
+        <Field
+          label="Time zone"
+          error={errors.timezone}
+          hint="Decides when a day starts on the dashboard and in reports."
+        >
+          <Select value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })}>
+            {[...new Set(['UTC', form.timezone, ...Intl.supportedValuesOf('timeZone')])].map((tz) => (
+              <option key={tz}>{tz}</option>
+            ))}
+          </Select>
+        </Field>
+        <label className="flex items-start gap-3">
+          <Switch
+            checked={form.createLeadFromEmail}
+            onCheckedChange={(createLeadFromEmail) => setForm({ ...form, createLeadFromEmail })}
+          />
+          <span>
+            <span className="block font-medium">Create leads from incoming email</span>
+            <span className="text-muted">When someone new writes to a connected mailbox, add them as a lead.</span>
+          </span>
+        </label>
+        <Button type="submit" variant="primary" className="justify-self-start" disabled={save.isPending}>
+          Save settings
+        </Button>
+      </form>
+    </>
+  );
+}
+
+export function ProfilePage() {
+  const { data: me } = useMe();
+  const [currentPassword, setCurrent] = useState('');
+  const [newPassword, setNew] = useState('');
+  const change = useAction(
+    () => api('/auth/change-password', { method: 'POST', body: { currentPassword, newPassword } }),
+    {
+      success: 'Password changed. Other devices were signed out.',
+      onSuccess: () => {
+        setCurrent('');
+        setNew('');
+      },
+    },
+  );
+  if (!me) return <SkeletonRows />;
+  return (
+    <>
+      <SettingsHeading title={me.name} intro={`${me.email}. Your role is ${me.role.name}.`} />
+      <Section title="Change password" className="max-w-lg">
+        <form
+          className="grid gap-4 p-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            change.mutate();
+          }}
+        >
+          <Field label="Current password">
+            <Input
+              type="password"
+              autoComplete="current-password"
+              required
+              value={currentPassword}
+              onChange={(e) => setCurrent(e.target.value)}
+            />
+          </Field>
+          <Field label="New password" hint="At least 12 characters" error={fieldErrors(change.error).newPassword}>
+            <Input
+              type="password"
+              autoComplete="new-password"
+              minLength={12}
+              required
+              value={newPassword}
+              onChange={(e) => setNew(e.target.value)}
+            />
+          </Field>
+          <Button type="submit" variant="primary" className="justify-self-start" disabled={change.isPending}>
+            Change password
+          </Button>
+        </form>
+      </Section>
+    </>
+  );
+}

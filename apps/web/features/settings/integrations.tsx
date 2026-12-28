@@ -1,0 +1,374 @@
+'use client';
+import type { ConnectionStatus, Connector, Paged, WebhookEvent } from '@pentacrm/contracts';
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Confirm,
+  EmptyState,
+  ErrorState,
+  Field,
+  Input,
+  Section,
+  Select,
+  SkeletonRows,
+  toast,
+  type Tone,
+} from '@pentacrm/ui';
+import { ArrowLeft, Copy, Plug } from 'lucide-react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useState } from 'react';
+import { DataTable } from '@/components/data-table';
+import { Details } from '@/components/details';
+import { useAction, useApi, useCan } from '@/hooks/use-api';
+import { api } from '@/lib/api';
+import { dateTime, relative, titleCase } from '@/lib/format';
+import { fieldErrors } from './general';
+import { SettingsHeading } from './layout';
+
+const STATUS: Record<ConnectionStatus, { tone: Tone; label: string; text: string }> = {
+  NOT_CONFIGURED: { tone: 'gray', label: 'Not configured', text: 'Fill in the settings below to use it.' },
+  DEMO: { tone: 'amber', label: 'Demo', text: 'Uses a built-in simulator. Nothing is sent to the real service.' },
+  CONNECTED: { tone: 'green', label: 'Connected', text: 'The last check reached the service.' },
+  SYNCING: { tone: 'blue', label: 'Syncing', text: 'Fetching new data now.' },
+  ERROR: { tone: 'red', label: 'Error', text: 'The last check or sync failed.' },
+  DISCONNECTED: { tone: 'gray', label: 'Disconnected', text: 'Access was removed. Connect again to resume.' },
+};
+const statusOf = (c: Connector) => c.connection?.status ?? 'NOT_CONFIGURED';
+export const ConnectionBadge = ({ status }: { status: ConnectionStatus }) => (
+  <Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge>
+);
+const CATEGORIES = {
+  email: 'Email',
+  advertising: 'Advertising',
+  messaging: 'Messaging',
+  telephony: 'Phone calls',
+} as const;
+
+export function IntegrationsPage() {
+  const { data, error, refetch } = useApi<{ data: Connector[] }>('/connectors');
+  if (error && !data) return <ErrorState message={error.message} onRetry={() => void refetch()} />;
+  return (
+    <>
+      <SettingsHeading title="Integrations" intro="Connect the services your team already uses." />
+      {!data ? (
+        <SkeletonRows />
+      ) : (
+        <div className="grid grid-cols-1 gap-4">
+          {(Object.keys(CATEGORIES) as (keyof typeof CATEGORIES)[]).map((category) => (
+            <Section key={category} title={CATEGORIES[category]}>
+              <ul>
+                {data.data
+                  .filter((c) => c.category === category)
+                  .map((c) => (
+                    <li key={c.key} className="border-b last:border-b-0">
+                      <Link
+                        href={`/settings/integrations/${c.key}`}
+                        className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-shell"
+                      >
+                        <Plug className="size-4 text-muted" />
+                        <span className="min-w-0 flex-1 basis-60">
+                          <span className="block font-medium">{c.name}</span>
+                          <span className="block text-muted">{c.description}</span>
+                          {statusOf(c) === 'ERROR' && c.connection?.lastError && (
+                            <span className="block text-danger">{c.connection.lastError}</span>
+                          )}
+                        </span>
+                        <span className="text-[13px] text-muted">
+                          {c.connection?.lastSyncAt && `Synced ${relative(c.connection.lastSyncAt)}`}
+                        </span>
+                        <ConnectionBadge status={statusOf(c)} />
+                      </Link>
+                    </li>
+                  ))}
+              </ul>
+            </Section>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+export function ConnectorPage({ connectorKey }: { connectorKey: string }) {
+  const can = useCan();
+  const failed = useSearchParams().get('error');
+  const {
+    data: c,
+    error,
+    refetch,
+  } = useApi<Connector>(`/connectors/${connectorKey}`, undefined, { refetchInterval: 15_000 });
+  const [confirm, setConfirm] = useState(false);
+  const act = (name: string, success: string) => ({
+    run: () => api(`/connectors/${connectorKey}/${name}`, { method: 'POST' }),
+    success,
+  });
+  const connect = useAction(() => api<{ url: string }>(`/connectors/${connectorKey}/connect`, { method: 'POST' }), {
+    onSuccess: ({ url }) => window.location.assign(url),
+  });
+  const check = useAction(act('check', '').run, { success: 'The service answered' });
+  const sync = useAction(act('sync', '').run, { success: 'Sync started' });
+  const disconnect = useAction(act('disconnect', '').run, { success: 'Disconnected' });
+  if (error && !c) return <ErrorState message={error.message} onRetry={() => void refetch()} />;
+  if (!c) return <SkeletonRows />;
+  const status = statusOf(c);
+  const manage = c.scope === 'user' || can('connectors.manage');
+  const live = status === 'CONNECTED' || status === 'SYNCING' || status === 'ERROR' || status === 'DEMO';
+  return (
+    <div className="grid grid-cols-1 gap-4">
+      <Link href="/settings/integrations" className="flex items-center gap-1 text-muted hover:text-ink">
+        <ArrowLeft className="size-4" /> Integrations
+      </Link>
+      <SettingsHeading
+        title={c.name}
+        intro={c.description}
+        action={
+          manage && (
+            <div className="flex flex-wrap gap-2">
+              {live && (
+                <Button disabled={check.isPending} onClick={() => check.mutate()}>
+                  Check now
+                </Button>
+              )}
+              {live && c.capabilities.includes('sync') && (
+                <Button disabled={sync.isPending || status === 'SYNCING'} onClick={() => sync.mutate()}>
+                  Sync now
+                </Button>
+              )}
+              {c.auth === 'oauth2' && status !== 'NOT_CONFIGURED' && (
+                <Button variant="primary" disabled={connect.isPending} onClick={() => connect.mutate()}>
+                  {status === 'DEMO' || status === 'DISCONNECTED' ? 'Connect' : 'Connect again'}
+                </Button>
+              )}
+              {live && <Button onClick={() => setConfirm(true)}>Disconnect</Button>}
+            </div>
+          )
+        }
+      />
+      {failed && (
+        <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-danger">
+          The connection was not completed. Try again, and accept the requested access.
+        </p>
+      )}
+      <Section title="Status">
+        <Details
+          rows={[
+            [
+              'State',
+              <span key="s" className="flex flex-wrap items-center gap-2">
+                <ConnectionBadge status={status} /> {STATUS[status].text}
+              </span>,
+            ],
+            ...(c.connection?.lastError
+              ? [
+                  [
+                    'Problem',
+                    <span key="e" className="text-danger">
+                      {c.connection.lastError}
+                    </span>,
+                  ] as [string, React.ReactNode],
+                ]
+              : []),
+            ['Account', c.connection?.accountLabel],
+            ['Last checked', c.connection?.lastHealthCheckAt && dateTime(c.connection.lastHealthCheckAt)],
+            ['Last synced', c.connection?.lastSyncAt && dateTime(c.connection.lastSyncAt)],
+            ['Access expires', c.connection?.authExpiresAt && dateTime(c.connection.authExpiresAt)],
+            ['Version', c.version],
+          ]}
+        />
+      </Section>
+      {c.webhookUrl && (
+        <Section title="Webhook address">
+          <div className="grid gap-2 p-4">
+            <p className="text-muted">Paste this into the service so it can send you new events.</p>
+            <CopyLine label="Webhook address" value={c.webhookUrl} />
+          </div>
+        </Section>
+      )}
+      {c.configFields.length > 0 && manage && <ConfigForm key={c.connection?.id ?? 'new'} connector={c} />}
+      {c.capabilities.includes('webhooks') && can('connectors.manage') && <Events connectorKey={c.key} />}
+      <Confirm
+        open={confirm}
+        onOpenChange={setConfirm}
+        title={`Disconnect ${c.name}?`}
+        description="Stored access is erased and syncing stops. Records already in the CRM stay."
+        action="Disconnect"
+        danger
+        onConfirm={() => disconnect.mutate()}
+      />
+    </div>
+  );
+}
+
+export function CopyLine({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex gap-2">
+      <Input readOnly aria-label={label} value={value} onFocus={(e) => e.target.select()} />
+      <Button onClick={() => void navigator.clipboard.writeText(value).then(() => toast.success('Copied'))}>
+        <Copy /> Copy
+      </Button>
+    </div>
+  );
+}
+
+function ConfigForm({ connector: c }: { connector: Connector }) {
+  const [config, setConfig] = useState<Record<string, string | number | boolean | null>>(() =>
+    Object.fromEntries(
+      c.configFields
+        .filter((f) => f.type !== 'secret')
+        .map((f) => [f.key, (c.connection?.config[f.key] as string | undefined) ?? null]),
+    ),
+  );
+  const [secrets, setSecrets] = useState<Record<string, string>>({});
+  const save = useAction(
+    () =>
+      api(`/connectors/${c.key}/config`, {
+        method: 'PUT',
+        body: { config, secrets: Object.fromEntries(Object.entries(secrets).filter(([, v]) => v)) },
+      }),
+    {
+      success: 'Settings saved',
+      onSuccess: () => setSecrets({}),
+    },
+  );
+  const errors = fieldErrors(save.error);
+  return (
+    <Section title="Settings">
+      <form
+        className="grid max-w-lg gap-4 p-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        {c.configFields.map((f) => {
+          const stored = c.connection?.secretsSet.includes(f.key);
+          const value = config[f.key];
+          if (f.type === 'boolean')
+            return (
+              <label key={f.key} className="flex items-start gap-2">
+                <Checkbox
+                  className="mt-0.5"
+                  checked={value === true}
+                  onCheckedChange={(v) => setConfig({ ...config, [f.key]: v === true })}
+                />
+                <span>
+                  {f.label}
+                  {f.help && <span className="block text-xs text-muted">{f.help}</span>}
+                </span>
+              </label>
+            );
+          return (
+            <Field key={f.key} label={f.label} required={f.required && !stored} error={errors[f.key]} hint={f.help}>
+              {f.type === 'select' ? (
+                <Select
+                  value={String(value ?? '')}
+                  onChange={(e) => setConfig({ ...config, [f.key]: e.target.value || null })}
+                >
+                  <option value="">Choose…</option>
+                  {f.options?.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </Select>
+              ) : f.type === 'secret' ? (
+                <Input
+                  type="password"
+                  autoComplete="off"
+                  placeholder={stored ? 'Saved. Type to replace it.' : ''}
+                  value={secrets[f.key] ?? ''}
+                  onChange={(e) => setSecrets({ ...secrets, [f.key]: e.target.value })}
+                />
+              ) : (
+                <Input
+                  type={f.type}
+                  value={String(value ?? '')}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      [f.key]:
+                        e.target.value === '' ? null : f.type === 'number' ? e.target.valueAsNumber : e.target.value,
+                    })
+                  }
+                />
+              )}
+            </Field>
+          );
+        })}
+        <Button type="submit" variant="primary" className="justify-self-start" disabled={save.isPending}>
+          Save settings
+        </Button>
+      </form>
+    </Section>
+  );
+}
+
+const EVENT_TONE = {
+  RECEIVED: 'gray',
+  PROCESSING: 'blue',
+  PROCESSED: 'green',
+  DUPLICATE: 'gray',
+  FAILED: 'red',
+} as const;
+function Events({ connectorKey }: { connectorKey: string }) {
+  const [page, setPage] = useState(1);
+  const { data, error } = useApi<Paged<WebhookEvent>>(
+    `/connectors/${connectorKey}/events`,
+    { page, pageSize: 10 },
+    { refetchInterval: 15_000 },
+  );
+  const replay = useAction((id: string) => api(`/webhook-events/${id}/replay`, { method: 'POST' }), {
+    success: 'Queued again',
+  });
+  return (
+    <Section title="Received events">
+      <DataTable
+        label="Received events"
+        rows={data?.data}
+        error={error}
+        empty={<EmptyState title="No events yet">Send a test from the service to see it here.</EmptyState>}
+        columns={[
+          { key: 'at', label: 'Received', cell: (e) => dateTime(e.receivedAt) },
+          {
+            key: 'status',
+            label: 'Result',
+            cell: (e) => (
+              <span className="flex gap-1">
+                <Badge tone={EVENT_TONE[e.status]}>{titleCase(e.status)}</Badge>
+                {e.isTest && <Badge tone="amber">Test</Badge>}
+              </span>
+            ),
+          },
+          {
+            key: 'detail',
+            label: 'Details',
+            cell: (e) =>
+              e.error ??
+              (e.resultLeadId ? (
+                <Link href={`/leads/${e.resultLeadId}`} className="text-accent hover:underline">
+                  Open lead
+                </Link>
+              ) : (
+                '–'
+              )),
+          },
+          { key: 'attempts', label: 'Attempts', align: 'right', cell: (e) => e.attempts },
+          {
+            key: 'actions',
+            label: '',
+            align: 'right',
+            cell: (e) =>
+              e.status === 'FAILED' && (
+                <Button size="sm" onClick={() => replay.mutate(e.id)}>
+                  Process again
+                </Button>
+              ),
+          },
+        ]}
+        paging={data && { ...data, onPage: setPage }}
+      />
+    </Section>
+  );
+}

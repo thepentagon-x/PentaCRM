@@ -1,6 +1,7 @@
 'use client';
 import type { EmailMessage, MailFolder, Paged, Thread, ThreadListItem } from '@pentacrm/contracts';
 import { Avatar, Badge, Button, EmptyState, ErrorState, Segmented, SkeletonRows, cn } from '@pentacrm/ui';
+import DOMPurify from 'dompurify';
 import { ArrowLeft, ChevronLeft, ChevronRight, Download, Inbox, MailOpen, Paperclip, Plus, Reply } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -276,9 +277,12 @@ export function ThreadPage({ id }: { id: string }) {
   );
 }
 
-/** Formatted mail is shown in a sandbox with no scripts and no remote content, so opening it tells the sender nothing. */
+/**
+ * Opening mail must tell the sender nothing. Cleaning removes tags that a content policy does not
+ * cover, such as preconnect links; the sandbox stops scripts and the policy stops remote content.
+ */
 const frame = (html: string) =>
-  `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><base target="_blank"><body style="font:14px sans-serif;margin:16px">${html}`;
+  `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><meta http-equiv="x-dns-prefetch-control" content="off"><base target="_blank"><body style="font:14px sans-serif;margin:16px">${DOMPurify.sanitize(html, { FORBID_TAGS: ['form', 'input', 'button', 'textarea', 'select'] })}`;
 function MessageBody({ message: m }: { message: EmailMessage }) {
   const [formatted, setFormatted] = useState(false);
   return (

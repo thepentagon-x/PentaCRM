@@ -278,7 +278,7 @@ function LeadCard({ lead: l }: { lead: LeadListItem }) {
       )}
       {l.followUpAt && (
         <p className="text-[13px] text-muted">
-          Follow up <FollowUp at={l.followUpAt} />
+          Follow-up: <FollowUp at={l.followUpAt} />
         </p>
       )}
       <div className="flex items-center gap-2 text-[13px] text-muted">

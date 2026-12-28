@@ -11,6 +11,10 @@ it('only returns to pages of this app', () => {
     '/\t/evil.example',
     'https://evil.example',
     'javascript:alert(1)',
+    '/.//evil.example',
+    '/x/..//evil.example',
+    '/%2e//evil.example',
+    '//[',
   ]) {
     expect(safeNext(bad)).toBe('/dashboard');
   }
