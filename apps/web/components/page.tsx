@@ -48,8 +48,10 @@ export function PageHeader({ title, meta, children }: { title: ReactNode; meta?:
         {Icon && <Icon aria-hidden className="hidden size-7 shrink-0 text-muted md:block" strokeWidth={1.6} />}
         <h1 className="min-w-0 truncate text-xl font-bold tracking-tight md:text-[1.75rem] md:leading-9">{title}</h1>
         {meta}
-        {page && page.href !== '/guide' && <GuideLink topic={page.guide} about={page.label.toLowerCase()} />}
-        {intro && <p className="w-full max-w-[70ch] text-muted md:order-last">{intro}</p>}
+        {page && !inSettings && page.href !== '/guide' && (
+          <GuideLink topic={page.guide} about={page.label.toLowerCase()} />
+        )}
+        {intro && <p className="w-full text-muted md:order-last">{intro}</p>}
         <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>
       </div>
     </header>

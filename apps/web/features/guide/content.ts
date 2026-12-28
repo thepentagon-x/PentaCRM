@@ -580,17 +580,31 @@ export const TOPICS: Topic[] = [
         permission: 'automations.manage',
         open: { href: '/automations/new', label: 'New automation' },
       },
+      {
+        id: 'automation-rights',
+        title: 'Who can build one',
+        text: 'You need to see every lead and be able to change records, because an automation does both. Steps that assign leads or call a webhook also need the permission to assign or to export.',
+        permission: 'automations.manage',
+      },
+      {
+        id: 'placeholders',
+        title: 'Put the name of the lead in a text',
+        points: [
+          '{{lead.fullName}}, {{lead.company}}, {{lead.email}} and {{lead.phone}} become the details of the lead.',
+          '{{owner.name}} becomes the name of the assigned person.',
+        ],
+      },
       { id: 'triggers', title: 'What can start one', points: Object.values(TRIGGERS).map((t) => `**${t}**`) },
       { id: 'steps', title: 'What it can do', points: Object.values(STEP_LABEL).map((t) => `**${t}**`) },
       {
         id: 'automation-runs',
         title: 'See what it did',
-        text: 'Open the automation. Each run shows its steps and what went wrong. **Try again from this step** continues a failed run without repeating what was done.',
+        text: 'Open the automation. Each run shows its steps and what went wrong. A step that fails is tried again by itself, five times in all. After that, **Try again from this step** continues without repeating what was done.',
       },
       {
         id: 'automation-email',
         title: 'Automatic email',
-        text: 'Mail leaves from the mailbox of the person the lead is assigned to, and only if they allowed it in **Your profile**.',
+        text: 'Mail leaves from the mailbox of the person the lead is assigned to, and only if they allowed it in **Your profile**. One automation writes to the same lead at most once in 24 hours.',
       },
       {
         id: 'automation-edit',
@@ -792,6 +806,15 @@ export const TOPICS: Topic[] = [
         tip: 'Put the same script without its form attribute on your other pages. It remembers which ad brought the visitor.',
         permission: 'forms.manage',
         open: { href: '/settings/forms', label: 'Open lead forms' },
+      },
+      {
+        id: 'hidden-values',
+        title: 'Hidden values and preview',
+        points: [
+          'A **Hidden value** is sent with every answer without the visitor seeing it, such as the name of the page.',
+          '**Preview** shows the form as visitors will see it.',
+        ],
+        permission: 'forms.manage',
       },
       {
         id: 'form-options',

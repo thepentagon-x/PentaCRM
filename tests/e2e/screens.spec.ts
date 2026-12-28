@@ -79,6 +79,13 @@ for (const screen of SCREENS) {
         main ? main.scrollWidth - main.clientWidth : 0,
       );
     });
+    const [title, intro] = [page.locator('header h1'), page.locator('header h1 ~ p')];
+    if (await intro.count()) {
+      const [above, below] = [await title.boundingBox(), await intro.boundingBox()];
+      expect(below?.y, 'the explanation is under the title').toBeGreaterThan(
+        (above?.y ?? 0) + (above?.height ?? 0) - 1,
+      );
+    }
     if (process.env.SHOTS) {
       await page.screenshot({
         path: `${process.env.SHOTS}/${info.project.name}${screen.replace(/[^a-z]+/gi, '-')}.png`,
