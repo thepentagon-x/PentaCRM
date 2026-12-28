@@ -1,0 +1,25 @@
+{
+  "name": "@pentacrm/application",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@pentacrm/auth": "workspace:*",
+    "@pentacrm/connector-sdk": "workspace:*",
+    "@pentacrm/contracts": "workspace:*",
+    "@pentacrm/database": "workspace:*",
+    "@pentacrm/domain": "workspace:*",
+    "bullmq": "6.9.3",
+    "exceljs": "4.4.0",
+    "ioredis": "6.2.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {}
+}
