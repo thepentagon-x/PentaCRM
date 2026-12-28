@@ -8,7 +8,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  SkeletonRows,
+  ErrorState,
   cn,
 } from '@pentacrm/ui';
 import { BookOpen, ChevronsUpDown, LogOut, Palette, Search, UserRound, X } from 'lucide-react';
@@ -22,12 +22,13 @@ import { logOut } from '@/lib/api';
 import { MENU } from '@/lib/pages';
 import { Logo } from './logo';
 import { OPEN_NAV } from './page';
+import { Preloader } from './preloader';
 
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const can = useCan();
-  const { data: me } = useMe();
+  const { data: me, error, refetch } = useMe();
   const [navOpen, setNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const unread = useApi<Paged<Notification>>(
@@ -58,7 +59,10 @@ export function Shell({ children }: { children: ReactNode }) {
     if (look) showAppearance(look);
   }, [look]);
 
-  if (!me) return <SkeletonRows />;
+  // Signed out: the page is already on its way to the login page.
+  if (!me && error && error.status !== 401)
+    return <ErrorState message={error.message} onRetry={() => void refetch()} />;
+  if (!me) return <Preloader />;
   return (
     <div className="flex h-dvh">
       <a
@@ -81,7 +85,7 @@ export function Shell({ children }: { children: ReactNode }) {
         )}
       >
         <div className="flex h-13 items-center gap-2 px-4">
-          <Logo className="size-5" />
+          <Logo className="w-6 shrink-0" outline={5} />
           <span className="truncate font-semibold">{me.workspace.name}</span>
           {me.workspace.demoMode && <Badge tone="amber">Demo</Badge>}
           <Button
