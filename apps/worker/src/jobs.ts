@@ -1,6 +1,14 @@
-import { runImport, sendReminders, type Deps } from '@pentacrm/application';
+import {
+  checkConnection,
+  runImport,
+  sendQueuedEmail,
+  sendReminders,
+  syncConnection,
+  type Deps,
+} from '@pentacrm/application';
+import { ProviderError } from '@pentacrm/connector-sdk';
 import type { Tx } from '@pentacrm/database';
-import { Queue, UnrecoverableError, Worker, type ConnectionOptions, type Job } from 'bullmq';
+import { Queue, UnrecoverableError, Worker, type ConnectionOptions, type Job, type JobsOptions } from 'bullmq';
 import type { Logger } from 'pino';
 
 export interface EventJob {
@@ -11,24 +19,36 @@ export interface EventJob {
   payload: unknown;
 }
 
-/** Which queue an event goes to. Events nobody handles yet are only marked as published. */
-const ROUTES: Record<string, 'imports' | undefined> = { 'import.requested': 'imports' };
-
-const RETRY = {
+const RETRY: JobsOptions = {
   attempts: 6,
-  backoff: { type: 'exponential', delay: 5_000 },
+  backoff: { type: 'custom' },
   removeOnComplete: { age: 24 * 3600 },
   // Failed jobs stay for a week, so they can be looked at and retried.
   removeOnFail: { age: 7 * 24 * 3600 },
 };
+/** Waits as long as the service asked for, otherwise longer each time. */
+const backoffStrategy = (attempt: number, _type?: string, error?: Error) =>
+  Math.max(5_000 * 2 ** (attempt - 1), (error instanceof ProviderError && error.details.retryAfterMs) || 0);
 
-/**
- * Moves events saved with their change from the database to the queues. If the worker stops halfway,
- * the same events are added again; the event ID is the job ID, so a queue takes each one once.
- */
+const QUEUES = ['imports', 'sync', 'outbound'] as const;
+type QueueName = (typeof QUEUES)[number];
+/** Which queue an event goes to. Events nobody handles yet are only marked as published. */
+const ROUTES: Record<string, QueueName | undefined> = {
+  'import.requested': 'imports',
+  'connector.sync': 'sync',
+  'email.queued': 'outbound',
+};
+/** The event ID is the job ID, so a queue takes each event once. */
+const jobOptions = (event: EventJob): JobsOptions =>
+  event.type === 'connector.sync'
+    ? // One sync at a time for each connection: while one waits or runs, asking again adds nothing.
+      { jobId: `sync-${event.entityId}`, attempts: 4, removeOnComplete: true, removeOnFail: true }
+    : { jobId: event.id };
+
+/** Moves events saved with their change from the database to the queues. Stopping halfway repeats, never loses. */
 export async function relayEvents(
   deps: Deps,
-  add: (queue: string, job: EventJob) => Promise<unknown>,
+  add: (queue: QueueName, job: EventJob) => Promise<unknown>,
 ): Promise<number> {
   return deps.db.$transaction(async (tx: Tx) => {
     const events = await tx.$queryRaw<EventJob[]>`
@@ -47,22 +67,86 @@ export async function relayEvents(
   });
 }
 
-export async function startJobs(deps: Deps, connection: ConnectionOptions, log: Logger, prefix = 'pentacrm') {
-  const imports = new Queue<EventJob>('imports', { connection, prefix, defaultJobOptions: RETRY });
-  const timers = new Queue('timers', { connection, prefix });
-  const queues: Record<string, Queue> = { imports };
-  await timers.upsertJobScheduler('reminders', { every: 60_000 }, { opts: { removeOnComplete: 10, removeOnFail: 50 } });
+/** A refusal gives the same answer next time, so the queue is told not to try again. */
+async function givingUp<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof ProviderError && !error.canRetry) throw new UnrecoverableError(error.message);
+    throw error;
+  }
+}
 
-  const options = { connection, prefix };
+/** Repeating work. One worker at a time takes each turn, however many are running. */
+const TIMERS: Record<
+  string,
+  { every: number; run: (deps: Deps, queues: Record<QueueName, Queue>) => Promise<number> }
+> = {
+  reminders: { every: 60_000, run: (deps) => sendReminders(deps) },
+  'sync-all': {
+    every: 120_000,
+    async run(deps, queues) {
+      const syncing = deps.connectors.all.filter((c) => c.capabilities.includes('sync')).map((c) => c.key);
+      const rows = await deps.db.connectorConnection.findMany({
+        where: { connectorKey: { in: syncing }, status: { in: ['CONNECTED', 'SYNCING'] } },
+        select: { id: true },
+      });
+      for (const { id } of rows) {
+        const event = { id, type: 'connector.sync', entityId: id, depth: 0, payload: {} };
+        await queues.sync.add(event.type, event, jobOptions(event));
+      }
+      return rows.length;
+    },
+  },
+  'check-all': {
+    every: 3_600_000,
+    async run(deps) {
+      const rows = await deps.db.connectorConnection.findMany({
+        where: { status: { in: ['CONNECTED', 'ERROR'] }, secretsEncrypted: { not: null } },
+        select: { id: true },
+      });
+      // Each result is saved with its connection. One that fails must not stop the others.
+      for (const { id } of rows) await checkConnection(deps, id).catch(() => undefined);
+      return rows.length;
+    },
+  },
+};
+
+export async function startJobs(
+  deps: Deps,
+  connection: ConnectionOptions,
+  log: Logger,
+  { prefix = 'pentacrm', providerCallsPerMinute = 300 } = {},
+) {
+  const queue = (name: string) => new Queue(name, { connection, prefix, defaultJobOptions: RETRY });
+  const queues = Object.fromEntries(QUEUES.map((name) => [name, queue(name)])) as Record<QueueName, Queue>;
+  const timers = new Queue('timers', { connection, prefix });
+  for (const [name, { every }] of Object.entries(TIMERS))
+    await timers.upsertJobScheduler(name, { every }, { opts: { removeOnComplete: 10, removeOnFail: 50 } });
+
+  const options = { connection, prefix, settings: { backoffStrategy } };
+  const limiter = { max: providerCallsPerMinute, duration: 60_000 };
+  const isLast = (job: Job) => job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
   const workers = [
     new Worker<EventJob>('imports', (job) => runImport(deps, job.data.entityId), { ...options, concurrency: 1 }),
+    new Worker<EventJob>('sync', (job) => givingUp(() => syncConnection(deps, job.data.entityId)), {
+      ...options,
+      concurrency: 4,
+      limiter,
+    }),
+    new Worker<EventJob>(
+      'outbound',
+      (job) => givingUp(() => sendQueuedEmail(deps, job.data.entityId, job.attemptsMade + 1, isLast(job))),
+      { ...options, concurrency: 5, limiter },
+    ),
     new Worker(
       'timers',
       async (job) => {
-        if (job.name === 'reminders') return sendReminders(deps);
-        throw new UnrecoverableError(`No handler for ${job.name}`);
+        const timer = TIMERS[job.name];
+        if (!timer) throw new UnrecoverableError(`No handler for ${job.name}`);
+        return timer.run(deps, queues);
       },
-      { ...options, concurrency: 1 },
+      { ...options, concurrency: 2 },
     ),
   ];
   for (const worker of workers) {
@@ -88,9 +172,8 @@ export async function startJobs(deps: Deps, connection: ConnectionOptions, log: 
   let wake = () => {};
   const relay = (async () => {
     while (!stopping) {
-      const moved = await relayEvents(
-        deps,
-        (queue, event) => queues[queue]?.add(event.type, event, { jobId: event.id }) ?? Promise.resolve(),
+      const moved = await relayEvents(deps, (name, event) =>
+        queues[name].add(event.type, event, jobOptions(event)),
       ).catch((error: unknown) => {
         log.error({ error: error instanceof Error ? error.name : 'unknown' }, 'events could not be published');
         return 0;
@@ -109,6 +192,6 @@ export async function startJobs(deps: Deps, connection: ConnectionOptions, log: 
     await relay;
     // Waits for running jobs to finish.
     await Promise.all(workers.map((w) => w.close()));
-    await Promise.all([imports.close(), timers.close()]);
+    await Promise.all([...Object.values(queues), timers].map((q) => q.close()));
   };
 }

@@ -14,6 +14,7 @@ import {
 import { addErrorHandling } from './errors';
 import type { App, AppDeps } from './http';
 import { authRoutes } from './routes/auth';
+import { connectRoutes } from './routes/connect';
 import { crmRoutes } from './routes/crm';
 import { recordRoutes } from './routes/records';
 import { settingsRoutes } from './routes/settings';
@@ -109,6 +110,7 @@ export async function buildApp(deps: AppDeps): Promise<App> {
         recordRoutes(v1, deps);
         settingsRoutes(v1, deps);
         workRoutes(v1, deps);
+        connectRoutes(v1, deps);
       },
       { prefix: '/api/v1' },
     );

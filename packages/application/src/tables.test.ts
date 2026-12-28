@@ -47,13 +47,45 @@ test('ranges of billions of cells are ignored, wherever they are named', async (
   for (const file of files) expect((await readTable(file, 'a.xlsx')).rows).toEqual([['Ada']]);
 });
 
-test('one long text shared by many cells does not fill the memory', async () => {
+test('many cells can share one long text, and one text can have many runs', async () => {
   const long = 'x'.repeat(30_000);
-  const file = await xlsx([['Name'], ...Array.from({ length: 3000 }, () => [long])]);
-  expect(file.length).toBeLessThan(500_000);
-  await expect(readTable(file, 'a.xlsx')).rejects.toThrow(/too large once opened/);
+  const started = performance.now();
+  const same = await readTable(await xlsx([['Name'], ...Array.from({ length: 3000 }, () => [long])]), 'a.xlsx');
+  expect(same.rows).toHaveLength(3000);
   const rich = await xlsx([['Name'], [{ richText: [{ text: long }, { text: long }] }]]);
   await expect(readTable(rich, 'a.xlsx')).rejects.toThrow(/characters/);
+  const zip = await JSZip.loadAsync(await xlsx([['Name'], ['Ada']]));
+  zip.file('xl/sharedStrings.xml', `<sst><si><t>Name</t></si><si>${'<r><t></t></r>'.repeat(50_000)}</si></sst>`);
+  const cells = Array.from({ length: 5000 }, (_, i) => `<row r="${i + 2}"><c r="A${i + 2}" t="s"><v>1</v></c></row>`);
+  const last = '<row r="6000"><c t="inlineStr"><is><t>Ada</t></is></c></row>';
+  zip.file(
+    'xl/worksheets/sheet1.xml',
+    `<worksheet><sheetData><row r="1"><c t="s"><v>0</v></c></row>${cells.join('')}${last}</sheetData></worksheet>`,
+  );
+  const many = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+  expect((await readTable(many, 'a.xlsx')).rows).toEqual([['Ada']]);
+  expect(performance.now() - started).toBeLessThan(5_000);
+});
+
+test('cells far outside the limits are refused before anything is built', async () => {
+  const far = (cell: string) => edited('</sheetData>', `${cell}</sheetData>`);
+  await expect(readTable(await far('<row r="3"><c r="XFD3"><v>1</v></c></row>'), 'a.xlsx')).rejects.toThrow(/columns/);
+  await expect(readTable(await far('<row r="1048576"><c><v>1</v></c></row>'), 'a.xlsx')).rejects.toThrow(/rows/);
+});
+
+test('Excel values keep their meaning', async () => {
+  const when = new Date('2027-02-03T00:00:00Z');
+  const cells = [
+    'Ann & <Bo>',
+    12.5,
+    true,
+    when,
+    { formula: '1+1', result: 2 },
+    null,
+    { text: 'Site', hyperlink: 'https://x.example' },
+  ];
+  const table = await readTable(await xlsx([['a', 'b', 'c', 'd', 'e', 'f', 'g'], cells]), 'a.xlsx');
+  expect(table.rows).toEqual([['Ann & <Bo>', '12.5', 'true', when.toISOString(), '2', '', 'Site']]);
 });
 
 test('row, column and cell limits', async () => {

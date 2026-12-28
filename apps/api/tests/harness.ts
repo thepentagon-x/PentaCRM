@@ -1,5 +1,8 @@
 import { FileStore, type Mail } from '@pentacrm/application';
+import { SecretBox } from '@pentacrm/auth';
 import { loadConfig } from '@pentacrm/config';
+import { createHttp } from '@pentacrm/connector-sdk';
+import { connectors } from '@pentacrm/connectors';
 import { createTestDb, seedDemo } from '@pentacrm/database/testing';
 import { DEMO_USERS, type DemoUserKey } from '@pentacrm/demo-data';
 import type { InjectOptions } from 'fastify';
@@ -31,6 +34,10 @@ export async function startApi(env: Record<string, string> = {}) {
   const uploads = await mkdtemp(path.join(tmpdir(), 'pentacrm-test-'));
   const mails: Mail[] = [];
   const mail = { enabled: true };
+  /** Stands in for every outside service. A test that forgets to replace it fails instead of calling out. */
+  const outside: { fetch: typeof fetch } = {
+    fetch: (url) => Promise.reject(new Error(`Unexpected request to ${String(url)}`)),
+  };
   const deps = {
     config,
     db,
@@ -38,6 +45,9 @@ export async function startApi(env: Record<string, string> = {}) {
     files: new FileStore(uploads),
     webOrigin: config.WEB_ORIGIN,
     demoMode: true,
+    secrets: new SecretBox(config.ENCRYPTION_KEY),
+    connectors,
+    http: createHttp((...args) => outside.fetch(...args)),
     get sendMail() {
       return mail.enabled ? async (m: Mail) => void mails.push(m) : null;
     },
@@ -73,6 +83,7 @@ export async function startApi(env: Record<string, string> = {}) {
     db,
     mails,
     mail,
+    outside,
     send,
     signIn,
     clientFor,

@@ -1,7 +1,14 @@
 import type { Ctx, Deps, Mail } from '@pentacrm/application';
 import type { AppConfig } from '@pentacrm/config';
 import type { Actor } from '@pentacrm/domain';
-import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest, RawServerDefault } from 'fastify';
+import type {
+  FastifyBaseLogger,
+  FastifyContextConfig,
+  FastifyInstance,
+  FastifyReply,
+  FastifyRequest,
+  RawServerDefault,
+} from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import type { Redis } from 'ioredis';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -47,6 +54,8 @@ export interface RouteOptions<P extends z.ZodType, Q extends z.ZodType, B extend
   returns?: R;
   status?: 200 | 201 | 202;
   idempotent?: boolean;
+  /** For example a stricter rate limit. */
+  config?: FastifyContextConfig;
   run: (
     ctx: Ctx,
     input: { params: z.output<P>; query: z.output<Q>; body: z.output<B>; request: FastifyRequest; reply: FastifyReply },
@@ -69,7 +78,7 @@ export function router(app: App, deps: AppDeps, tag: string) {
     app.route({
       method,
       url,
-      config: { idempotent: options.idempotent },
+      config: { ...options.config, idempotent: options.idempotent },
       schema: {
         tags: [tag],
         summary: options.summary,
@@ -100,6 +109,9 @@ export function contextOf(deps: AppDeps, request: FastifyRequest): Ctx {
     files: deps.files,
     webOrigin: deps.webOrigin,
     demoMode: deps.demoMode,
+    secrets: deps.secrets,
+    connectors: deps.connectors,
+    http: deps.http,
     actor: request.actor,
     requestId: request.id,
     ip: request.ip,

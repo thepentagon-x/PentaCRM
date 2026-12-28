@@ -1,3 +1,5 @@
+import type { SecretBox } from '@pentacrm/auth';
+import type { ConnectorRegistry, Http } from '@pentacrm/connector-sdk';
 import type { Db, Prisma, Tx } from '@pentacrm/database';
 import { can, forbidden, invalid, type Actor } from '@pentacrm/domain';
 import type { FileStore } from './files';
@@ -8,6 +10,10 @@ export interface Deps {
   files: FileStore;
   webOrigin: string;
   demoMode: boolean;
+  secrets: SecretBox;
+  connectors: ConnectorRegistry;
+  /** The only way out to other services. Tests replace it. */
+  http: Http;
 }
 
 /** Passed to every service. The actor decides what may be read or changed. */

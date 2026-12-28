@@ -253,27 +253,12 @@ importers:
       '@pentacrm/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@pentacrm/connector-gmail':
-        specifier: workspace:*
-        version: link:../../packages/connectors/gmail
-      '@pentacrm/connector-google-ads-data-manager':
-        specifier: workspace:*
-        version: link:../../packages/connectors/google-ads-data-manager
-      '@pentacrm/connector-google-ads-lead-forms':
-        specifier: workspace:*
-        version: link:../../packages/connectors/google-ads-lead-forms
-      '@pentacrm/connector-meta-lead-ads':
-        specifier: workspace:*
-        version: link:../../packages/connectors/meta-lead-ads
       '@pentacrm/connector-sdk':
         specifier: workspace:*
         version: link:../../packages/connector-sdk
-      '@pentacrm/connector-telephony':
+      '@pentacrm/connectors':
         specifier: workspace:*
-        version: link:../../packages/connectors/telephony
-      '@pentacrm/connector-whatsapp-business':
-        specifier: workspace:*
-        version: link:../../packages/connectors/whatsapp-business
+        version: link:../../packages/connectors/registry
       '@pentacrm/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -399,30 +384,18 @@ importers:
       '@pentacrm/application':
         specifier: workspace:*
         version: link:../../packages/application
+      '@pentacrm/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@pentacrm/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@pentacrm/connector-gmail':
-        specifier: workspace:*
-        version: link:../../packages/connectors/gmail
-      '@pentacrm/connector-google-ads-data-manager':
-        specifier: workspace:*
-        version: link:../../packages/connectors/google-ads-data-manager
-      '@pentacrm/connector-google-ads-lead-forms':
-        specifier: workspace:*
-        version: link:../../packages/connectors/google-ads-lead-forms
-      '@pentacrm/connector-meta-lead-ads':
-        specifier: workspace:*
-        version: link:../../packages/connectors/meta-lead-ads
       '@pentacrm/connector-sdk':
         specifier: workspace:*
         version: link:../../packages/connector-sdk
-      '@pentacrm/connector-telephony':
+      '@pentacrm/connectors':
         specifier: workspace:*
-        version: link:../../packages/connectors/telephony
-      '@pentacrm/connector-whatsapp-business':
-        specifier: workspace:*
-        version: link:../../packages/connectors/whatsapp-business
+        version: link:../../packages/connectors/registry
       '@pentacrm/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -471,6 +444,9 @@ importers:
       jszip:
         specifier: 3.10.2
         version: 3.10.2
+      saxes:
+        specifier: 5.0.1
+        version: 5.0.1
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -504,9 +480,16 @@ importers:
       '@pentacrm/domain':
         specifier: workspace:*
         version: link:../../domain
+      nodemailer:
+        specifier: 11.4.1
+        version: 11.4.1
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@types/nodemailer':
+        specifier: 8.0.2
+        version: 8.0.2
 
   packages/connectors/google-ads-data-manager:
     dependencies:
@@ -543,6 +526,18 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+
+  packages/connectors/registry:
+    dependencies:
+      '@pentacrm/connector-gmail':
+        specifier: workspace:*
+        version: link:../gmail
+      '@pentacrm/connector-google-ads-data-manager':
+        specifier: workspace:*
+        version: link:../google-ads-data-manager
+      '@pentacrm/connector-sdk':
+        specifier: workspace:*
+        version: link:../../connector-sdk
 
   packages/connectors/telephony:
     dependencies:

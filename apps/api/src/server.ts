@@ -1,5 +1,8 @@
 import { FileStore, type Mail } from '@pentacrm/application';
+import { SecretBox } from '@pentacrm/auth';
 import { loadConfig } from '@pentacrm/config';
+import { createHttp } from '@pentacrm/connector-sdk';
+import { connectors } from '@pentacrm/connectors';
 import { createDb } from '@pentacrm/database';
 import { Redis } from 'ioredis';
 import { createTransport } from 'nodemailer';
@@ -18,6 +21,9 @@ const app = await buildApp({
   files: new FileStore(path.resolve(import.meta.dirname, '../../..', config.UPLOAD_DIR)),
   webOrigin: config.WEB_ORIGIN,
   demoMode: config.DEMO_MODE,
+  secrets: new SecretBox(config.ENCRYPTION_KEY),
+  connectors,
+  http: createHttp(),
   sendMail:
     transport &&
     (async (mail: Mail) => {
