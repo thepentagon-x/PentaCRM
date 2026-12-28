@@ -15,6 +15,7 @@
 - [x] Phase 9: automation engine, scheduled reports, Google Ads funnel report, Excel export of reports
 - [x] Phase 10: images, proxy with load balancing, caching, script policy, metrics and alerts, clean-up, tested backup and restore
 - [x] Phase 11: clean install from the README, first start from the deployment guide, every check, dependency audit
+- [x] Notion-like look, colors and dark mode for each person, search for settings and help, user guide, service logos
 
 ## In Progress
 Nothing.

@@ -2,17 +2,18 @@ import { CircleAlert } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { Button } from './button';
 import { cn } from './cn';
+import { Hint } from './tooltip';
 
-/** Text and background pairs all meet 4.5:1. `solid` is for marks, not text. */
+/** `solid` is for marks, not text. */
 export const tones = {
-  gray: { soft: 'bg-[#eceff0] text-[#48535a]', solid: 'bg-[#8a969d]' },
-  blue: { soft: 'bg-[#e5effc] text-[#1b55a5]', solid: 'bg-[#257de0]' },
-  teal: { soft: 'bg-[#def3ef] text-[#0b6155]', solid: 'bg-[#0e9c86]' },
-  amber: { soft: 'bg-[#fdf0d5] text-[#7d4a00]', solid: 'bg-[#dd9200]' },
-  violet: { soft: 'bg-[#eeeafc] text-[#5638bd]', solid: 'bg-[#6a4ce2]' },
-  green: { soft: 'bg-[#e1f4e3] text-[#0b6418]', solid: 'bg-[#138a24]' },
-  red: { soft: 'bg-[#fde9e8] text-[#a32327]', solid: 'bg-[#d8393c]' },
-  pink: { soft: 'bg-[#fce8f1] text-[#9c2a5e]', solid: 'bg-[#d95a93]' },
+  gray: { soft: 'bg-gray-soft text-gray-ink', solid: 'bg-gray-solid' },
+  blue: { soft: 'bg-blue-soft text-blue-ink', solid: 'bg-blue-solid' },
+  teal: { soft: 'bg-teal-soft text-teal-ink', solid: 'bg-teal-solid' },
+  amber: { soft: 'bg-amber-soft text-amber-ink', solid: 'bg-amber-solid' },
+  violet: { soft: 'bg-violet-soft text-violet-ink', solid: 'bg-violet-solid' },
+  green: { soft: 'bg-green-soft text-green-ink', solid: 'bg-green-solid' },
+  red: { soft: 'bg-red-soft text-red-ink', solid: 'bg-red-solid' },
+  pink: { soft: 'bg-pink-soft text-pink-ink', solid: 'bg-pink-solid' },
 } as const;
 export type Tone = keyof typeof tones;
 
@@ -88,21 +89,29 @@ export const ErrorState = ({ message, onRetry }: { message: string; onRetry?: ()
 );
 
 export function Section({
+  id,
   title,
+  hint,
   action,
   children,
   className,
 }: {
+  id?: string;
   title?: ReactNode;
+  /** Explains the section behind a question mark. */
+  hint?: string;
   action?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
   return (
-    <section className={cn('min-w-0 rounded-lg border bg-canvas', className)}>
+    <section id={id} className={cn('min-w-0 scroll-mt-4 rounded-lg border bg-canvas', className)}>
       {(title || action) && (
         <header className="flex min-h-11 items-center justify-between gap-2 border-b px-4 py-1.5">
-          <h2 className="text-sm font-semibold">{title}</h2>
+          <div className="flex min-w-0 items-center gap-1">
+            <h2 className="text-sm font-semibold">{title}</h2>
+            {hint && <Hint about={typeof title === 'string' ? title : 'this section'}>{hint}</Hint>}
+          </div>
           {action}
         </header>
       )}

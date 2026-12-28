@@ -1,7 +1,7 @@
 'use client';
 import { Toaster } from '@pentacrm/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api';
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -21,7 +21,17 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       {children}
-      <Toaster position="bottom-right" closeButton />
+      <Toaster
+        position="bottom-right"
+        closeButton
+        style={
+          {
+            '--normal-bg': 'var(--color-raised)',
+            '--normal-border': 'var(--color-line)',
+            '--normal-text': 'var(--color-ink)',
+          } as CSSProperties
+        }
+      />
     </QueryClientProvider>
   );
 }

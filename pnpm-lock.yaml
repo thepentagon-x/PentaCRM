@@ -323,9 +323,9 @@ importers:
       '@dnd-kit/utilities':
         specifier: 3.2.2
         version: 3.2.2(react@19.3.1)
-      '@fontsource-variable/hanken-grotesk':
-        specifier: 6.0.0
-        version: 6.0.0
+      '@fontsource-variable/inter':
+        specifier: 6.0.1
+        version: 6.0.1
       '@hookform/resolvers':
         specifier: 7.0.36
         version: 7.0.36(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.21.0))(ajv@8.21.0)(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.4.2(typescript@6.0.3))(zod@4.6.7)
@@ -1063,8 +1063,8 @@ packages:
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
 
-  '@fontsource-variable/hanken-grotesk@6.0.0':
-    resolution: {integrity: sha512-sVO95FnG5UXGia0PJbsV6Gcu5UDbvlSMWw9kBfS2QLZinXQUIdTikhVhK9xZMR7yU61C+nTSFd62bDMJvKbYQg==}
+  '@fontsource-variable/inter@6.0.1':
+    resolution: {integrity: sha512-VFakf7imBMTVCdtuReS2pq/Bg7oD+aN6iEl50LgA9Xtw8+IiI94JDRfTNhzbtSrOB5a30GddSB0xLOxqvaa8Hw==}
 
   '@hookform/resolvers@7.0.36':
     resolution: {integrity: sha512-pxVFHFneEeFDUxwtQ564JAk0yqB0y5y1RmNX7EMW6f8gqriGd48lO7nsk1IyDWGSCqA23ZAs2KiS9QJs190J1g==}
@@ -5121,7 +5121,7 @@ snapshots:
 
   '@floating-ui/utils@0.2.13': {}
 
-  '@fontsource-variable/hanken-grotesk@6.0.0': {}
+  '@fontsource-variable/inter@6.0.1': {}
 
   '@hookform/resolvers@7.0.36(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.21.0))(ajv@8.21.0)(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.4.2(typescript@6.0.3))(zod@4.6.7)':
     dependencies:

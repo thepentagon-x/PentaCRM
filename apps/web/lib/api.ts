@@ -64,3 +64,6 @@ export async function api<T>(path: string, { method = 'GET', body, query, signal
   }
   return payload as T;
 }
+
+export const logOut = () =>
+  void api('/auth/logout', { method: 'POST' }).finally(() => window.location.assign('/login'));

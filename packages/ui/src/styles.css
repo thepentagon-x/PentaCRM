@@ -1,33 +1,77 @@
-/* PentaCRM design tokens. Tailwind utilities are generated from these names. */
+/*
+ * PentaCRM design tokens. Tailwind utilities are generated from these names.
+ * light-dark() picks a value by the color-scheme of the page, which the person chooses (see theme.ts). The accent,
+ * select and mark colors below are the defaults: theme.ts replaces them with the colors someone picked.
+ */
 @theme {
-  --font-sans: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 
-  --color-canvas: #ffffff;
-  --color-shell: #f5f7f6;
-  --color-hover: #edf1ef;
-  --color-line: #e2e7e5;
-  --color-line-strong: #c8d0cd;
-  --color-ink: #17211e;
-  --color-muted: #586660;
-  --color-accent: #0e6b58;
-  --color-accent-strong: #0a5445;
-  --color-accent-soft: #e3f1ec;
-  --color-danger: #b3282d;
-  --color-danger-soft: #fcebea;
-  --color-warn: #8a5300;
-  --color-warn-soft: #fdf2dc;
+  --color-canvas: light-dark(#ffffff, #191919);
+  --color-shell: light-dark(#f7f7f5, #202020);
+  --color-raised: light-dark(#ffffff, #252525);
+  --color-hover: light-dark(#efefed, #2f2f2f);
+  --color-line: light-dark(#e9e9e7, #333333);
+  --color-line-strong: light-dark(#d0cfcb, #515151);
+  --color-ink: light-dark(#37352f, #e9e9e7);
+  --color-muted: light-dark(#6a6862, #a3a29e);
+  --color-scrim: light-dark(rgb(15 15 15 / 0.35), rgb(0 0 0 / 0.6));
 
-  --color-chart-1: #257de0;
-  --color-chart-2: #f47230;
-  --color-chart-3: #00b894;
+  /* Primary: buttons, switches and links */
+  --color-accent: light-dark(#1d6ebe, #4f9ce8);
+  --color-accent-strong: light-dark(#185ca0, #6bacec);
+  /* Text on a filled mark. Every filled color is made to contrast with it. */
+  --color-on-fill: light-dark(#ffffff, #191919);
+  /* Secondary: what is selected */
+  --color-select: light-dark(#1d6ebe, #4f9ce8);
+  --color-select-soft: light-dark(#e5f0fc, #1b3045);
+  /* Tertiary: counts and bars */
+  --color-mark: light-dark(#1d6ebe, #4f9ce8);
+
+  --color-danger: light-dark(#b3282d, #ff8a87);
+  --color-danger-soft: light-dark(#fdebec, #40211f);
+  --color-warn: light-dark(#8a5300, #e8b75e);
+  --color-warn-soft: light-dark(#fbf3db, #3a2f17);
+
+  --color-chart-1: light-dark(#257de0, #3b8be6);
+  --color-chart-2: light-dark(#f47230, #d95f1e);
+  --color-chart-3: light-dark(#00b894, #0a9d7f);
+
+  /* Stages and tags. Text and background pairs all meet 4.5:1. The third is for marks, not text. */
+  --color-gray-soft: light-dark(#efeeec, #2f2f2f);
+  --color-gray-ink: light-dark(#55534e, #c3c2be);
+  --color-gray-solid: light-dark(#8f8d87, #8a8a86);
+  --color-blue-soft: light-dark(#e3eefa, #1f3245);
+  --color-blue-ink: light-dark(#1b55a5, #8fc1f5);
+  --color-blue-solid: light-dark(#257de0, #4b94e6);
+  --color-teal-soft: light-dark(#def3ef, #17342f);
+  --color-teal-ink: light-dark(#0b6155, #7fd3c4);
+  --color-teal-solid: light-dark(#0e9c86, #1fa892);
+  --color-amber-soft: light-dark(#fdf0d5, #3b2f16);
+  --color-amber-ink: light-dark(#7d4a00, #efc375);
+  --color-amber-solid: light-dark(#dd9200, #d6951f);
+  --color-violet-soft: light-dark(#eeeafc, #2e2947);
+  --color-violet-ink: light-dark(#5638bd, #bdb0f7);
+  --color-violet-solid: light-dark(#6a4ce2, #8b73ea);
+  --color-green-soft: light-dark(#e1f4e3, #1d3521);
+  --color-green-ink: light-dark(#0b6418, #8bd497);
+  --color-green-solid: light-dark(#138a24, #35a547);
+  --color-red-soft: light-dark(#fde9e8, #41211f);
+  --color-red-ink: light-dark(#a32327, #ff9f9b);
+  --color-red-solid: light-dark(#d8393c, #e45a5a);
+  --color-pink-soft: light-dark(#fce8f1, #3f2231);
+  --color-pink-ink: light-dark(#9c2a5e, #f3a3c6);
+  --color-pink-solid: light-dark(#d95a93, #d9609a);
 
   --radius-sm: 4px;
   --radius-md: 6px;
-  --radius-lg: 10px;
-  --shadow-pop: 0 1px 2px rgb(23 33 30 / 0.06), 0 8px 24px rgb(23 33 30 / 0.12);
+  --radius-lg: 8px;
+  --shadow-pop: 0 0 0 1px rgb(15 15 15 / 0.05), 0 3px 6px rgb(15 15 15 / 0.1), 0 9px 24px rgb(15 15 15 / 0.18);
 }
 
 @layer base {
+  :root {
+    color-scheme: light;
+  }
   * {
     border-color: var(--color-line);
   }
@@ -63,6 +107,16 @@
 }
 
 @layer utilities {
+  /* Underlined, so a link shows without its color too. */
+  .link {
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-decoration-color: var(--color-line-strong);
+    text-underline-offset: 3px;
+  }
+  .link:hover {
+    text-decoration-color: currentColor;
+  }
   .pop {
     animation: pop 120ms ease-out;
   }

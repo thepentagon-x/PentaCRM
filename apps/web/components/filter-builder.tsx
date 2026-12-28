@@ -196,7 +196,10 @@ export function FilterButton({
       }}
     >
       <PopoverTrigger asChild>
-        <Button className={count ? 'border-accent text-accent-strong' : undefined}>
+        <Button
+          tip="Show only records that match your conditions"
+          className={count ? 'border-select text-select' : undefined}
+        >
           <ListFilter /> Filter{count > 0 && ` (${count})`}
         </Button>
       </PopoverTrigger>

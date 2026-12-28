@@ -121,7 +121,7 @@ function ConversionDrawer({ id, onClose }: { id: string; onClose: () => void }) 
               [
                 'Lead',
                 c.lead && (
-                  <Link key="l" href={`/leads/${c.lead.id}`} className="text-accent hover:underline">
+                  <Link key="l" href={`/leads/${c.lead.id}`} className="link">
                     {c.lead.name}
                   </Link>
                 ),

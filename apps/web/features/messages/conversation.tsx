@@ -16,7 +16,7 @@ export function ConversationView({ leadId, phone }: { leadId: string; phone: str
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {data.state === 'DEMO' && (
-        <p className="border-b bg-[#fdf0d5] px-4 py-2 text-[13px] text-[#7d4a00]">
+        <p className="border-b bg-amber-soft px-4 py-2 text-[13px] text-amber-ink">
           Demo: messages you send here are simulated and reach nobody.
         </p>
       )}
@@ -31,7 +31,7 @@ export function ConversationView({ leadId, phone }: { leadId: string; phone: str
             key={m.id}
             className={cn(
               'max-w-[80%] rounded-lg px-3 py-2',
-              m.direction === 'OUTBOUND' ? 'self-end bg-accent-soft' : 'self-start bg-hover',
+              m.direction === 'OUTBOUND' ? 'self-end bg-select-soft' : 'self-start bg-hover',
             )}
           >
             <p className="break-words whitespace-pre-wrap">{m.body}</p>

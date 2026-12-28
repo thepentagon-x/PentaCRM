@@ -1,17 +1,11 @@
 'use client';
 import { X } from 'lucide-react';
-import {
-  AlertDialog,
-  Dialog as RadixDialog,
-  DropdownMenu as Menu,
-  Popover as RadixPopover,
-  Tooltip as RadixTooltip,
-} from 'radix-ui';
+import { AlertDialog, Dialog as RadixDialog, DropdownMenu as Menu, Popover as RadixPopover } from 'radix-ui';
 import type { ComponentProps, ReactNode } from 'react';
 import { Button } from './button';
 import { cn } from './cn';
 
-const popSurface = 'pop z-50 rounded-lg border bg-canvas shadow-pop';
+const popSurface = 'pop z-50 rounded-lg bg-raised shadow-pop';
 
 interface PanelProps {
   open: boolean;
@@ -27,13 +21,13 @@ function Panel({ side, ...p }: PanelProps & { side: 'center' | 'right' }) {
   return (
     <RadixDialog.Root open={p.open} onOpenChange={p.onOpenChange}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-50 bg-ink/25" />
+        <RadixDialog.Overlay className="fixed inset-0 z-50 bg-scrim" />
         <RadixDialog.Content
           {...(p.description ? {} : { 'aria-describedby': undefined })}
           className={cn(
-            'fixed z-50 flex flex-col bg-canvas shadow-pop focus:outline-none',
+            'fixed z-50 flex flex-col bg-raised shadow-pop focus:outline-none',
             side === 'center'
-              ? 'pop inset-x-3 top-[8vh] mx-auto max-h-[84vh] max-w-lg rounded-lg border'
+              ? 'pop inset-x-3 top-[8vh] mx-auto max-h-[84vh] max-w-lg rounded-lg'
               : 'slide-in inset-y-0 right-0 w-full max-w-lg border-l',
             p.className,
           )}
@@ -75,7 +69,7 @@ export function Confirm({ open, onOpenChange, title, description, action, onConf
   return (
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialog.Portal>
-        <AlertDialog.Overlay className="fixed inset-0 z-50 bg-ink/25" />
+        <AlertDialog.Overlay className="fixed inset-0 z-50 bg-scrim" />
         <AlertDialog.Content className={cn(popSurface, 'fixed inset-x-3 top-[20vh] mx-auto max-w-sm p-5')}>
           <AlertDialog.Title className="text-base font-semibold">{title}</AlertDialog.Title>
           <AlertDialog.Description className="mt-1 text-muted">{description}</AlertDialog.Description>
@@ -140,18 +134,3 @@ export const PopoverContent = ({ className, ...props }: ComponentProps<typeof Ra
     />
   </RadixPopover.Portal>
 );
-
-export function Tooltip({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <RadixTooltip.Provider delayDuration={300}>
-      <RadixTooltip.Root>
-        <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
-        <RadixTooltip.Portal>
-          <RadixTooltip.Content sideOffset={6} className="z-50 rounded-md bg-ink px-2 py-1 text-xs text-white">
-            {label}
-          </RadixTooltip.Content>
-        </RadixTooltip.Portal>
-      </RadixTooltip.Root>
-    </RadixTooltip.Provider>
-  );
-}

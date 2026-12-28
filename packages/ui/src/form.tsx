@@ -22,7 +22,7 @@ export function Checkbox({ className, ...props }: ComponentProps<typeof RadixChe
   return (
     <RadixCheckbox.Root
       className={cn(
-        'grid size-4 shrink-0 place-items-center rounded-sm border border-line-strong bg-canvas text-white data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=indeterminate]:border-accent data-[state=indeterminate]:bg-accent',
+        'grid size-4 shrink-0 place-items-center rounded-sm border border-line-strong bg-canvas text-on-fill data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=indeterminate]:border-accent data-[state=indeterminate]:bg-accent',
         className,
       )}
       {...props}
@@ -43,7 +43,7 @@ export function Switch({ className, ...props }: ComponentProps<typeof RadixSwitc
       )}
       {...props}
     >
-      <RadixSwitch.Thumb className="block size-4 rounded-full bg-white transition-transform data-[state=checked]:translate-x-4" />
+      <RadixSwitch.Thumb className="block size-4 rounded-full bg-canvas transition-transform data-[state=checked]:translate-x-4" />
     </RadixSwitch.Root>
   );
 }

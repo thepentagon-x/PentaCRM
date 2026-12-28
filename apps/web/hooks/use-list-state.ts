@@ -1,7 +1,7 @@
 'use client';
 import type { FilterGroup, ViewConfig } from '@pentacrm/contracts';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 const NO_FILTER: FilterGroup = { match: 'all', conditions: [] };
 
@@ -78,3 +78,22 @@ export function useListState(defaultSort: string) {
   };
 }
 export type ListState = ReturnType<typeof useListState>;
+
+/** Whether the form for a new record is open. An address with `new=1` opens it, so search and the guide can link to it. */
+export function useNew() {
+  const isLinked = useSearchParams().get('new') === '1';
+  const [isOpen, setOpen] = useState(isLinked);
+  const [seen, setSeen] = useState(isLinked);
+  if (isLinked !== seen) {
+    setSeen(isLinked);
+    if (isLinked) setOpen(true);
+  }
+  // Used once: a reload or the back button should not open the form again.
+  useEffect(() => {
+    if (!isLinked) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('new');
+    window.history.replaceState(null, '', url);
+  }, [isLinked]);
+  return [isOpen, setOpen] as const;
+}

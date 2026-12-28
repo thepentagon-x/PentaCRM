@@ -39,7 +39,7 @@ export function MessagesPage() {
                   onClick={() => set({ lead: c.lead.id })}
                   className={cn(
                     'flex w-full items-center gap-3 border-b px-4 py-2.5 text-left hover:bg-shell',
-                    c.lead.id === leadId && 'bg-accent-soft',
+                    c.lead.id === leadId && 'bg-select-soft',
                   )}
                 >
                   <Avatar name={c.lead.name} />

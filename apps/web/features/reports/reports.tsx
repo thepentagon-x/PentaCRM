@@ -80,7 +80,7 @@ export function ReportsPage() {
               onClick={() => set({ report: k })}
               className={cn(
                 'shrink-0 rounded-md px-2.5 py-1.5 text-left hover:bg-hover',
-                k === key && 'bg-accent-soft font-medium text-accent-strong',
+                k === key && 'bg-select-soft font-medium text-select',
               )}
             >
               {REPORTS[k]}
@@ -122,7 +122,7 @@ export function ReportsPage() {
                           {n === 0 && firstNumber && (
                             <span
                               aria-hidden
-                              className="mt-1 block h-1.5 rounded-r-sm bg-chart-1"
+                              className="mt-1 block h-1.5 rounded-r-sm bg-mark"
                               style={{ width: `${(Number(row[firstNumber.key]) / max) * 100}%` }}
                             />
                           )}

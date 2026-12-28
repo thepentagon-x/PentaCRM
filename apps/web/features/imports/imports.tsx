@@ -301,7 +301,7 @@ export function DuplicatesPage() {
 const Side = ({ title, lead: l }: { title: string; lead: LeadListItem }) => (
   <div>
     <p className="px-4 pt-3 text-[13px] text-muted">{title}</p>
-    <Link href={`/leads/${l.id}`} className="px-4 font-medium text-accent hover:underline">
+    <Link href={`/leads/${l.id}`} className="px-4 font-medium link">
       {l.fullName}
     </Link>
     <Details

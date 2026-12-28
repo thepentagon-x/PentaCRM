@@ -243,7 +243,7 @@ function StageDrawer({
         )}
         {isLead && (
           <>
-            <Field label="Counted on the dashboard as">
+            <Field label="Counted on the dashboard as" hint="The dashboard figure that grows when a lead gets here.">
               <Select value={form.metricKey ?? ''} onChange={(e) => set({ metricKey: e.target.value || null })}>
                 <option value="">Not counted separately</option>
                 <option value="contacted">Contacted</option>

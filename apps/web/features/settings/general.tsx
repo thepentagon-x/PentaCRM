@@ -3,6 +3,7 @@ import type { WorkspaceSettings } from '@pentacrm/contracts';
 import { Button, ErrorState, Field, Input, Section, Select, SkeletonRows, Switch } from '@pentacrm/ui';
 import { useState } from 'react';
 import { useAction, useApi, useMe } from '@/hooks/use-api';
+import { useScrollToHash } from '@/hooks/use-scroll-to-hash';
 import { api } from '@/lib/api';
 import { SettingsHeading } from './layout';
 
@@ -91,7 +92,7 @@ function PhoneForm({ initial }: { initial: string | null }) {
     success: 'Phone number saved',
   });
   return (
-    <Section title="Your phone" className="mb-4 max-w-lg">
+    <Section id="phone" title="Your phone" className="mb-4 max-w-lg">
       <form
         className="grid gap-4 p-4"
         onSubmit={(e) => {
@@ -131,12 +132,13 @@ export function ProfilePage() {
       },
     },
   );
+  useScrollToHash(!!me);
   if (!me) return <SkeletonRows />;
   return (
     <>
       <SettingsHeading title={me.name} intro={`${me.email}. Your role is ${me.role.name}.`} />
       <PhoneForm initial={me.phone} />
-      <Section title="Automatic email" className="mb-4 max-w-lg">
+      <Section id="automatic-email" title="Automatic email" className="mb-4 max-w-lg">
         <label className="flex items-start gap-3 p-4">
           <Switch
             checked={me.automatedEmail}
@@ -149,7 +151,7 @@ export function ProfilePage() {
           </span>
         </label>
       </Section>
-      <Section title="Change password" className="max-w-lg">
+      <Section id="password" title="Change password" className="max-w-lg">
         <form
           className="grid gap-4 p-4"
           onSubmit={(e) => {

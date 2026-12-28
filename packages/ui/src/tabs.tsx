@@ -5,12 +5,15 @@ import { cn } from './cn';
 
 export const Tabs = RadixTabs.Root;
 export const TabsList = ({ className, ...props }: ComponentProps<typeof RadixTabs.List>) => (
-  <RadixTabs.List className={cn('flex gap-1 overflow-x-auto border-b px-2', className)} {...props} />
+  <RadixTabs.List
+    className={cn('flex gap-1 overflow-x-auto overflow-y-hidden border-b px-2 [scrollbar-width:thin]', className)}
+    {...props}
+  />
 );
 export const TabsTrigger = ({ className, ...props }: ComponentProps<typeof RadixTabs.Trigger>) => (
   <RadixTabs.Trigger
     className={cn(
-      '-mb-px shrink-0 border-b-2 border-transparent px-2.5 py-2.5 text-muted hover:text-ink data-[state=active]:border-accent data-[state=active]:font-medium data-[state=active]:text-ink',
+      '-mb-px shrink-0 border-b-2 border-transparent px-2.5 py-2.5 text-muted hover:text-ink data-[state=active]:border-select data-[state=active]:font-medium data-[state=active]:text-ink',
       className,
     )}
     {...props}

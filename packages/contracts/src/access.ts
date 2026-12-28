@@ -7,12 +7,41 @@ export const forgotPasswordInput = z.object({ email: z.email() });
 export const setPasswordInput = z.object({ token: z.string().min(20).max(200), password });
 export const changePasswordInput = z.object({ currentPassword: z.string().min(1).max(200), newPassword: password });
 
+/** Colors offered by name. People may also pick any other. */
+export const THEME_COLORS = {
+  Blue: '#2383e2',
+  Teal: '#0f9d8a',
+  Green: '#2f9e44',
+  Yellow: '#e0a100',
+  Orange: '#e8710a',
+  Red: '#e03e3e',
+  Pink: '#d6408b',
+  Purple: '#8250df',
+  Brown: '#946b54',
+} as const;
+/** Black and white keeps the color in mind, so it comes back when that is switched off. The color ends up in a style. */
+const colorChoice = z.object({ color: z.string().regex(/^#[0-9a-f]{6}$/), isMono: z.boolean() });
+export type ColorChoice = z.infer<typeof colorChoice>;
+export const appearance = z.object({
+  mode: z.enum(['light', 'dark', 'system']),
+  /** Buttons, switches and links */
+  primary: colorChoice,
+  /** What is selected: menu, rows and views */
+  secondary: colorChoice,
+  /** Counts, bars and unread marks */
+  tertiary: colorChoice,
+});
+export type Appearance = z.infer<typeof appearance>;
+const blue: ColorChoice = { color: THEME_COLORS.Blue, isMono: false };
+export const DEFAULT_APPEARANCE: Appearance = { mode: 'light', primary: blue, secondary: blue, tertiary: blue };
+
 export const me = z.object({
   id,
   name: z.string(),
   email: z.string(),
   phone: z.string().nullable(),
   automatedEmail: z.boolean(),
+  appearance,
   role: z.object({ id, key: z.string(), name: z.string() }),
   permissions: z.array(z.string()),
   workspace: z.object({
@@ -28,6 +57,7 @@ export type Me = z.infer<typeof me>;
 export const profileInput = z.object({
   phone: z.string().trim().max(40).nullable().optional(),
   automatedEmail: z.boolean().optional(),
+  appearance: appearance.optional(),
 });
 export type ProfileInput = z.infer<typeof profileInput>;
 

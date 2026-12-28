@@ -41,7 +41,7 @@ import { PageHeader } from '@/components/page';
 import { ColumnsButton, SearchBox, ViewsButton } from '@/components/view-tools';
 import { useCustomFields } from '@/features/crm/custom-fields';
 import { useAction, useApi, useCan, useLookups, useMe } from '@/hooks/use-api';
-import { useListState } from '@/hooks/use-list-state';
+import { useListState, useNew } from '@/hooks/use-list-state';
 import { api, toQueryString, type ApiError } from '@/lib/api';
 import { fromLocalInput, money } from '@/lib/format';
 import { FollowUp, LEAD_GROUPS, Person, leadColumns } from './columns';
@@ -52,7 +52,7 @@ export function LeadsPage() {
   const can = useCan();
   const lookups = useLookups();
   const customFields = useCustomFields('LEAD');
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useNew();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const board = state.layout === 'kanban';
   const { page: _page, sort: _sort, ...boardQuery } = state.query;
@@ -367,7 +367,7 @@ function BulkBar({ ids, archived, onDone }: { ids: string[]; archived: boolean; 
     <div
       role="region"
       aria-label="Actions for selected leads"
-      className="flex flex-wrap items-center gap-2 border-b bg-accent-soft px-4 py-2 md:px-6"
+      className="flex flex-wrap items-center gap-2 border-b bg-select-soft px-4 py-2 md:px-6"
     >
       <span className="font-medium">{ids.length} selected</span>
       {!archived && can('records.assign') && (

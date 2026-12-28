@@ -86,7 +86,7 @@ export function Login() {
           onChange={(e) => setPassword(e.target.value)}
         />
       </Field>
-      <Link href="/forgot-password" className="justify-self-start text-accent hover:underline">
+      <Link href="/forgot-password" className="justify-self-start link">
         Forgot your password?
       </Link>
     </Form>
@@ -104,7 +104,7 @@ export function ForgotPassword() {
         <h1 className="text-xl font-semibold">Check your email</h1>
         <p>If {email} has an account, a link to choose a new password is on its way. It works for one hour.</p>
         <p className="text-muted">No email? Ask an admin to send you a link from Settings, Users.</p>
-        <Link href="/login" className="text-accent hover:underline">
+        <Link href="/login" className="link">
           Back to log in
         </Link>
       </div>
@@ -129,7 +129,7 @@ export function ForgotPassword() {
           onChange={(e) => setEmail(e.target.value)}
         />
       </Field>
-      <Link href="/login" className="justify-self-start text-accent hover:underline">
+      <Link href="/login" className="justify-self-start link">
         Back to log in
       </Link>
     </Form>
