@@ -241,3 +241,28 @@ test('reminders are sent once, to the right person', async () => {
   expect(sent.map((n) => n.userId)).toEqual([id, id]);
   expect(await sendReminders(api.deps)).toBe(0);
 });
+
+test('a thread does not reveal a lead that moved to a colleague, nor a draft attachment', async () => {
+  const [priyaId, tomId] = await Promise.all([api.userId('priya'), api.userId('tom')]);
+  const lead = await api.db.lead.findFirstOrThrow({ where: { ownerId: priyaId, archivedAt: null } });
+  await api.db.lead.update({ where: { id: lead.id }, data: { fullName: 'Zelda Moved' } });
+  const file = new FormData();
+  file.append('file', new Blob(['secret plan']), 'plan.txt');
+  const attachment = (await priya('POST', '/attachments', file)).body;
+  const { body } = await priya('POST', '/emails', {
+    leadId: lead.id,
+    to: ['z@example.org'],
+    subject: 'Moved lead',
+    body: 'x',
+    send: false,
+    attachmentIds: [attachment.id],
+  });
+  const url = `/emails/threads/${body.threadId}`;
+  expect((await priya('GET', url)).body.lead.name).toBe('Zelda Moved');
+  expect((await priya('GET', `/attachments/${attachment.id}/download`)).status).toBe(200);
+  // The manager can open the lead, but the draft and its file are still Priya's.
+  expect((await manager('GET', `/attachments/${attachment.id}/download`)).status).toBe(404);
+  await api.db.lead.update({ where: { id: lead.id }, data: { ownerId: tomId } });
+  expect((await priya('GET', url)).body.lead).toBeNull();
+  expect((await priya('GET', '/emails/threads?folder=drafts&search=Zelda')).body.data).toEqual([]);
+});

@@ -1,16 +1,27 @@
 /** The email inbox. Sending and syncing are done by the worker through the mailbox connector. */
 import type * as c from '@pentacrm/contracts';
 import type { Prisma } from '@pentacrm/database';
-import { conflict, invalid, notFound, requirePermission } from '@pentacrm/domain';
+import { canSeeOwned, conflict, invalid, notFound, requirePermission } from '@pentacrm/domain';
 import type { z } from 'zod';
-import { assertParent } from './access';
-import { addActivity, addAudit, addEvent, iso, isoOrNull, pageArgs, ref, requireUser, type Ctx } from './context';
+import { assertParent, contactScope } from './access';
+import {
+  addActivity,
+  addAudit,
+  addEvent,
+  iso,
+  isoOrNull,
+  ownScope,
+  pageArgs,
+  ref,
+  requireUser,
+  type Ctx,
+} from './context';
 import { like } from './filters';
-import { attachmentOut, threadScope } from './records';
+import { attachmentOut, threadScope, visibleMessages } from './records';
 
 const include = {
-  lead: { select: { id: true, fullName: true } },
-  deal: { select: { id: true, name: true } },
+  lead: { select: { id: true, fullName: true, ownerId: true } },
+  deal: { select: { id: true, name: true, ownerId: true } },
   contact: { select: { id: true, fullName: true } },
 } satisfies Prisma.EmailThreadInclude;
 const messageInclude = {
@@ -18,16 +29,29 @@ const messageInclude = {
 } satisfies Prisma.EmailMessageInclude;
 
 type MessageRow = Prisma.EmailMessageGetPayload<{ include: typeof messageInclude }>;
-/** Drafts belong to the mailbox owner, even on a thread that others can read through a shared lead. */
-const visibleMessages = (ctx: Ctx): Prisma.EmailMessageWhereInput => ({
-  OR: [{ status: { not: 'DRAFT' } }, { thread: { ownerId: ctx.actor.userId } }],
-});
+type ThreadRow = Prisma.EmailThreadGetPayload<{ include: typeof include }>;
 const person = (r: { id: string; fullName: string } | null) => ref(r && { id: r.id, name: r.fullName });
 
-function threadOut(
-  t: Prisma.EmailThreadGetPayload<{ include: typeof include }>,
-  messages: MessageRow[],
-): c.ThreadListItem {
+/**
+ * A thread can stay in someone's mailbox after its lead moved to a colleague, or reach them through a
+ * lead while its contact stays private. Links they cannot open are left out, so no name leaks.
+ */
+async function onlyVisibleLinks<T extends ThreadRow>(ctx: Ctx, threads: T[]): Promise<T[]> {
+  const ids = threads.flatMap((t) => t.contactId ?? []);
+  const contacts = await ctx.db.contact.findMany({
+    where: { AND: [{ id: { in: ids } }, contactScope(ctx)] },
+    select: { id: true },
+  });
+  const open = new Set(contacts.map((r) => r.id));
+  return threads.map((t) => ({
+    ...t,
+    lead: t.lead && canSeeOwned(ctx.actor, t.lead.ownerId) ? t.lead : null,
+    deal: t.deal && canSeeOwned(ctx.actor, t.deal.ownerId) ? t.deal : null,
+    contact: t.contact && open.has(t.contact.id) ? t.contact : null,
+  }));
+}
+
+function threadOut(t: ThreadRow, messages: MessageRow[]): c.ThreadListItem {
   return {
     id: t.id,
     subject: t.subject,
@@ -85,7 +109,7 @@ export async function listThreads(ctx: Ctx, q: z.output<typeof c.threadListQuery
               { subject: like(q.search) },
               { snippet: like(q.search) },
               { messages: { some: { OR: [{ fromAddress: like(q.search) }, { fromName: like(q.search) }] } } },
-              { lead: { fullName: like(q.search) } },
+              { leadId: { not: null }, lead: { ...ownScope(ctx), fullName: like(q.search) } },
             ],
           }
         : {},
@@ -103,12 +127,13 @@ export async function listThreads(ctx: Ctx, q: z.output<typeof c.threadListQuery
     }),
     ctx.db.emailThread.count({ where }),
   ]);
-  return { data: rows.map((t) => threadOut(t, t.messages)), page: q.page, pageSize: q.pageSize, total };
+  const visible = await onlyVisibleLinks(ctx, rows);
+  return { data: visible.map((t) => threadOut(t, t.messages)), page: q.page, pageSize: q.pageSize, total };
 }
 
 export async function getThread(ctx: Ctx, id: string): Promise<c.Thread> {
   requireUser(ctx);
-  const t = await ctx.db.emailThread.findFirst({
+  const row = await ctx.db.emailThread.findFirst({
     where: { AND: [{ id }, threadScope(ctx), { messages: { some: visibleMessages(ctx) } }] },
     include: {
       ...include,
@@ -119,6 +144,7 @@ export async function getThread(ctx: Ctx, id: string): Promise<c.Thread> {
       },
     },
   });
+  const [t] = row ? await onlyVisibleLinks(ctx, [row]) : [];
   if (!t) throw notFound('Email');
   return { ...threadOut(t, t.messages), messages: t.messages.map(messageOut) };
 }
