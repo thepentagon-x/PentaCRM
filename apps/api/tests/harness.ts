@@ -69,6 +69,7 @@ export async function startApi(env: Record<string, string> = {}) {
 
   return {
     app,
+    deps,
     db,
     mails,
     mail,

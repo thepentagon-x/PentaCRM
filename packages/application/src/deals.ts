@@ -2,12 +2,11 @@ import type * as c from '@pentacrm/contracts';
 import type { Deal, DealStage, Prisma, Tx } from '@pentacrm/database';
 import { conflict, invalid, normalizeEmail, normalizePhone, notFound, requirePermission } from '@pentacrm/domain';
 import type { z } from 'zod';
-import { assertParent } from './access';
+import { assertParent, contactScope } from './access';
 import {
   addActivity,
   addAudit,
   addEvent,
-  afterSave,
   assertActiveUser,
   changedFields,
   isoOrNull,
@@ -74,9 +73,10 @@ export async function dealBoard(ctx: Ctx, q: z.output<typeof c.boardQuery>): Pro
   return { columns };
 }
 
-export async function getDeal(ctx: Ctx, id: string): Promise<c.Deal> {
+/** `justSaved` works as in getLead. */
+export async function getDeal(ctx: Ctx, id: string, options: { justSaved?: boolean } = {}): Promise<c.Deal> {
   const d = await ctx.db.deal.findFirst({
-    where: { id, ...ownScope(ctx) },
+    where: { id, ...(options.justSaved ? {} : ownScope(ctx)) },
     include: {
       ...dealListInclude(ctx),
       ...customInclude,
@@ -220,7 +220,7 @@ export async function updateDeal(ctx: Ctx, id: string, input: z.output<typeof c.
       });
     }
   });
-  return getDeal(afterSave(ctx), id);
+  return getDeal(ctx, id, { justSaved: true });
 }
 
 export async function moveDeal(ctx: Ctx, id: string, input: z.output<typeof c.moveInput>): Promise<c.Deal> {
@@ -338,6 +338,8 @@ export async function convertLead(
       const same = await tx.contact.findFirst({
         where: {
           archivedAt: null,
+          // Linking opens the contact, so a guessed email must not reach one the actor cannot see already.
+          AND: [contactScope(ctx)],
           OR: [
             ...(lead.emailNormalized ? [{ emailNormalized: lead.emailNormalized }] : []),
             ...(lead.phoneNormalized

@@ -82,6 +82,12 @@ export async function actorForToken(deps: Deps, token: string): Promise<Actor | 
   };
 }
 
+/** Someone's current access, for work that runs later on their behalf. Null when the account is off. */
+export async function actorForUser(deps: Deps, userId: string): Promise<Actor | null> {
+  const user = await deps.db.user.findFirst({ where: { id: userId, status: 'ACTIVE' }, include: { role: true } });
+  return user && { userId: user.id, name: user.name, permissions: asPermissions(user.role.permissions) };
+}
+
 export const logout = (deps: Deps, token: string) =>
   deps.db.session.deleteMany({ where: { tokenHash: hashToken(token) } });
 

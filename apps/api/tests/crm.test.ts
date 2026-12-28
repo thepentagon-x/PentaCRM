@@ -300,9 +300,42 @@ test('settings are for admins, and a stage in use cannot be deleted', async () =
   expect(audit).toEqual(expect.arrayContaining(['auth.login']));
 });
 
-test('the general rate limit answers 429', async () => {
-  const small = await startApi({ RATE_LIMIT_API: '3' });
+test('a guessed email does not open a contact someone else works with', async () => {
+  const theirs = await newLead(tom, { fullName: 'Hidden Person', email: 'hidden@example.org', phone: '+12125550177' });
+  await tom('POST', `/leads/${theirs.id}/convert`, { dealName: 'Tom deal' });
+  const guess = await newLead(priya, { fullName: 'Guess', email: 'hidden@example.org', allowDuplicate: true });
+  const { status, body } = await priya('POST', `/leads/${guess.id}/convert`, { dealName: 'Guess deal' });
+  expect(status).toBe(201);
+  expect(body.contact.name).toBe('Guess');
+  const found = (await priya('GET', '/contacts?search=hidden')).body.data;
+  expect(found.map((c: { fullName: string }) => c.fullName)).toEqual(['Guess']);
+});
+
+test('handing over a lead does not show the new owner’s other records', async () => {
+  const lead = await newLead(manager, { ownerId: await api.userId('priya') });
+  await admin('POST', `/leads/${lead.id}/convert`, { dealName: 'Moved deal' });
+  const deal = await api.db.deal.findFirstOrThrow({ where: { leadId: lead.id } });
+  await api.db.deal.update({ where: { id: deal.id }, data: { ownerId: await api.userId('tom') } });
+  const { status, body } = await priya('PATCH', `/leads/${lead.id}`, { company: 'New name' });
+  expect(status).toBe(200);
+  expect(body.deals).toEqual([]);
+});
+
+test('rate limits answer 429, and signing in has its own stricter one', async () => {
+  const small = await startApi({ RATE_LIMIT_API: '3', RATE_LIMIT_AUTH: '2' });
   try {
+    const signIns = [];
+    for (let i = 0; i < 4; i++)
+      signIns.push(
+        (
+          await small.send({
+            method: 'POST',
+            url: '/api/v1/auth/login',
+            payload: { email: `nobody${i}@example.org`, password: 'x' },
+          })
+        ).status,
+      );
+    expect(signIns).toEqual([401, 401, 429, 429]);
     const statuses = [];
     for (let i = 0; i < 5; i++) statuses.push((await small.send({ method: 'GET', url: '/api/v1/leads' })).status);
     expect(statuses).toEqual([401, 401, 401, 429, 429]);

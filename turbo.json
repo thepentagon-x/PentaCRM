@@ -26,6 +26,10 @@
     "test:prepare": {
       "dependsOn": ["generate"],
       "cache": false
+    },
+    "@pentacrm/web#build": {
+      "dependsOn": ["^build", "@pentacrm/database#generate", "@pentacrm/web#typecheck"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
     }
   }
 }

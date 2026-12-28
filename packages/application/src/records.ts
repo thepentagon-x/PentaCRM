@@ -295,7 +295,9 @@ export async function logCall(ctx: Ctx, input: z.output<typeof c.callInput>): Pr
 
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
-const attachmentOut = (a: Prisma.AttachmentGetPayload<{ include: { uploadedBy: typeof person } }>): c.Attachment => ({
+export const attachmentOut = (
+  a: Prisma.AttachmentGetPayload<{ include: { uploadedBy: typeof person } }>,
+): c.Attachment => ({
   id: a.id,
   fileName: a.fileName,
   contentType: a.contentType,

@@ -252,10 +252,7 @@ function Buckets({
                 <tr key={r.key} className="border-b last:border-b-0">
                   <td className="px-4 py-2">{r.label}</td>
                   <td className="px-4 py-2 text-right">{number(r.leads)}</td>
-                  <td className="px-4 py-2 text-right whitespace-nowrap">
-                    {number(r.qualified)}{' '}
-                    <span className="text-muted">({percent(r.leads ? r.qualified / r.leads : 0)})</span>
-                  </td>
+                  <td className="px-4 py-2 text-right">{number(r.qualified)}</td>
                   <td className="px-4 py-2 text-right">{number(r.won)}</td>
                   <td className="px-4 py-2 text-right">{money(r.revenue, currency, true)}</td>
                 </tr>
