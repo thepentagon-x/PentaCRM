@@ -25,6 +25,28 @@ Nothing.
 - [ ] Push to a remote and let CI run for the first time, including the job that starts the production stack
 - [ ] Connect the real accounts below and try each once
 
+## Easy integrations (planned)
+Goal: people click **Connect** and sign in, instead of pasting IDs. Each service still needs our app registered once.
+
+**Decide first**
+- [ ] Who will use PentaCRM: only our company, or other companies too? With Google Workspace, our company alone can use an
+      "Internal" Google app without review. Others need Google's verification and a yearly security assessment.
+
+**Step 1: Google and Twilio**
+- [ ] Register one Google app, with the Gmail API and the Data Manager API turned on (done by a person in Google Cloud)
+- [ ] Read the Google client ID and secret from the server's settings, once for Gmail and Google Ads
+- [ ] Gmail: only a Connect button, no ID fields
+- [ ] Google Ads conversions: Connect, then only the account and conversion IDs
+- [ ] Google Ads lead forms: the CRM makes the key; copy it and the address into Google Ads
+- [ ] Twilio: enter the account SID and token, choose the number from a list, and set its webhook address automatically
+- [ ] Tests, user guide and `docs/CONNECTORS.md`
+
+**Step 2: Meta**
+- [ ] Register one Meta app; verify the business and pass Meta's app review where they are required
+- [ ] Facebook lead ads: sign in with Facebook and choose the page
+- [ ] WhatsApp: sign in with Facebook and choose the number
+- [ ] Tests, user guide and `docs/CONNECTORS.md`
+
 ## Backlog
 - [ ] Sign the webhooks that automations send, so the receiver can check where they come from
 - [ ] Download photos and files from WhatsApp messages
