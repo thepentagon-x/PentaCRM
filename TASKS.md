@@ -18,6 +18,7 @@
 - [x] Notion-like look, colors and dark mode for each person, search for settings and help, user guide, service logos
 - [x] Nginx instead of Caddy as the proxy, with automatic certificates
 - [x] New logo and tab icon, a start animation, a home page and a 404 page
+- [x] Showcase: the web app alone with sample data in the browser, ready for Vercel (`docs/SHOWCASE.md`)
 
 ## In Progress
 Nothing.

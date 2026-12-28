@@ -37,6 +37,7 @@ const PLAIN_PATH = /^(\/[A-Za-z0-9_-]+)+$/;
 
 export async function api<T>(path: string, { method = 'GET', body, query, signal }: Options = {}): Promise<T> {
   if (!PLAIN_PATH.test(path)) throw new ApiError(404, 'NOT_FOUND', 'This page does not exist. Check the link.');
+  if (process.env.NEXT_PUBLIC_SHOWCASE === 'true') return fromShowcase<T>(path, { method, body, query });
   const isForm = body instanceof FormData;
   const response = await fetch(`/api/v1${path}${toQueryString(query)}`, {
     method,
@@ -65,5 +66,18 @@ export async function api<T>(path: string, { method = 'GET', body, query, signal
   return payload as T;
 }
 
+/** Without a server, the browser answers from sample data. See docs/SHOWCASE.md. */
+async function fromShowcase<T>(path: string, { method = 'GET', body, query }: Options): Promise<T> {
+  const { answer, failure } = await import('@/showcase/server');
+  try {
+    return (await answer(method, path, Object.fromEntries(new URLSearchParams(toQueryString(query))), body)) as T;
+  } catch (error) {
+    const known = failure(error);
+    if (!known) throw error;
+    throw new ApiError(known.status, known.code, known.message, known.details);
+  }
+}
+
+const AFTER_LOGOUT = process.env.NEXT_PUBLIC_SHOWCASE === 'true' ? '/' : '/login';
 export const logOut = () =>
-  void api('/auth/logout', { method: 'POST' }).finally(() => window.location.assign('/login'));
+  void api('/auth/logout', { method: 'POST' }).finally(() => window.location.assign(AFTER_LOGOUT));

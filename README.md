@@ -78,12 +78,13 @@ To run it for real, with HTTPS, several copies and backups, see [Deployment](doc
 | `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build`  | Checks                                                                                                 |
 | `pnpm build && pnpm test:e2e` | Browser tests on their own database. Stop `pnpm dev` first |
 | `pnpm demo:reset`                                            | Replaces the records in the local demo with fresh ones. Keeps settings, and refuses any other database |
+| `pnpm dev:showcase` | The web app alone with sample data, without a server. See [Showcase](docs/SHOWCASE.md) |
 | `pnpm infra:down`                                            | Stops PostgreSQL and Redis, keeping their data                                                         |
 | `pnpm --filter @pentacrm/database migrate:dev --name <name>` | Creates a migration                                                                                    |
 
 ## Documentation
 
-[Architecture](ARCHITECTURE.md) · [Tasks](TASKS.md) · [Contributor rules](CLAUDE.md) · [API](docs/API.md) · [Lead capture](docs/LEAD_CAPTURE.md) · [Automations](docs/AUTOMATIONS.md) · [Connectors](docs/CONNECTORS.md) · [Deployment](docs/DEPLOYMENT.md) · [Security](docs/SECURITY.md) · [Database](docs/DATABASE.md) ·
+[Architecture](ARCHITECTURE.md) · [Tasks](TASKS.md) · [Contributor rules](CLAUDE.md) · [API](docs/API.md) · [Lead capture](docs/LEAD_CAPTURE.md) · [Automations](docs/AUTOMATIONS.md) · [Connectors](docs/CONNECTORS.md) · [Deployment](docs/DEPLOYMENT.md) · [Showcase](docs/SHOWCASE.md) · [Security](docs/SECURITY.md) · [Database](docs/DATABASE.md) ·
 [Frappe reference](docs/FRAPPE_REFERENCE.md) · [Decisions](docs/decisions)
 
 ## Troubleshooting

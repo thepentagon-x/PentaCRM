@@ -11,6 +11,6 @@ export const metadata: Metadata = {
 export default async function HomePage() {
   const jar = await cookies();
   // Only decides what the button says. The API decides who may see anything.
-  const isSignedIn = jar.has('pentacrm') || jar.has('__Host-pentacrm');
+  const isSignedIn = process.env.NEXT_PUBLIC_SHOWCASE === 'true' || jar.has('pentacrm') || jar.has('__Host-pentacrm');
   return <Home isSignedIn={isSignedIn} mode={(await lastLook()).mode} />;
 }
