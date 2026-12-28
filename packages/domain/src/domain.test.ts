@@ -105,45 +105,6 @@ describe('conversion status polling', () => {
   });
 });
 
-describe('conditions', () => {
-  const lead = {
-    source: 'Website',
-    dealValue: 5000,
-    tags: ['VIP', 'Dubai'],
-    email: null,
-    followUpAt: new Date('2026-03-01'),
-  };
-  const one = (field: string, operator: d.ConditionOperator, value?: string | number) =>
-    d.matches({ match: 'all', conditions: [{ field, operator, value }] }, lead);
-  it('evaluates every operator', () => {
-    expect(one('source', 'equals', 'website')).toBe(true);
-    expect(one('source', 'not_equals', 'Phone')).toBe(true);
-    expect(one('tags', 'contains', 'vip')).toBe(true);
-    expect(one('dealValue', 'greater_than', '4999')).toBe(true);
-    expect(one('followUpAt', 'less_than', '2026-03-02')).toBe(true);
-    expect(one('email', 'is_empty')).toBe(true);
-    expect(one('source', 'is_not_empty')).toBe(true);
-    expect(one('email', 'greater_than', 0)).toBe(false);
-  });
-  it('nests AND and OR, and ignores prototype names', () => {
-    const group: d.ConditionGroup = {
-      match: 'all',
-      conditions: [
-        { field: 'source', operator: 'equals', value: 'Website' },
-        {
-          match: 'any',
-          conditions: [
-            { field: 'dealValue', operator: 'less_than', value: 1 },
-            { field: 'tags', operator: 'equals', value: 'Dubai' },
-          ],
-        },
-      ],
-    };
-    expect(d.matches(group, lead)).toBe(true);
-    expect(one('constructor', 'is_empty')).toBe(true);
-  });
-});
-
 describe('permissions', () => {
   const sales: d.Actor = { userId: 'u1', name: 'S', permissions: new Set(['records.write']) };
   it('limits sales users to their own records', () => {

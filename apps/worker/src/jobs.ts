@@ -2,18 +2,24 @@ import {
   checkConnection,
   closeStaleCalls,
   dueConversions,
+  dueExecutions,
   processWebhookEvent,
   runConversion,
+  runExecution,
   runImport,
   sendQueuedEmail,
   sendQueuedMessage,
   sendReminders,
+  sendReports,
+  startAutomations,
   startConversion,
   startQueuedCall,
+  startScheduled,
   syncConnection,
   type Deps,
 } from '@pentacrm/application';
 import { ProviderError } from '@pentacrm/connector-sdk';
+import { TRIGGERS } from '@pentacrm/contracts';
 import type { Prisma, Tx } from '@pentacrm/database';
 import { Queue, UnrecoverableError, Worker, type ConnectionOptions, type Job, type JobsOptions } from 'bullmq';
 import type { Logger } from 'pino';
@@ -37,9 +43,9 @@ const RETRY: JobsOptions = {
 const backoffStrategy = (attempt: number, _type?: string, error?: Error) =>
   Math.max(5_000 * 2 ** (attempt - 1), (error instanceof ProviderError && error.details.retryAfterMs) || 0);
 
-const QUEUES = ['imports', 'sync', 'outbound', 'inbound', 'conversions'] as const;
+const QUEUES = ['imports', 'sync', 'outbound', 'inbound', 'conversions', 'automations'] as const;
 type QueueName = (typeof QUEUES)[number];
-/** Which queue an event goes to. Events nobody handles yet are only marked as published. */
+/** Which queue an event goes to. Anything an automation can wait for goes to that queue as well. */
 const ROUTES: Record<string, QueueName | undefined> = {
   'import.requested': 'imports',
   'connector.sync': 'sync',
@@ -70,6 +76,7 @@ export async function relayEvents(
     for (const event of events) {
       const queue = ROUTES[event.type];
       if (queue) await add(queue, event);
+      if (event.type in TRIGGERS) await add('automations', event);
     }
     if (events.length > 0)
       await tx.outboxEvent.updateMany({
@@ -111,6 +118,18 @@ function outboundJob(deps: Deps, { type, entityId }: EventJob, attempt: number, 
   if (type === 'message.queued') return sendQueuedMessage(deps, entityId, isLast);
   if (type === 'call.requested') return startQueuedCall(deps, entityId);
   return sendQueuedEmail(deps, entityId, attempt, isLast);
+}
+
+/** Asks for the next step of rows that are due. While one waits in the queue, asking again adds nothing. */
+async function addDue(queue: Queue, type: string, ids: string[]): Promise<number> {
+  for (const id of ids)
+    await queue.add(type, { id, type, entityId: id, depth: 0, payload: {} } satisfies EventJob, {
+      jobId: `due-${id}`,
+      attempts: 1,
+      removeOnComplete: true,
+      removeOnFail: true,
+    });
+  return ids.length;
 }
 
 /** Asks for a sync of every connection of these connectors. */
@@ -158,17 +177,17 @@ const TIMERS: Record<
   /** Scheduled uploads, later attempts, and asking how accepted uploads ended. */
   conversions: {
     every: 30_000,
+    run: async (deps, queues) => addDue(queues.conversions, 'conversion.due', await dueConversions(deps)),
+  },
+  /** Schedules whose time has come, waits that are over, and runs to try again. */
+  automations: {
+    every: 15_000,
     async run(deps, queues) {
-      const ids = await dueConversions(deps);
-      for (const id of ids)
-        await queues.conversions.add(
-          'conversion.due',
-          { id, type: 'conversion.due', entityId: id, depth: 0, payload: {} } satisfies EventJob,
-          { jobId: `conversion-${id}`, attempts: 1, removeOnComplete: true, removeOnFail: true },
-        );
-      return ids.length;
+      await startScheduled(deps);
+      return addDue(queues.automations, 'automation.due', await dueExecutions(deps));
     },
   },
+  reports: { every: 60_000, run: (deps) => sendReports(deps) },
   'check-all': {
     every: 3_600_000,
     async run(deps) {
@@ -221,6 +240,11 @@ export async function startJobs(
       concurrency: 5,
       limiter,
     }),
+    new Worker<EventJob>(
+      'automations',
+      ({ data }) => (data.type === 'automation.due' ? runExecution(deps, data.entityId) : startAutomations(deps, data)),
+      { ...options, concurrency: 5 },
+    ),
     new Worker(
       'timers',
       async (job) => {

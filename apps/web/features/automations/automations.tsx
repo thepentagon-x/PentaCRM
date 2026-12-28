@@ -571,6 +571,9 @@ const RUN_TONE: Record<Execution['status'], Tone> = {
   FAILED: 'red',
 };
 function Runs({ id }: { id: string }) {
+  const retry = useAction((run: string) => api(`/automations/${id}/executions/${run}/retry`, { method: 'POST' }), {
+    success: 'The run continues in a moment',
+  });
   const { data } = useApi<Paged<Execution>>(
     `/automations/${id}/executions`,
     { pageSize: 25 },
@@ -601,7 +604,14 @@ function Runs({ id }: { id: string }) {
                       <span className="text-muted">{dateTime(l.at)}</span>
                     </li>
                   ))}
-                  {x.error && <li className="text-danger">{x.error}</li>}
+                  {x.error && <li className={x.status === 'FAILED' ? 'text-danger' : 'text-muted'}>{x.error}</li>}
+                  {x.status === 'FAILED' && (
+                    <li>
+                      <Button disabled={retry.isPending} onClick={() => retry.mutate(x.id)}>
+                        Try again from this step
+                      </Button>
+                    </li>
+                  )}
                 </ol>
               </details>
             </li>

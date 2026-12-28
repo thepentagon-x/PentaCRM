@@ -58,6 +58,8 @@ export interface Actor {
   userId: string | null;
   name: string;
   permissions: ReadonlySet<Permission>;
+  /** The automation that acts, for the timeline and the audit log. */
+  via?: string;
 }
 
 export const SYSTEM_ACTOR: Actor = { userId: null, name: 'System', permissions: new Set(ALL_PERMISSIONS) };

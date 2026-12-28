@@ -32,6 +32,8 @@ interface Links {
   organizationId?: string | null;
 }
 
+const via = (ctx: Ctx) => (ctx.actor.via ? { via: ctx.actor.via } : {});
+
 /** Adds a line to the timeline. The summary follows the actor's name: "moved this lead to Qualified". */
 export async function addActivity(
   tx: Tx,
@@ -51,7 +53,7 @@ export async function addActivity(
     data: {
       ...rest,
       actorId: ctx.actor.userId,
-      data: { ...(detail ? { detail: detail.slice(0, 500) } : {}), ...(refId ? { refId } : {}) },
+      data: { ...(detail ? { detail: detail.slice(0, 500) } : {}), ...(refId ? { refId } : {}), ...via(ctx) },
     },
   });
 }
@@ -70,7 +72,7 @@ export async function addAudit(
       action,
       entityType: action.split('.')[0] ?? action,
       entityId,
-      changes,
+      changes: { ...changes, ...via(ctx) },
       requestId: ctx.requestId,
       ip: ctx.ip,
     },

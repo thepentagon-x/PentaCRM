@@ -34,14 +34,20 @@ export async function leadByPhone(tx: Tx, phone: string, isTest: boolean) {
   // Someone who comes back after a lost lead belongs to the new one.
   const open = leads.filter((l) => l.stage.category !== 'LOST');
   if (open.length < 2) return open[0] ?? leads.at(-1) ?? null;
-  const where = { leadId: { in: open.map((l) => l.id) } };
+  // Only what this number really sent counts. Calls that people log or start prove nothing.
+  const where = {
+    leadId: { in: open.map((l) => l.id) },
+    direction: 'INBOUND' as const,
+    fromNumber: phone,
+    externalId: { not: null },
+  };
   const message = await tx.message.findFirst({
     where,
     orderBy: { sentAt: 'desc' },
     select: { leadId: true, sentAt: true },
   });
   const call = await tx.callLog.findFirst({
-    where,
+    where: { ...where, provider: { not: 'manual' } },
     orderBy: { startedAt: 'desc' },
     select: { leadId: true, startedAt: true },
   });

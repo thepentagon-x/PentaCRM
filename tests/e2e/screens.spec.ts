@@ -47,9 +47,6 @@ const SCREENS = [
   '/settings/audit',
 ];
 
-/** Screens whose endpoints arrive with a later phase. */
-const PENDING = /^\/automations/;
-
 async function resolve(path: string, request: APIRequestContext) {
   const list = /:(.+)$/.exec(path)?.[1];
   if (!list) return path;
@@ -59,7 +56,6 @@ async function resolve(path: string, request: APIRequestContext) {
 
 for (const screen of SCREENS) {
   test(`opens ${screen}`, async ({ page }, info) => {
-    test.fixme(PENDING.test(screen), 'its endpoints arrive with a later phase');
     // The inbox is personal, and the admin's own is empty.
     if (screen.startsWith('/email/'))
       await page.request.post('/api/v1/auth/login', {

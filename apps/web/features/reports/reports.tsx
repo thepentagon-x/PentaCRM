@@ -1,16 +1,39 @@
 'use client';
-import { REPORTS, type Report, type ReportKey } from '@pentacrm/contracts';
-import { Button, EmptyState, ErrorState, SkeletonRows, cn } from '@pentacrm/ui';
+import { REPORTS, type Report, type ReportFrequency, type ReportKey, type ReportSchedule } from '@pentacrm/contracts';
+import { Button, EmptyState, ErrorState, Select, SkeletonRows, cn } from '@pentacrm/ui';
 import { Download } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { PageHeader } from '@/components/page';
 import { RangePicker, useRange } from '@/components/range-picker';
-import { useApi, useCan } from '@/hooks/use-api';
+import { useAction, useApi, useCan } from '@/hooks/use-api';
 import { useListState } from '@/hooks/use-list-state';
-import { toQueryString } from '@/lib/api';
+import { api, toQueryString } from '@/lib/api';
 import { money, number, percent } from '@/lib/format';
 
 const NEEDS = { team: 'reports.team', assignments: 'reports.team', conversions: 'conversions.view' } as const;
+
+/** Choosing how often to be told that this report is ready. */
+function Reminder({ report }: { report: ReportKey }) {
+  const { data } = useApi<{ data: ReportSchedule[] }>('/report-schedules');
+  const save = useAction(
+    (frequency: ReportFrequency | null) => api(`/report-schedules/${report}`, { method: 'PUT', body: { frequency } }),
+    { success: 'Saved. You get a notification at 8:00 when it is ready.' },
+  );
+  return (
+    <Select
+      aria-label="Notify me about this report"
+      className="w-auto"
+      disabled={!data || save.isPending}
+      value={data?.data.find((s) => s.report === report)?.frequency ?? ''}
+      onChange={(e) => save.mutate((e.target.value || null) as ReportFrequency | null)}
+    >
+      <option value="">No notification</option>
+      <option value="DAILY">Notify me daily</option>
+      <option value="WEEKLY">Notify me weekly</option>
+      <option value="MONTHLY">Notify me monthly</option>
+    </Select>
+  );
+}
 
 export function ReportsPage() {
   const can = useCan();
@@ -33,13 +56,16 @@ export function ReportsPage() {
     <>
       <PageHeader title="Reports">
         <RangePicker />
-        {can('records.export') && query && (
-          <Button asChild>
-            <a href={`/api/v1/reports/${key}/export${toQueryString(query)}`} download>
-              <Download /> Export CSV
-            </a>
-          </Button>
-        )}
+        <Reminder report={key} />
+        {can('records.export') &&
+          query &&
+          (['csv', 'xlsx'] as const).map((format) => (
+            <Button key={format} asChild>
+              <a href={`/api/v1/reports/${key}/export${toQueryString({ ...query, format })}`} download>
+                <Download /> {format === 'csv' ? 'CSV' : 'Excel'}
+              </a>
+            </Button>
+          ))}
       </PageHeader>
       <div className="grid flex-1 content-start md:grid-cols-[14rem_minmax(0,1fr)]">
         <nav

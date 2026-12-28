@@ -180,13 +180,13 @@ export async function exportDeals(ctx: Ctx, q: ExportQuery): Promise<Readable> {
 export async function exportReport(
   ctx: Ctx,
   key: c.ReportKey,
-  range: z.output<typeof c.rangeQuery>,
+  { format, ...range }: z.output<typeof c.reportExportQuery>,
 ): Promise<Readable> {
   requirePermission(ctx.actor, 'records.export');
   const report = await getReport(ctx, key, range);
-  await addAudit(ctx.db, ctx, 'report.exported', null, { report: key });
+  await addAudit(ctx.db, ctx, 'report.exported', null, { report: key, format });
   return writeTable(
-    'csv',
+    format,
     report.columns.map((col) => (col.type === 'money' ? `${col.label} (${report.currency})` : col.label)),
     [report.rows.map((row) => report.columns.map((col) => row[col.key] ?? null))],
   );
