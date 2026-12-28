@@ -310,6 +310,59 @@ test('incoming calls are logged once, whether by webhook or by sync', async () =
   expect(await api.db.webhookEvent.count({ where: { status: 'FAILED' } })).toBe(0);
 });
 
+test('adding a lead with a customer’s number does not take over their messages or calls', async () => {
+  const mine = await newLead('+16505550020');
+  await whatsapp(text('wamid.own1', '16505550020', 'For Priya', { from_user_id: 'US.20' }));
+  await processAll();
+  const copy = await tom('POST', '/leads', { fullName: 'Copy', phone: '+16505550020', allowDuplicate: true });
+  expect(copy.status).toBe(201);
+  await whatsapp(text('wamid.own2', '16505550020', 'Private', { from_user_id: 'US.20' }));
+  await fromTwilio({
+    CallSid: 'CA-own',
+    Direction: 'inbound',
+    From: '+16505550020',
+    To: '+12025550100',
+    CallStatus: 'completed',
+    CallDuration: '9',
+  });
+  await processAll();
+  expect(await api.db.message.count({ where: { leadId: mine } })).toBe(2);
+  expect(await api.db.callLog.count({ where: { leadId: mine } })).toBe(1);
+  expect(await api.db.message.count({ where: { leadId: copy.body.id } })).toBe(0);
+});
+
+test('a shared contact or deal does not reveal a colleague’s calls or lead', async () => {
+  const contact = await api.db.contact.create({ data: { fullName: 'Shared' } });
+  const leadId = await newLead('+16505550021');
+  await api.db.lead.update({ where: { id: leadId }, data: { contactId: contact.id } });
+  await fromTwilio({
+    CallSid: 'CA-shared',
+    Direction: 'inbound',
+    From: '+16505550021',
+    To: '+12025550100',
+    CallStatus: 'no-answer',
+  });
+  await processAll();
+  const stage = await api.db.dealStage.findFirstOrThrow({ orderBy: { position: 'asc' } });
+  const deal = await api.db.deal.create({
+    data: {
+      name: 'Tom’s deal',
+      stageId: stage.id,
+      currency: 'USD',
+      ownerId: await api.userId('tom'),
+      leadId,
+      contactId: contact.id,
+    },
+  });
+  expect((await tom('GET', `/calls?contactId=${contact.id}`)).body.data).toEqual([]);
+  expect(JSON.stringify((await tom('GET', `/activities?contactId=${contact.id}`)).body)).not.toContain('missed a call');
+  await tom('PATCH', '/auth/me', { phone: '(202) 555-0112' });
+  const refused = await tom('POST', '/calls/start', { dealId: deal.id });
+  expect([refused.status, refused.body.error.message]).toEqual([400, 'This record has no valid phone number']);
+  await api.db.contact.update({ where: { id: contact.id }, data: { phoneNormalized: '+16505550022' } });
+  expect((await tom('POST', '/calls/start', { dealId: deal.id })).status).toBe(202);
+});
+
 // ───────────── Meta lead ads ─────────────
 
 test('a Meta lead fills the fields an admin chose, once', async () => {
