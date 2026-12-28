@@ -15,12 +15,13 @@ import {
   toast,
   type Tone,
 } from '@pentacrm/ui';
-import { ArrowLeft, Copy, Plug } from 'lucide-react';
+import { ArrowLeft, Copy } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { DataTable } from '@/components/data-table';
 import { Details } from '@/components/details';
+import { ConnectorLogo } from '@/components/connector-logo';
 import { useAction, useApi, useCan, useLookups, useMe } from '@/hooks/use-api';
 import { api } from '@/lib/api';
 import { dateTime, relative, titleCase } from '@/lib/format';
@@ -74,7 +75,7 @@ export function IntegrationsPage() {
                         href={`/settings/integrations/${c.key}`}
                         className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-shell"
                       >
-                        <Plug className="size-4 text-muted" />
+                        <ConnectorLogo connectorKey={c.key} />
                         <span className="min-w-0 flex-1 basis-60">
                           <span className="block font-medium">{c.name}</span>
                           <span className="block text-muted">{c.description}</span>
@@ -128,6 +129,7 @@ export function ConnectorPage({ connectorKey }: { connectorKey: string }) {
       <Link href="/settings/integrations" className="flex items-center gap-1 text-muted hover:text-ink">
         <ArrowLeft className="size-4" /> Integrations
       </Link>
+      <ConnectorLogo connectorKey={c.key} large />
       <SettingsHeading
         title={c.name}
         intro={c.description}
@@ -135,12 +137,20 @@ export function ConnectorPage({ connectorKey }: { connectorKey: string }) {
           manage && (
             <div className="flex flex-wrap gap-2">
               {live && (
-                <Button disabled={check.isPending} onClick={() => check.mutate()}>
+                <Button
+                  tip="Asks the service whether the connection still works"
+                  disabled={check.isPending}
+                  onClick={() => check.mutate()}
+                >
                   Check now
                 </Button>
               )}
               {live && c.capabilities.includes('sync') && (
-                <Button disabled={sync.isPending || status === 'SYNCING'} onClick={() => sync.mutate()}>
+                <Button
+                  tip="Fetches new data now instead of waiting"
+                  disabled={sync.isPending || status === 'SYNCING'}
+                  onClick={() => sync.mutate()}
+                >
                   Sync now
                 </Button>
               )}
@@ -149,7 +159,11 @@ export function ConnectorPage({ connectorKey }: { connectorKey: string }) {
                   {live && status !== 'DEMO' ? 'Connect again' : 'Connect'}
                 </Button>
               )}
-              {live && <Button onClick={() => setConfirm(true)}>Disconnect</Button>}
+              {live && (
+                <Button tip="Removes the access. Your records stay." onClick={() => setConfirm(true)}>
+                  Disconnect
+                </Button>
+              )}
             </div>
           )
         }
@@ -159,7 +173,7 @@ export function ConnectorPage({ connectorKey }: { connectorKey: string }) {
           The connection was not completed. Try again, and accept the requested access.
         </p>
       )}
-      <Section title="Status">
+      <Section title="Status" hint="Whether the CRM could reach the service the last time it tried.">
         <Details
           rows={[
             [
@@ -190,7 +204,10 @@ export function ConnectorPage({ connectorKey }: { connectorKey: string }) {
         />
       </Section>
       {c.webhookUrl && (
-        <Section title="Webhook address">
+        <Section
+          title="Webhook address"
+          hint="A web address of the CRM. The service calls it when something new happens."
+        >
           <div className="grid gap-2 p-4">
             <p className="text-muted">Paste this into the service so it can send you new events.</p>
             <CopyLine label="Webhook address" value={c.webhookUrl} />
@@ -426,6 +443,7 @@ function Events({ connectorKey, canTest }: { connectorKey: string; canTest: bool
   return (
     <Section
       title="Received events"
+      hint="Everything the service sent to the CRM, and what became of it."
       action={
         canTest && (
           <Button size="sm" disabled={test.isPending} onClick={() => test.mutate()}>
@@ -457,7 +475,7 @@ function Events({ connectorKey, canTest }: { connectorKey: string; canTest: bool
             cell: (e) =>
               e.error ??
               (e.resultLeadId ? (
-                <Link href={`/leads/${e.resultLeadId}`} className="text-accent hover:underline">
+                <Link href={`/leads/${e.resultLeadId}`} className="link">
                   Open lead
                 </Link>
               ) : (

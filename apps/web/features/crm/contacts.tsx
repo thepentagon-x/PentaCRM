@@ -49,7 +49,7 @@ import { PageHeader } from '@/components/page';
 import { SearchBox } from '@/components/view-tools';
 import { RecordTabs } from '@/features/records/tabs';
 import { useAction, useApi, useCan } from '@/hooks/use-api';
-import { useListState } from '@/hooks/use-list-state';
+import { useListState, useNew } from '@/hooks/use-list-state';
 import { api } from '@/lib/api';
 import { money, relative } from '@/lib/format';
 import { CustomFieldInputs, showCustomValue, useCustomFields, type CustomValues } from './custom-fields';
@@ -86,7 +86,7 @@ function DirectoryPage<T extends { id: string }>({ kind, columns }: { kind: Kind
   const isContacts = kind === 'contacts';
   const state = useListState(isContacts ? 'fullName' : 'name');
   const can = useCan();
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useNew();
   const list = useApi<Paged<T>>(`/${kind}`, state.query);
   const Icon = isContacts ? ContactIcon : Building2;
   return (
@@ -439,11 +439,7 @@ export function ContactDetail({ id }: { id: string }) {
                   [
                     'Organization',
                     c.organization && (
-                      <Link
-                        key="o"
-                        href={`/organizations/${c.organization.id}`}
-                        className="text-accent hover:underline"
-                      >
+                      <Link key="o" href={`/organizations/${c.organization.id}`} className="link">
                         {c.organization.name}
                       </Link>
                     ),
@@ -451,7 +447,7 @@ export function ContactDetail({ id }: { id: string }) {
                   [
                     'Email',
                     c.email && (
-                      <a key="e" href={`mailto:${c.email}`} className="text-accent hover:underline">
+                      <a key="e" href={`mailto:${c.email}`} className="link">
                         {c.email}
                       </a>
                     ),
@@ -459,7 +455,7 @@ export function ContactDetail({ id }: { id: string }) {
                   [
                     'Phone',
                     c.phone && (
-                      <a key="p" href={`tel:${c.phone}`} className="text-accent hover:underline">
+                      <a key="p" href={`tel:${c.phone}`} className="link">
                         {c.phone}
                       </a>
                     ),
@@ -510,13 +506,7 @@ export function OrganizationDetail({ id }: { id: string }) {
                   [
                     'Website',
                     o.website && (
-                      <a
-                        key="w"
-                        href={o.website}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-accent hover:underline"
-                      >
+                      <a key="w" href={o.website} target="_blank" rel="noreferrer" className="link">
                         {o.website.replace(/^https?:\/\//, '')}
                       </a>
                     ),

@@ -9,7 +9,7 @@ PostgreSQL 17 through Prisma 7. The schema is `packages/database/prisma/schema.p
 - Money is `Decimal(18,2)` with a currency code beside it.
 - Notes, activities, calls and attachments point to their record with real foreign keys, not a type-and-ID pair.
 - A deal shows its lead's history through `Deal.leadId`. Nothing is copied on conversion.
-- JSON is used only for data whose shape varies: view settings, form fields, automation steps, provider payloads.
+- JSON is used only for data whose shape varies: view settings, form fields, automation steps, provider payloads, a person's colors.
 
 ## Rules enforced by the database
 

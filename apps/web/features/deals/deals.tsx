@@ -48,7 +48,7 @@ import { Person } from '@/features/leads/columns';
 import { LostReasonDialog } from '@/features/leads/leads-page';
 import { RecordTabs } from '@/features/records/tabs';
 import { useAction, useApi, useCan, useLookups, useMe } from '@/hooks/use-api';
-import { useListState } from '@/hooks/use-list-state';
+import { useListState, useNew } from '@/hooks/use-list-state';
 import { api, toQueryString } from '@/lib/api';
 import { date, dateTime, money, relative } from '@/lib/format';
 
@@ -57,7 +57,7 @@ export function DealsPage() {
   const can = useCan();
   const { data: me } = useMe();
   const { dealStages } = useLookups();
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useNew();
   const [lost, setLost] = useState<BoardMove | null>(null);
   const isBoard = state.layout === 'kanban';
   const { page: _page, sort: _sort, ...boardQuery } = state.query;
@@ -371,7 +371,7 @@ export function DealDetail({ id }: { id: string }) {
   if (!deal) return <SkeletonRows rows={10} />;
   const editable = can('records.write') && !deal.archivedAt;
   const link = (href: string, name: string) => (
-    <Link href={href} className="text-accent hover:underline">
+    <Link href={href} className="link">
       {name}
     </Link>
   );

@@ -17,7 +17,8 @@
 - [x] Phase 11: clean install from the README, first start from the deployment guide, every check, dependency audit
 
 ## In Progress
-Nothing.
+- [x] Notion-like look, colors and dark mode for each person, search for settings and help, user guide, service logos
+- [ ] Compare the branch `feature/notion-style` with `master`, then merge it
 
 ## Next
 - [ ] Push to a remote and let CI run for the first time, including the job that starts the production stack

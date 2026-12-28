@@ -14,7 +14,7 @@
     "@dnd-kit/core": "6.3.1",
     "@dnd-kit/sortable": "10.0.0",
     "@dnd-kit/utilities": "3.2.2",
-    "@fontsource-variable/hanken-grotesk": "6.0.0",
+    "@fontsource-variable/inter": "6.0.1",
     "@hookform/resolvers": "7.0.36",
     "@pentacrm/contracts": "workspace:*",
     "@pentacrm/domain": "workspace:*",
@@ -36,5 +36,11 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "tailwindcss": "4.3.5"
-  }
+  },
+  "browserslist": [
+    "chrome 123",
+    "edge 123",
+    "firefox 120",
+    "safari 17.5"
+  ]
 }

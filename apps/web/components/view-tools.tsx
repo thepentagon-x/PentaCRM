@@ -82,7 +82,7 @@ export function ColumnsButton({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button>
+        <Button tip="Choose which columns to show, and their order">
           <Columns3 /> Columns
         </Button>
       </PopoverTrigger>
@@ -174,7 +174,7 @@ export function ViewsButton({ recordType, state }: { recordType: RecordType; sta
             variant="ghost"
             size="sm"
             aria-pressed={v.id === current?.id}
-            className={v.id === current?.id ? 'bg-accent-soft text-accent-strong' : undefined}
+            className={v.id === current?.id ? 'bg-select-soft text-select' : undefined}
             onClick={() => state.applyView(v)}
           >
             {v.name}
@@ -182,7 +182,7 @@ export function ViewsButton({ recordType, state }: { recordType: RecordType; sta
         ))}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button>
+          <Button tip="Keep this filter, sorting and layout to use again">
             <Bookmark /> {current?.name ?? 'Views'}
           </Button>
         </DropdownMenuTrigger>

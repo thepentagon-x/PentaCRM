@@ -1,4 +1,5 @@
 import { hashPassword, hashToken, newToken, verifyPassword } from '@pentacrm/auth';
+import * as contracts from '@pentacrm/contracts';
 import type * as c from '@pentacrm/contracts';
 import type { Tx, UserTokenPurpose } from '@pentacrm/database';
 import {
@@ -102,6 +103,8 @@ export async function getMe(ctx: Ctx): Promise<c.Me> {
     email: user.email,
     phone: user.phone,
     automatedEmail: user.automatedEmail,
+    // Falls back to the standard look, also if an older version saved another shape.
+    appearance: contracts.appearance.catch(contracts.DEFAULT_APPEARANCE).parse(user.appearance),
     role: { id: user.role.id, key: user.role.key, name: user.role.name },
     permissions: [...ctx.actor.permissions],
     workspace: { name, defaultCurrency, defaultCountry, timezone, demoMode: ctx.demoMode },
@@ -195,8 +198,13 @@ export async function updateProfile(ctx: Ctx, input: c.ProfileInput): Promise<c.
   if (input.phone && !phone)
     throw invalid('Check the phone number', { fields: { phone: 'Enter a valid phone number' } });
   await ctx.db.$transaction(async (tx) => {
-    await tx.user.update({ where: { id }, data: { phone, automatedEmail: input.automatedEmail } });
-    await addAudit(tx, ctx, 'user.profile_changed', id, { fields: changedFields(input) });
+    await tx.user.update({
+      where: { id },
+      data: { phone, automatedEmail: input.automatedEmail, appearance: input.appearance },
+    });
+    // Trying out colors is nobody else's business.
+    const fields = changedFields(input).filter((f) => f !== 'appearance');
+    if (fields.length > 0) await addAudit(tx, ctx, 'user.profile_changed', id, { fields });
   });
   return getMe(ctx);
 }

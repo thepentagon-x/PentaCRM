@@ -67,7 +67,7 @@ function Notifications({ onRead }: { onRead: (id: string) => void }) {
               type="button"
               className={cn(
                 'flex w-full items-start gap-3 border-b px-4 py-3 text-left hover:bg-shell md:px-6',
-                !n.readAt && 'bg-accent-soft/40',
+                !n.readAt && 'bg-select-soft/40',
               )}
               onClick={() => {
                 if (!n.readAt) onRead(n.id);
@@ -76,7 +76,7 @@ function Notifications({ onRead }: { onRead: (id: string) => void }) {
             >
               <span
                 aria-hidden
-                className={cn('mt-2 size-2 shrink-0 rounded-full', n.readAt ? 'bg-transparent' : 'bg-accent')}
+                className={cn('mt-2 size-2 shrink-0 rounded-full', n.readAt ? 'bg-transparent' : 'bg-mark')}
               />
               <span className="min-w-0 flex-1">
                 <span className={cn('block', !n.readAt && 'font-medium')}>

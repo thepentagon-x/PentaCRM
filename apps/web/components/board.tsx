@@ -125,7 +125,7 @@ function Lane<T extends { id: string }>({
   return (
     <section
       aria-label={column.stage.name}
-      className={cn('flex w-72 shrink-0 flex-col rounded-lg bg-shell', isOver && 'bg-accent-soft')}
+      className={cn('flex w-72 shrink-0 flex-col rounded-lg bg-shell', isOver && 'bg-select-soft')}
     >
       <header className="px-3 pt-3 pb-2">
         <div className={cn('mb-2 h-1 rounded-full', tones[asTone(column.stage.color)].solid)} />

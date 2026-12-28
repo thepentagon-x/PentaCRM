@@ -133,7 +133,7 @@ export function DataTable<T extends { id: string }>(props: Props<T>) {
                       key={row.id}
                       className={cn(
                         'border-b hover:bg-shell',
-                        selected?.has(row.id) && 'bg-accent-soft hover:bg-accent-soft',
+                        selected?.has(row.id) && 'bg-select-soft hover:bg-select-soft',
                       )}
                     >
                       {onSelect && (

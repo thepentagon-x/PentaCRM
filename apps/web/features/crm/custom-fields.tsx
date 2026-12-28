@@ -70,7 +70,7 @@ export function showCustomValue(field: CustomField, value: CustomValues[string] 
   if (field.type === 'DATE') return date(String(value));
   if (field.type === 'URL' && /^https?:\/\//.test(String(value))) {
     return (
-      <a href={String(value)} target="_blank" rel="noreferrer" className="text-accent underline">
+      <a href={String(value)} target="_blank" rel="noreferrer" className="link">
         {String(value).replace(/^https?:\/\//, '')}
       </a>
     );

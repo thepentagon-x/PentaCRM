@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { PageHeader } from '@/components/page';
 import { SearchBox } from '@/components/view-tools';
 import { useApi, useCan, useLookups } from '@/hooks/use-api';
-import { useListState } from '@/hooks/use-list-state';
+import { useListState, useNew } from '@/hooks/use-list-state';
 import { titleCase } from '@/lib/format';
 import { TASK_STATUSES, TaskDrawer } from './task-form';
 import { TaskRows } from './task-list';
@@ -17,7 +17,8 @@ export function TasksPage() {
   const state = useListState('');
   const can = useCan();
   const { users } = useLookups();
-  const [open, setOpen] = useState<Task | 'new' | null>(null);
+  const [open, setOpen] = useState<Task | null>(null);
+  const [adding, setAdding] = useNew();
   const linkedId = params.get('task');
   const linked = useApi<Task>(linkedId ? `/tasks/${linkedId}` : null);
   const scope = params.get('scope') ?? 'mine';
@@ -30,7 +31,7 @@ export function TasksPage() {
     priority: params.get('priority'),
     assigneeId: params.get('assigneeId'),
   });
-  const editing = open ?? linked.data ?? null;
+  const editing = adding ? 'new' : (open ?? linked.data ?? null);
   const choose = (key: string, label: string, options: { value: string; label: string }[]) => (
     <Select
       aria-label={label}
@@ -49,7 +50,7 @@ export function TasksPage() {
   return (
     <>
       <PageHeader title="Tasks">
-        <Button variant="primary" onClick={() => setOpen('new')}>
+        <Button variant="primary" onClick={() => setAdding(true)}>
           <Plus /> New task
         </Button>
       </PageHeader>
@@ -124,6 +125,7 @@ export function TasksPage() {
           task={editing === 'new' ? undefined : editing}
           onClose={() => {
             setOpen(null);
+            setAdding(false);
             if (linkedId) state.set({ task: null }, true);
           }}
         />

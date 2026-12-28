@@ -57,6 +57,14 @@ Tables and their relationships are drawn in [docs/DATABASE.md](docs/DATABASE.md)
 REST under `/api/v1`. A route in `apps/api/src/routes` is one entry: address, Zod contracts, and the service to call. From
 that entry come validation, the session check, the output check and the OpenAPI page. Details: [docs/API.md](docs/API.md).
 
+## Interface
+
+- `packages/ui/src/styles.css` holds every color, for light and dark. `apps/web/lib/theme.ts` turns a person's three colors into
+  the same variables and makes sure text stays readable. The account stores the choice; a cookie repeats it for the first paint.
+- `apps/web/lib/pages.ts` lists every screen once. The menu, page headings, settings list and search read it.
+- `apps/web/features/guide/content.ts` is the user guide. Change it together with the screen it describes.
+- Dark mode uses `light-dark()`: Chrome and Edge 123, Firefox 120, Safari 17.5 or later.
+
 ## Connectors
 
 A connector is a package that talks to one outside service and returns plain data. It gets a session with decrypted access and

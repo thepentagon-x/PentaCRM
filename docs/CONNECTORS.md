@@ -120,3 +120,4 @@ What the events mean is one of these. Each works with the existing screens:
 - Make repeating safe. Jobs run again after a crash, so return the provider's own IDs and look for earlier results
   before sending twice.
 - Test against a fake `fetch`, including refusals, expired access and pagination.
+- Add its logo as an SVG in `apps/web/public/integrations` and name it in `apps/web/components/connector-logo.tsx`.

@@ -105,7 +105,11 @@ export function LeadDetail({ id }: { id: string }) {
               <Pencil /> Edit
             </Button>
             {lead.deals.length === 0 && (
-              <Button variant="primary" onClick={() => setDialog('convert')}>
+              <Button
+                variant="primary"
+                tip="Start a sale from this lead. The lead stays."
+                onClick={() => setDialog('convert')}
+              >
                 <Handshake /> Create deal
               </Button>
             )}
@@ -155,7 +159,7 @@ export function LeadDetail({ id }: { id: string }) {
                   [
                     'Email',
                     lead.email && (
-                      <a key="e" href={`mailto:${lead.email}`} className="text-accent hover:underline">
+                      <a key="e" href={`mailto:${lead.email}`} className="link">
                         {lead.email}
                       </a>
                     ),
@@ -163,7 +167,7 @@ export function LeadDetail({ id }: { id: string }) {
                   [
                     'Phone',
                     lead.phone && (
-                      <a key="p" href={`tel:${lead.phone}`} className="text-accent hover:underline">
+                      <a key="p" href={`tel:${lead.phone}`} className="link">
                         {lead.phone}
                       </a>
                     ),
@@ -171,11 +175,7 @@ export function LeadDetail({ id }: { id: string }) {
                   [
                     'Company',
                     lead.organization ? (
-                      <Link
-                        key="c"
-                        href={`/organizations/${lead.organization.id}`}
-                        className="text-accent hover:underline"
-                      >
+                      <Link key="c" href={`/organizations/${lead.organization.id}`} className="link">
                         {lead.organization.name}
                       </Link>
                     ) : (
@@ -187,7 +187,7 @@ export function LeadDetail({ id }: { id: string }) {
                     ? [
                         [
                           'Contact',
-                          <Link key="n" href={`/contacts/${lead.contact.id}`} className="text-accent hover:underline">
+                          <Link key="n" href={`/contacts/${lead.contact.id}`} className="link">
                             {lead.contact.name}
                           </Link>,
                         ] as [string, React.ReactNode],
@@ -195,7 +195,7 @@ export function LeadDetail({ id }: { id: string }) {
                     : []),
                   ...lead.deals.map((d): [string, React.ReactNode] => [
                     'Deal',
-                    <Link key={d.id} href={`/deals/${d.id}`} className="text-accent hover:underline">
+                    <Link key={d.id} href={`/deals/${d.id}`} className="link">
                       {d.name}
                     </Link>,
                   ]),
@@ -222,7 +222,10 @@ export function LeadDetail({ id }: { id: string }) {
                 <p className="border-t px-4 py-3 break-words whitespace-pre-wrap">{lead.description}</p>
               )}
             </Section>
-            <Section title="Where they came from">
+            <Section
+              title="Where they came from"
+              hint="The source, campaign and visits to your website that led to this enquiry."
+            >
               <Details
                 rows={[
                   ['Source', lead.source?.name],

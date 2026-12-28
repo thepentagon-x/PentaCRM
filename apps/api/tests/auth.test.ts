@@ -24,6 +24,22 @@ test('signing in sets a safe cookie, and only its hash is stored', async () => {
   expect(me.body).toMatchObject({ name: 'Priya Nair', role: { key: 'sales' } });
 });
 
+test('people keep their own colors, and only real colors are accepted', async () => {
+  const priya = await api.as('priya');
+  const { appearance } = (await priya('GET', '/auth/me')).body;
+  expect(appearance).toMatchObject({ mode: 'light', primary: { color: '#2383e2', isMono: false } });
+  const dark = { ...appearance, mode: 'dark', secondary: { color: '#d64045', isMono: true } };
+  expect((await priya('PATCH', '/auth/me', { appearance: dark })).body.appearance).toEqual(dark);
+  expect((await priya('GET', '/auth/me')).body.appearance).toEqual(dark);
+  expect((await admin('GET', '/auth/me')).body.appearance).toEqual(appearance);
+  // The value ends up in a style on every page.
+  for (const color of ['red', '#fff', 'url(//example.com)', '#123456;x:y'])
+    expect(
+      (await priya('PATCH', '/auth/me', { appearance: { ...dark, primary: { color, isMono: false } } })).status,
+    ).toBe(400);
+  expect((await priya('GET', '/auth/me')).body.appearance).toEqual(dark);
+});
+
 test('a wrong password and an unknown address get the same answer', async () => {
   const attempt = (email: string) =>
     api.send({ method: 'POST', url: '/api/v1/auth/login', payload: { email, password: 'wrong-password' } });

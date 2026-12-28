@@ -17,6 +17,8 @@ Google Ads conversion tracking. Built with Next.js, Fastify, PostgreSQL and Redi
   status and retries.
 - **Email, WhatsApp and calls** beside the lead, through Gmail, WhatsApp Business and Twilio.
 - **Automations**, reminders, a dashboard, reports and scheduled report notices.
+- **User guide** at `/guide`, and one search (Ctrl K) for records, settings, actions and help.
+- **Appearance:** light or dark, three colors and black and white, for each person.
 - **Access:** admin, manager and sales roles, private notes and mailboxes, audit log.
 
 ## How it fits together

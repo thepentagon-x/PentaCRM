@@ -37,6 +37,8 @@ model User {
   phone          String?
   /// Lets automations send email from this person's mailbox.
   automatedEmail Boolean    @default(false)
+  /// Colors and light or dark. Empty until chosen. The shape is `appearance` in packages/contracts.
+  appearance     Json?
   status         UserStatus @default(INVITED)
   roleId         String     @db.Uuid
   role           Role       @relation(fields: [roleId], references: [id])

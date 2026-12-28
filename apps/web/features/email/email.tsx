@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/page';
 import { SearchBox } from '@/components/view-tools';
 import { useAction, useApi } from '@/hooks/use-api';
-import { useListState } from '@/hooks/use-list-state';
+import { useListState, useNew } from '@/hooks/use-list-state';
 import { api } from '@/lib/api';
 import { dateTime, relative } from '@/lib/format';
 import { Composer, type ComposeDraft } from './composer';
@@ -19,7 +19,7 @@ export function InboxPage() {
   const params = useSearchParams();
   const folder = (params.get('folder') ?? 'inbox') as MailFolder;
   const unread = params.get('unread') === 'true';
-  const [composing, setComposing] = useState(false);
+  const [composing, setComposing] = useNew();
   const { data, error, refetch } = useApi<Paged<ThreadListItem>>(
     '/emails/threads',
     { folder, search: state.search, unread: unread || undefined, page: state.page },
@@ -47,7 +47,7 @@ export function InboxPage() {
         <Button
           variant="ghost"
           aria-pressed={unread}
-          className={unread ? 'bg-accent-soft text-accent-strong' : undefined}
+          className={unread ? 'bg-select-soft text-select' : undefined}
           onClick={() => state.set({ unread: unread ? null : 'true' })}
         >
           Unread only
@@ -73,7 +73,7 @@ export function InboxPage() {
           {folder === 'inbox' && !state.search && !unread && (
             <>
               Connect your mailbox in{' '}
-              <Link href="/settings/integrations" className="text-accent underline">
+              <Link href="/settings/integrations" className="link">
                 Integrations
               </Link>{' '}
               to see your email here.
@@ -90,7 +90,7 @@ export function InboxPage() {
                   href={`/email/${t.id}`}
                   className={cn(
                     'flex items-center gap-3 px-4 py-2.5 hover:bg-shell md:px-6',
-                    !t.isRead && 'bg-accent-soft/40',
+                    !t.isRead && 'bg-select-soft/40',
                   )}
                 >
                   <Avatar name={record?.name ?? t.participants[0] ?? '?'} />
@@ -199,7 +199,7 @@ export function ThreadPage({ id }: { id: string }) {
             ).map(
               ([type, r]) =>
                 r && (
-                  <Link key={type} href={`/${type}s/${r.id}`} className="text-accent hover:underline">
+                  <Link key={type} href={`/${type}s/${r.id}`} className="link">
                     {r.name}
                   </Link>
                 ),
@@ -207,7 +207,7 @@ export function ThreadPage({ id }: { id: string }) {
           </span>
         }
       >
-        <Button asChild variant="ghost">
+        <Button asChild variant="ghost" className="md:hidden">
           <Link href="/email">
             <ArrowLeft /> Inbox
           </Link>
@@ -293,7 +293,9 @@ function MessageBody({ message: m }: { message: EmailMessage }) {
           sandbox="allow-popups allow-popups-to-escape-sandbox"
           referrerPolicy="no-referrer"
           srcDoc={frame(m.bodyHtml)}
-          className="h-96 w-full"
+          // Mail is written for a white page.
+          style={{ colorScheme: 'light' }}
+          className="h-96 w-full bg-white"
         />
       ) : (
         <div className="px-4 py-3 break-words whitespace-pre-wrap">{m.bodyText}</div>

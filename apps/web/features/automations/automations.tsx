@@ -35,6 +35,7 @@ import { fieldErrors } from '@/features/settings/general';
 import { useAction, useApi, useLookups } from '@/hooks/use-api';
 import { api } from '@/lib/api';
 import { dateTime, number, relative, titleCase } from '@/lib/format';
+import { STEP_LABEL } from './labels';
 
 export function AutomationsPage() {
   const { data, error, refetch } = useApi<{ data: Automation[] }>('/automations');
@@ -92,19 +93,6 @@ const SCHEDULES: Record<string, string> = {
   '0 9 * * *': 'Every day at 9:00',
   '0 9 * * 1-5': 'Every weekday at 9:00',
   '0 9 * * 1': 'Every Monday at 9:00',
-};
-const STEP_LABEL: Record<AutomationStep['type'], string> = {
-  assign_lead: 'Assign the lead',
-  update_field: 'Change a field',
-  change_stage: 'Move to a stage',
-  create_task: 'Create a task',
-  send_email: 'Send an email to the lead',
-  send_notification: 'Notify your team',
-  call_webhook: 'Call a webhook',
-  create_activity: 'Add to the history',
-  start_conversion: 'Record a conversion',
-  delay: 'Wait',
-  if: 'Only if',
 };
 function blankStep(type: AutomationStep['type']): AutomationStep {
   switch (type) {
@@ -197,7 +185,7 @@ function Editor({ automation: a }: { automation?: Automation }) {
               {errors.join('. ')}
             </p>
           )}
-          <Section title="When">
+          <Section title="When" hint="What has to happen before the steps run.">
             <div className="grid gap-4 p-4 sm:grid-cols-2">
               <Field label="Name" required>
                 <Input value={form.name} onChange={(e) => set({ name: e.target.value })} />
@@ -236,7 +224,10 @@ function Editor({ automation: a }: { automation?: Automation }) {
               </Field>
             </div>
           </Section>
-          <Section title="Only for leads where">
+          <Section
+            title="Only for leads where"
+            hint="The steps run only if the lead matches. Leave it empty for every lead."
+          >
             <div className="p-4">
               {conditions.conditions.length === 0 && (
                 <p className="mb-2 text-muted">Every lead. Add a condition to narrow it down.</p>
@@ -244,7 +235,7 @@ function Editor({ automation: a }: { automation?: Automation }) {
               <ConditionEditor group={conditions} fields={LEAD_FIELDS} onChange={(c) => set({ conditions: c })} />
             </div>
           </Section>
-          <Section title="Do this">
+          <Section title="Do this" hint="The steps run from top to bottom.">
             <div className="p-4">
               <Steps steps={form.steps} onChange={(steps) => set({ steps })} />
               <p className="mt-3 text-xs text-muted">
