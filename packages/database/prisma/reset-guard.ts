@@ -31,10 +31,56 @@ export async function refusalForContent(db: Db): Promise<string | null> {
   return real > 0 ? `It has ${real} account(s) that are not demo accounts.` : null;
 }
 
-export async function emptyDatabase(db: Db): Promise<void> {
-  const tables = await db.$queryRaw<{ name: string }[]>`
-    SELECT quote_ident(tablename) AS name FROM pg_tables
-    WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
-  // Names come from the catalogue and are quoted by PostgreSQL.
-  await db.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `public.${t.name}`).join(', ')} RESTART IDENTITY CASCADE`);
+/**
+ * CRM records and their history. Everything else is configuration and survives a reset: settings,
+ * roles, users, teams, stages, sources, campaigns, tags, custom fields, views, forms, automations
+ * and integrations.
+ */
+const RECORD_TABLES = [
+  'Lead',
+  'LeadTouch',
+  'LeadTag',
+  'LeadStageHistory',
+  'LeadAssignment',
+  'DuplicateMatch',
+  'Organization',
+  'Contact',
+  'Deal',
+  'DealStageHistory',
+  'Task',
+  'Note',
+  'Comment',
+  'CommentMention',
+  'Activity',
+  'CallLog',
+  'Attachment',
+  'EmailThread',
+  'EmailMessage',
+  'Message',
+  'CustomFieldValue',
+  'FormSubmission',
+  'AutomationExecution',
+  'ExternalIdentity',
+  'WebhookEvent',
+  'WebhookDelivery',
+  'ConversionEvent',
+  'ConversionUploadLog',
+  'ImportJob',
+  'AuditLog',
+  'Notification',
+  'OutboxEvent',
+  'IdempotencyKey',
+];
+
+/** Deletes the records and returns the storage keys of files that belonged to them. */
+export async function deleteRecords(db: Db): Promise<string[]> {
+  return db.$transaction(async (tx) => {
+    const [attachments, imports] = await Promise.all([
+      tx.attachment.findMany({ select: { storageKey: true } }),
+      tx.importJob.findMany({ select: { storageKey: true } }),
+    ]);
+    // Without CASCADE on purpose: if configuration ever points at a record, this fails instead of deleting it.
+    await tx.$executeRawUnsafe(`TRUNCATE ${RECORD_TABLES.map((t) => `public."${t}"`).join(', ')} RESTART IDENTITY`);
+    return [...attachments, ...imports].map((f) => f.storageKey);
+  });
 }

@@ -67,67 +67,67 @@ export async function createAdmin(db: Tx, email: string, password: string): Prom
   return true;
 }
 
-/** Fictional records for a demo workspace. Expects seedBase to have run and no demo data to exist. */
+/**
+ * Fictional records for a demo workspace. Expects seedBase to have run and no records to exist.
+ * Accounts and configuration that are already there are used, not replaced.
+ */
 export async function seedDemo(db: Db, password: string, now = new Date()): Promise<{ leads: number; deals: number }> {
   const passwordHash = await hashPassword(password);
   const people = demoLeads(now).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-  const byName = <T extends { name: string }>(rows: T[], name: string): T => {
-    const row = rows.find((r) => r.name === name);
-    if (!row) throw new Error(`The demo data needs "${name}", which has been renamed or removed`);
-    return row;
-  };
 
   return db.$transaction(
     async (tx) => {
       const [roles, leadStages, dealStages, sources] = await Promise.all([
         tx.role.findMany(),
-        tx.leadStage.findMany(),
-        tx.dealStage.findMany(),
+        tx.leadStage.findMany({ orderBy: { position: 'asc' } }),
+        tx.dealStage.findMany({ orderBy: { position: 'asc' } }),
         tx.leadSource.findMany(),
       ]);
-      const leadStage = (key: string) => byName(leadStages, LEAD_STAGES.find((s) => s.key === key)?.name ?? key);
-      const dealStage = (key: string) => byName(dealStages, DEAL_STAGES.find((s) => s.key === key)?.name ?? key);
+      // An admin may have renamed or removed a stage, so the next best one of the same kind will do.
+      const pick = <T extends { name: string; category: string; position: number }>(
+        rows: T[],
+        wanted: readonly { key: string; name: string; category: string }[],
+        key: string,
+      ): T => {
+        const position = wanted.findIndex((s) => s.key === key);
+        const want = wanted[position];
+        const alike = rows.filter((r) => r.category === want?.category);
+        const row =
+          rows.find((r) => r.name === want?.name) ?? alike.find((r) => r.position === position) ?? alike[0] ?? rows[0];
+        if (!row) throw new Error('Run the base seed first');
+        return row;
+      };
+      const leadStage = (key: string) => pick(leadStages, LEAD_STAGES, key);
+      const dealStage = (key: string) => pick(dealStages, DEAL_STAGES, key);
 
-      const users = DEMO_USERS.map((u) => ({
-        id: randomUUID(),
-        key: u.key as string,
-        team: u.team as string | null,
-        name: u.name,
-        email: u.email,
-        roleKey: u.role,
-      }));
+      const users: { id: string; key: string; team: string | null; name: string; email: string; roleKey: string }[] =
+        [];
+      for (const { key, team, name, email, role } of DEMO_USERS) {
+        const access = { passwordHash, status: 'ACTIVE' as const, roleId: roles.find((r) => r.key === role)?.id ?? '' };
+        const { id } = await tx.user.upsert({
+          where: { email },
+          update: access,
+          create: { ...access, email, name, isDemo: true, createdAt: new Date(now.getTime() - 120 * 24 * HOUR) },
+        });
+        users.push({ id, key, team, name, email, roleKey: role });
+      }
       const userId = (key: string | null) => users.find((u) => u.key === key)?.id ?? null;
-      await tx.user.createMany({
-        data: users.map(({ id, name, email, roleKey }) => ({
-          id,
-          name,
-          email,
-          passwordHash,
-          status: 'ACTIVE' as const,
-          roleId: roles.find((r) => r.key === roleKey)?.id ?? '',
-          isDemo: true,
-          createdAt: new Date(now.getTime() - 120 * 24 * HOUR),
-        })),
-      });
       for (const name of DEMO_TEAMS) {
         const members = users.filter((u) => u.team === name);
-        await tx.team.create({
-          data: { name, members: { create: members.map((m, i) => ({ userId: m.id, isLead: i === 0 })) } },
+        await tx.team.upsert({
+          where: { name },
+          update: {},
+          create: { name, members: { create: members.map((m, i) => ({ userId: m.id, isLead: i === 0 })) } },
         });
       }
 
-      const campaigns = CAMPAIGNS.map((c) => ({ ...c, id: randomUUID() }));
-      await tx.campaign.createMany({
-        data: campaigns.map(({ id, name, platform, externalId, budget }) => ({
-          id,
-          name,
-          platform,
-          externalId,
-          budget,
-        })),
-      });
-      const tags = TAGS.map((t) => ({ ...t, id: randomUUID() }));
-      await tx.tag.createMany({ data: tags });
+      const campaigns = [];
+      for (const { key, utm, ...data } of CAMPAIGNS) {
+        const where = { platform_externalId: { platform: data.platform, externalId: data.externalId } };
+        campaigns.push({ ...(await tx.campaign.upsert({ where, update: {}, create: data })), key, utm });
+      }
+      await tx.tag.createMany({ data: TAGS.map((t) => ({ ...t })), skipDuplicates: true });
+      const tags = await tx.tag.findMany();
       const organizations = ORGANIZATIONS.map(([name, industry, location, companySize], i) => ({
         id: randomUUID(),
         name,
@@ -139,21 +139,19 @@ export async function seedDemo(db: Db, password: string, now = new Date()): Prom
         createdAt: new Date(now.getTime() - (100 - i) * 24 * HOUR),
       }));
       await tx.organization.createMany({ data: organizations });
-      const siteSize = randomUUID();
-      const lift = randomUUID();
-      await tx.customFieldDefinition.createMany({
-        data: [
-          { id: siteSize, recordType: 'LEAD', key: 'site_size', label: 'Site size (sq ft)', type: 'NUMBER' },
-          {
-            id: lift,
-            recordType: 'LEAD',
-            key: 'access',
-            label: 'Building access',
-            type: 'SELECT',
-            options: ['Goods lift', 'Stairs only', 'Ground floor'],
-            position: 1,
-          },
-        ],
+      const field = async (key: string, data: { label: string; type: 'NUMBER' | 'SELECT'; options?: string[] }) =>
+        (
+          await tx.customFieldDefinition.upsert({
+            where: { recordType_key: { recordType: 'LEAD', key } },
+            update: {},
+            create: { ...data, recordType: 'LEAD', key },
+          })
+        ).id;
+      const siteSize = await field('site_size', { label: 'Site size (sq ft)', type: 'NUMBER' });
+      const access = await field('access', {
+        label: 'Building access',
+        type: 'SELECT',
+        options: ['Goods lift', 'Stairs only', 'Ground floor'],
       });
 
       const rows = {
@@ -258,7 +256,7 @@ export async function seedDemo(db: Db, password: string, now = new Date()): Prom
           rows.customValues.push(
             { definitionId: siteSize, leadId: id, value: 1200 + ((i * 370) % 9000) },
             {
-              definitionId: lift,
+              definitionId: access,
               leadId: id,
               value: ['Goods lift', 'Stairs only', 'Ground floor'][i % 9 === 0 ? 0 : 2] ?? '',
             },
@@ -537,30 +535,33 @@ export async function seedDemo(db: Db, password: string, now = new Date()): Prom
       }
 
       const manager = userId('manager') ?? '';
-      await tx.savedView.createMany({
-        data: [
-          {
-            recordType: 'LEAD',
-            name: 'High value',
-            ownerId: manager,
-            isShared: true,
-            isPinned: true,
-            config: {
-              filter: { match: 'all', conditions: [{ field: 'dealValue', operator: 'greater_than', value: 40000 }] },
-              sort: '-dealValue',
+      if ((await tx.savedView.count({ where: { ownerId: manager } })) === 0)
+        await tx.savedView.createMany({
+          data: [
+            {
+              recordType: 'LEAD',
+              name: 'High value',
+              ownerId: manager,
+              isShared: true,
+              isPinned: true,
+              config: {
+                filter: { match: 'all', conditions: [{ field: 'dealValue', operator: 'greater_than', value: 40000 }] },
+                sort: '-dealValue',
+              },
             },
-          },
-          {
-            recordType: 'LEAD',
-            name: 'Nobody assigned',
-            ownerId: manager,
-            isShared: true,
-            config: { filter: { match: 'all', conditions: [{ field: 'ownerId', operator: 'is_empty' }] } },
-          },
-        ],
-      });
-      await tx.leadForm.create({
-        data: {
+            {
+              recordType: 'LEAD',
+              name: 'Nobody assigned',
+              ownerId: manager,
+              isShared: true,
+              config: { filter: { match: 'all', conditions: [{ field: 'ownerId', operator: 'is_empty' }] } },
+            },
+          ],
+        });
+      await tx.leadForm.upsert({
+        where: { publicKey: 'demo-website-enquiry' },
+        update: {},
+        create: {
           publicKey: 'demo-website-enquiry',
           name: 'Website enquiry',
           status: 'PUBLISHED',
@@ -572,24 +573,25 @@ export async function seedDemo(db: Db, password: string, now = new Date()): Prom
           ],
         },
       });
-      await tx.automation.create({
-        data: {
-          name: 'Call new leads the same day',
-          description: 'Adds a task when a lead arrives without a salesperson',
-          trigger: 'lead.created',
-          isEnabled: true,
-          createdById: manager,
-          conditions: { match: 'all', conditions: [{ field: 'ownerId', operator: 'is_empty' }] },
-          steps: [
-            {
-              type: 'assign_lead',
-              mode: 'round_robin',
-              userIds: users.filter((u) => u.roleKey === 'sales').map((u) => u.id),
-            },
-            { type: 'create_task', title: 'Call {{lead.fullName}}', priority: 'HIGH', dueInHours: 4 },
-          ],
-        },
-      });
+      if ((await tx.automation.count({ where: { createdById: manager } })) === 0)
+        await tx.automation.create({
+          data: {
+            name: 'Call new leads the same day',
+            description: 'Adds a task when a lead arrives without a salesperson',
+            trigger: 'lead.created',
+            isEnabled: true,
+            createdById: manager,
+            conditions: { match: 'all', conditions: [{ field: 'ownerId', operator: 'is_empty' }] },
+            steps: [
+              {
+                type: 'assign_lead',
+                mode: 'round_robin',
+                userIds: users.filter((u) => u.roleKey === 'sales').map((u) => u.id),
+              },
+              { type: 'create_task', title: 'Call {{lead.fullName}}', priority: 'HIGH', dueInHours: 4 },
+            ],
+          },
+        });
       return { leads: rows.leads.length, deals: rows.deals.length };
     },
     { timeout: 60_000 },
