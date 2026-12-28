@@ -52,14 +52,19 @@ export function workRoutes(app: App, deps: AppDeps): void {
     {
       schema: {
         tags: ['Reports'],
-        summary: 'Download a report as CSV',
+        summary: 'Download a report as CSV or Excel',
         params: reportParams,
-        querystring: c.rangeQuery,
+        querystring: c.reportExportQuery,
       },
     },
     async (request, reply) => {
       const { key } = request.params;
-      return download(reply, key, 'csv', await s.exportReport(contextOf(deps, request), key, request.query));
+      return download(
+        reply,
+        key,
+        request.query.format,
+        await s.exportReport(contextOf(deps, request), key, request.query),
+      );
     },
   );
 

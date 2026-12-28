@@ -12,11 +12,11 @@
 - [x] Phase 6: connector SDK and registry, OAuth, health checks, Gmail, Google Ads settings
 - [x] Phase 7: lead forms, website script, Google lead webhook, conversion uploads
 - [x] Phase 8: Meta lead ads, WhatsApp messages and templates, calls and recordings with Twilio
+- [x] Phase 9: automation engine, scheduled reports, Google Ads funnel report, Excel export of reports
 
 ## Next
 
 ## Backlog
-- [ ] Phase 9: automations and reports
 - [ ] Phase 10: production infrastructure
 - [ ] Phase 11: final verification
 

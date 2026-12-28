@@ -269,6 +269,10 @@ export async function listCalls(ctx: Ctx, parent: Parent): Promise<c.Call[]> {
 export async function logCall(ctx: Ctx, input: z.output<typeof c.callInput>): Promise<{ id: string }> {
   requirePermission(ctx.actor, 'records.write');
   const userId = requireUser(ctx);
+  if (input.startedAt && Date.parse(input.startedAt) > Date.now() + 60_000)
+    throw invalid('A call cannot be logged before it happens', {
+      fields: { startedAt: 'Choose a time that has passed' },
+    });
   return ctx.db.$transaction(async (tx) => {
     const parent = { leadId: input.leadId, dealId: input.dealId };
     await assertParent(tx, ctx, parent);

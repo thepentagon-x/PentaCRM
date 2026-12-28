@@ -69,6 +69,7 @@ model User {
   emailThreads     EmailThread[]
   connections      ConnectorConnection[]
   duplicateReviews DuplicateMatch[]
+  reportSchedules  ReportSchedule[]
 }
 
 model Role {
@@ -991,6 +992,8 @@ model Automation {
   steps       Json
   createdById String?               @db.Uuid
   lastRunAt   DateTime?
+  /// The next time a schedule starts it. Empty for other triggers and while it is off.
+  nextRunAt   DateTime?
   createdAt   DateTime              @default(now())
   updatedAt   DateTime              @updatedAt
   executions  AutomationExecution[]
@@ -1022,12 +1025,28 @@ model AutomationExecution {
   log          Json            @default("[]")
   error        String?
   attempts     Int             @default(0)
+  /// Depth of the event that started it.
+  depth        Int             @default(0)
   startedAt    DateTime        @default(now())
   finishedAt   DateTime?
 
   @@unique([automationId, eventKey])
   @@index([automationId, startedAt(sort: Desc)])
   @@index([status, resumeAt])
+}
+
+/// Someone's wish to be told when a report is ready.
+model ReportSchedule {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  report    String
+  frequency String
+  nextRunAt DateTime
+  createdAt DateTime @default(now())
+
+  @@unique([userId, report])
+  @@index([nextRunAt])
 }
 
 // ───────────── Integrations ─────────────

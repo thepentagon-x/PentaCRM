@@ -21,3 +21,6 @@ export * from './mail-sync';
 export * from './forms';
 export * from './webhooks';
 export * from './conversions';
+export * from './automations';
+export * from './schedule';
+export type { PostPublic } from './public-https';

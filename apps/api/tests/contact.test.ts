@@ -316,6 +316,13 @@ test('adding a lead with a customer’s number does not take over their messages
   await processAll();
   const copy = await tom('POST', '/leads', { fullName: 'Copy', phone: '+16505550020', allowDuplicate: true });
   expect(copy.status).toBe(201);
+  // Neither calls written down by hand nor calls and messages to the number prove whose customer it is.
+  const inAnHour = new Date(Date.now() + 3_600_000).toISOString();
+  const byHand = { leadId: copy.body.id, direction: 'INBOUND', status: 'COMPLETED', phoneNumber: '+16505550020' };
+  expect((await tom('POST', '/calls', { ...byHand, durationSec: 5, startedAt: inAnHour })).status).toBe(400);
+  expect((await tom('POST', '/calls', { ...byHand, durationSec: 5 })).status).toBe(201);
+  await tom('PATCH', '/auth/me', { phone: '(202) 555-0112' });
+  expect((await tom('POST', '/calls/start', { leadId: copy.body.id })).status).toBe(202);
   await whatsapp(text('wamid.own2', '16505550020', 'Private', { from_user_id: 'US.20' }));
   await fromTwilio({
     CallSid: 'CA-own',

@@ -157,103 +157,104 @@ export async function markThread(ctx: Ctx, id: string, isRead: boolean): Promise
 }
 
 /** The mailbox a person sends from, or null when none is connected. */
-export const mailboxOf = (tx: Ctx['db'] | Prisma.TransactionClient, userId: string) =>
+export const mailboxOf = (tx: Tx, userId: string) =>
   tx.connectorConnection.findFirst({
     where: { connectorKey: 'gmail', userId, status: { in: ['CONNECTED', 'SYNCING', 'DEMO'] } },
   });
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+type Compose = z.output<typeof c.composeInput>;
 /** Saves a draft, or queues an email to be sent. */
-export async function composeEmail(ctx: Ctx, input: z.output<typeof c.composeInput>): Promise<{ threadId: string }> {
+export const composeEmail = (ctx: Ctx, input: Compose) => ctx.db.$transaction((tx) => composeEmailIn(tx, ctx, input));
+
+export async function composeEmailIn(tx: Tx, ctx: Ctx, input: Compose): Promise<{ threadId: string }> {
   requirePermission(ctx.actor, 'records.write');
   const userId = requireUser(ctx);
-  const mailbox = await mailboxOf(ctx.db, userId);
+  const mailbox = await mailboxOf(tx, userId);
   if (input.send && !mailbox)
     throw invalid('Connect your mailbox in Integrations before sending. You can save this as a draft.');
-  await assertParent(ctx.db, ctx, input, { optional: true });
-  const user = await ctx.db.user.findUniqueOrThrow({ where: { id: userId } });
+  await assertParent(tx, ctx, input, { optional: true });
+  const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
 
-  return ctx.db.$transaction(async (tx) => {
-    const draft = input.draftId
-      ? await tx.emailMessage.findFirst({
-          where: { id: input.draftId, status: 'DRAFT', thread: { ownerId: userId } },
-        })
-      : null;
-    if (input.draftId && !draft) throw notFound('Draft');
-    const threadId = draft?.threadId ?? input.threadId;
-    const thread = threadId
-      ? await tx.emailThread.findFirst({ where: { AND: [{ id: threadId }, threadScope(ctx)] } })
-      : null;
-    if (threadId && !thread) throw notFound('Email');
-    // Replying to a colleague's conversation starts a new one in your own mailbox.
-    const own = thread?.ownerId === userId ? thread : null;
-    const now = new Date();
-    const links = {
-      leadId: input.leadId ?? thread?.leadId,
-      dealId: input.dealId ?? thread?.dealId,
-      contactId: input.contactId ?? thread?.contactId,
-    };
-    const target =
-      own ??
-      (await tx.emailThread.create({
-        data: { ...links, ownerId: userId, connectionId: mailbox?.id, subject: input.subject, isRead: true },
-      }));
-    const data = {
-      direction: 'OUTBOUND' as const,
-      status: input.send ? ('QUEUED' as const) : ('DRAFT' as const),
-      fromAddress: mailbox?.accountLabel ?? user.email,
-      fromName: user.name,
-      to: input.to,
-      cc: input.cc,
-      bcc: input.bcc,
-      subject: input.subject,
-      bodyText: input.body,
-      bodyHtml: `<p>${escapeHtml(input.body).replace(/\n/g, '<br>')}</p>`,
-      error: null,
-    };
-    const message = draft
-      ? await tx.emailMessage.update({ where: { id: draft.id }, data })
-      : await tx.emailMessage.create({ data: { ...data, threadId: target.id } });
+  const draft = input.draftId
+    ? await tx.emailMessage.findFirst({
+        where: { id: input.draftId, status: 'DRAFT', thread: { ownerId: userId } },
+      })
+    : null;
+  if (input.draftId && !draft) throw notFound('Draft');
+  const threadId = draft?.threadId ?? input.threadId;
+  const thread = threadId
+    ? await tx.emailThread.findFirst({ where: { AND: [{ id: threadId }, threadScope(ctx)] } })
+    : null;
+  if (threadId && !thread) throw notFound('Email');
+  // Replying to a colleague's conversation starts a new one in your own mailbox.
+  const own = thread?.ownerId === userId ? thread : null;
+  const now = new Date();
+  const links = {
+    leadId: input.leadId ?? thread?.leadId,
+    dealId: input.dealId ?? thread?.dealId,
+    contactId: input.contactId ?? thread?.contactId,
+  };
+  const target =
+    own ??
+    (await tx.emailThread.create({
+      data: { ...links, ownerId: userId, connectionId: mailbox?.id, subject: input.subject, isRead: true },
+    }));
+  const data = {
+    direction: 'OUTBOUND' as const,
+    status: input.send ? ('QUEUED' as const) : ('DRAFT' as const),
+    fromAddress: mailbox?.accountLabel ?? user.email,
+    fromName: user.name,
+    to: input.to,
+    cc: input.cc,
+    bcc: input.bcc,
+    subject: input.subject,
+    bodyText: input.body,
+    bodyHtml: `<p>${escapeHtml(input.body).replace(/\n/g, '<br>')}</p>`,
+    error: null,
+  };
+  const message = draft
+    ? await tx.emailMessage.update({ where: { id: draft.id }, data })
+    : await tx.emailMessage.create({ data: { ...data, threadId: target.id } });
 
-    // Only files this person uploaded, and only ones that are not part of something else.
-    const usable = await tx.attachment.findMany({
-      where: {
-        id: { in: input.attachmentIds },
-        uploadedById: userId,
-        OR: [
-          { emailMessageId: message.id },
-          { emailMessageId: null, leadId: null, dealId: null, contactId: null, organizationId: null },
-        ],
+  // Only files this person uploaded, and only ones that are not part of something else.
+  const usable = await tx.attachment.findMany({
+    where: {
+      id: { in: input.attachmentIds },
+      uploadedById: userId,
+      OR: [
+        { emailMessageId: message.id },
+        { emailMessageId: null, leadId: null, dealId: null, contactId: null, organizationId: null },
+      ],
+    },
+  });
+  if (usable.length !== new Set(input.attachmentIds).size) throw invalid('Attach the files again');
+  await tx.attachment.updateMany({
+    where: { emailMessageId: message.id, id: { notIn: input.attachmentIds } },
+    data: { emailMessageId: null },
+  });
+  await tx.attachment.updateMany({
+    where: { id: { in: input.attachmentIds } },
+    data: { emailMessageId: message.id },
+  });
+
+  if (input.send) {
+    await tx.emailThread.update({
+      where: { id: target.id },
+      data: {
+        subject: target.subject || input.subject,
+        snippet: input.body.replace(/\s+/g, ' ').slice(0, 160),
+        lastMessageAt: now,
+        connectionId: target.connectionId ?? mailbox?.id,
       },
     });
-    if (usable.length !== new Set(input.attachmentIds).size) throw invalid('Attach the files again');
-    await tx.attachment.updateMany({
-      where: { emailMessageId: message.id, id: { notIn: input.attachmentIds } },
-      data: { emailMessageId: null },
-    });
-    await tx.attachment.updateMany({
-      where: { id: { in: input.attachmentIds } },
-      data: { emailMessageId: message.id },
-    });
-
-    if (input.send) {
-      await tx.emailThread.update({
-        where: { id: target.id },
-        data: {
-          subject: target.subject || input.subject,
-          snippet: input.body.replace(/\s+/g, ' ').slice(0, 160),
-          lastMessageAt: now,
-          connectionId: target.connectionId ?? mailbox?.id,
-        },
-      });
-      await addEvent(tx, ctx, 'email.queued', 'email', message.id);
-      await addAudit(tx, ctx, 'email.queued', message.id);
-    } else if (!own) {
-      await tx.emailThread.update({ where: { id: target.id }, data: { lastMessageAt: now } });
-    }
-    return { threadId: target.id };
-  });
+    await addEvent(tx, ctx, 'email.queued', 'email', message.id);
+    await addAudit(tx, ctx, 'email.queued', message.id);
+  } else if (!own) {
+    await tx.emailThread.update({ where: { id: target.id }, data: { lastMessageAt: now } });
+  }
+  return { threadId: target.id };
 }
 
 export async function deleteDraft(ctx: Ctx, id: string): Promise<void> {

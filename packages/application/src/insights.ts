@@ -398,37 +398,42 @@ export async function getReport(ctx: Ctx, key: ReportKey, input: RangeInput): Pr
       };
     },
     conversions: async () => {
-      const rows = await ctx.db.conversionEvent.groupBy({
-        by: ['milestone', 'status'],
-        where: { occurredAt: inRange, ...(ownerId ? { lead: { ownerId } } : {}) },
-        _count: true,
-      });
-      const names = { QUALIFIED: 'Lead qualified', CLOSED_WON: 'Lead won' };
+      type Row = { key: string | null } & Record<
+        'leads' | 'qualified' | 'won' | 'uploaded' | 'succeeded' | 'failed' | 'waiting',
+        number
+      >;
+      // Leads that came from Google Ads in this period, and what has become of them and their conversions.
+      const rows = await ctx.db.$queryRaw<Row[]>`
+        SELECT l."campaignId"::text AS key,
+          count(DISTINCT l.id)::int AS leads,
+          count(DISTINCT l.id) FILTER (WHERE l."qualifiedAt" IS NOT NULL)::int AS qualified,
+          count(DISTINCT l.id) FILTER (WHERE s.category = 'WON')::int AS won,
+          count(c.id) FILTER (WHERE c."submittedAt" IS NOT NULL OR c.status = 'SUCCEEDED')::int AS uploaded,
+          count(c.id) FILTER (WHERE c.status = 'SUCCEEDED')::int AS succeeded,
+          count(c.id) FILTER (WHERE c.status IN ('FAILED', 'REQUIRES_ATTENTION'))::int AS failed,
+          count(c.id) FILTER (WHERE c.status IN ('PENDING', 'PROCESSING', 'SUBMITTED'))::int AS waiting
+        FROM "Lead" l JOIN "LeadStage" s ON s.id = l."stageId" LEFT JOIN "ConversionEvent" c ON c."leadId" = l.id
+        WHERE l."archivedAt" IS NULL AND l."enquiredAt" >= ${range.from} AND l."enquiredAt" < ${range.to}
+          AND (l."adPlatform" = 'google_ads' OR c.id IS NOT NULL) ${owned('l', ownerId)}
+        GROUP BY 1 ORDER BY leads DESC, key`;
+      const names = await ctx.db.campaign.findMany({ where: { id: { in: rows.flatMap((r) => r.key ?? []) } } });
       return {
         columns: [
-          text('name', 'Milestone'),
-          num('total', 'Conversions'),
+          text('name', 'Campaign'),
+          num('leads', 'Leads captured'),
+          num('qualified', 'Qualified leads'),
+          num('won', 'Closed won leads'),
+          num('uploaded', 'Uploaded conversions'),
           num('succeeded', 'Processed by Google'),
+          num('failed', 'Failed conversions'),
           num('waiting', 'Waiting'),
-          num('problems', 'Need attention'),
+          pct('successRate', 'Upload success rate'),
         ],
-        rows: (['QUALIFIED', 'CLOSED_WON'] as const).flatMap((milestone) => {
-          const of = (...statuses: string[]) =>
-            rows
-              .filter((r) => r.milestone === milestone && (statuses.length === 0 || statuses.includes(r.status)))
-              .reduce((sum, r) => sum + r._count, 0);
-          return of() === 0
-            ? []
-            : [
-                {
-                  name: names[milestone],
-                  total: of(),
-                  succeeded: of('SUCCEEDED'),
-                  waiting: of('PENDING', 'PROCESSING', 'SUBMITTED'),
-                  problems: of('FAILED', 'REQUIRES_ATTENTION'),
-                },
-              ];
-        }),
+        rows: rows.map(({ key: id, ...r }) => ({
+          name: names.find((n) => n.id === id)?.name ?? 'No campaign',
+          ...r,
+          successRate: r.succeeded + r.failed > 0 ? rate(r.succeeded, r.succeeded + r.failed) : null,
+        })),
       };
     },
   };

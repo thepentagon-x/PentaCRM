@@ -436,6 +436,11 @@ export const report = z.object({
   rows: z.array(z.record(z.string(), z.union([z.string(), z.number(), z.null()]))),
 });
 export type Report = z.infer<typeof report>;
+export const reportExportQuery = rangeQuery.safeExtend({ format: z.enum(['csv', 'xlsx']).default('csv') });
+export const reportFrequency = z.enum(['DAILY', 'WEEKLY', 'MONTHLY']);
+export type ReportFrequency = z.infer<typeof reportFrequency>;
+export const reportSchedule = z.object({ report: reportKey, frequency: reportFrequency });
+export type ReportSchedule = z.infer<typeof reportSchedule>;
 
 export const auditEntry = z.object({
   id,
