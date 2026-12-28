@@ -1,8 +1,11 @@
-import { createServer } from 'node:http';
+import { FileStore } from '@pentacrm/application';
 import { loadConfig } from '@pentacrm/config';
 import { createDb } from '@pentacrm/database';
 import { Redis } from 'ioredis';
+import { createServer } from 'node:http';
+import path from 'node:path';
 import { pino } from 'pino';
+import { startJobs } from './jobs';
 
 const config = loadConfig();
 const log = pino({ level: config.LOG_LEVEL, name: 'worker' });
@@ -10,6 +13,17 @@ const db = createDb(config.DATABASE_URL, config.DB_POOL_SIZE);
 // BullMQ requires maxRetriesPerRequest: null on worker connections.
 const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: null });
 redis.on('error', (err) => log.error({ err: err.message }, 'redis error'));
+
+const stop = await startJobs(
+  {
+    db,
+    files: new FileStore(path.resolve(import.meta.dirname, '../../..', config.UPLOAD_DIR)),
+    webOrigin: config.WEB_ORIGIN,
+    demoMode: config.DEMO_MODE,
+  },
+  redis,
+  log,
+);
 
 const health = createServer(async (_req, res) => {
   const ok =
@@ -27,6 +41,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, async () => {
     log.info({ signal }, 'shutting down');
     health.close();
+    await stop();
     await Promise.allSettled([db.$disconnect(), redis.quit()]);
     process.exit(0);
   });

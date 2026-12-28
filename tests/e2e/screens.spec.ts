@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import { E2E_PASSWORD, PRIYA } from './people';
 
 /** Opens every screen and fails on a script error, a refused request or sideways scrolling. */
 const SCREENS = [
@@ -43,7 +44,7 @@ const SCREENS = [
 ];
 
 /** Screens whose endpoints arrive with a later phase. */
-const PENDING = /^\/(dashboard|email|messages|reports|automations|settings\/(forms|integrations|conversions))/;
+const PENDING = /^\/(automations|settings\/(forms|integrations|conversions))/;
 
 async function resolve(path: string, request: APIRequestContext) {
   const list = /:(.+)$/.exec(path)?.[1];
@@ -53,13 +54,19 @@ async function resolve(path: string, request: APIRequestContext) {
 }
 
 for (const screen of SCREENS) {
-  test(`opens ${screen}`, async ({ page, request }, info) => {
+  test(`opens ${screen}`, async ({ page }, info) => {
     test.fixme(PENDING.test(screen), 'its endpoints arrive with a later phase');
+    // The inbox is personal, and the admin's own is empty.
+    if (screen.startsWith('/email/'))
+      await page.request.post('/api/v1/auth/login', {
+        headers: { 'x-pentacrm': '1' },
+        data: { email: PRIYA, password: E2E_PASSWORD },
+      });
     const problems: string[] = [];
     page.on('pageerror', (e) => problems.push(`script: ${e.message}`));
     page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
     page.on('response', (r) => r.status() >= 400 && problems.push(`${r.status()} ${r.url()}`));
-    await page.goto(await resolve(screen, request));
+    await page.goto(await resolve(screen, page.request));
     await expect(page.getByRole('heading').first()).toBeVisible();
     await expect(page.getByRole('status', { name: 'Loading' })).toHaveCount(0);
     await expect(page.getByText('This did not load')).toHaveCount(0);

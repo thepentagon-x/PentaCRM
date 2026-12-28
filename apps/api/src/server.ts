@@ -15,7 +15,7 @@ const app = await buildApp({
   config,
   db,
   redis,
-  files: new FileStore(path.resolve(config.UPLOAD_DIR)),
+  files: new FileStore(path.resolve(import.meta.dirname, '../../..', config.UPLOAD_DIR)),
   webOrigin: config.WEB_ORIGIN,
   demoMode: config.DEMO_MODE,
   sendMail:

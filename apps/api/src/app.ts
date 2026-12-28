@@ -17,6 +17,7 @@ import { authRoutes } from './routes/auth';
 import { crmRoutes } from './routes/crm';
 import { recordRoutes } from './routes/records';
 import { settingsRoutes } from './routes/settings';
+import { workRoutes } from './routes/work';
 import { addIdempotency, addSecurity } from './security';
 
 export type { AppDeps } from './http';
@@ -107,6 +108,7 @@ export async function buildApp(deps: AppDeps): Promise<App> {
         crmRoutes(v1, deps);
         recordRoutes(v1, deps);
         settingsRoutes(v1, deps);
+        workRoutes(v1, deps);
       },
       { prefix: '/api/v1' },
     );

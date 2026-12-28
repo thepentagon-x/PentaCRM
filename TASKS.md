@@ -8,9 +8,9 @@
 - [x] Phase 2: interface foundation and all screens, on a read-only fixture API (removed in Phase 4)
 - [x] Phase 3: seed data, guarded demo reset, a private database per test file
 - [x] Phase 4: application services, authentication, REST API, OpenAPI, audit log and rate limits
+- [x] Phase 5: dashboard, reports, boards, duplicates, conversion, tasks, views, reminders, import, export, inbox, worker
 
 ## Next
-- [ ] Phase 5: CRM workflows. First full demo
 
 ## Backlog
 - [ ] Phase 6: connector framework, Gmail, Google Ads settings
