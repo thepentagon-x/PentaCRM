@@ -5,8 +5,9 @@
 import { ProviderError } from '@pentacrm/connector-sdk';
 import * as c from '@pentacrm/contracts';
 import type { Automation, Prisma, Tx } from '@pentacrm/database';
-import { DomainError, invalid, notFound, requirePermission, type Actor } from '@pentacrm/domain';
+import { DomainError, can, conflict, invalid, notFound, requirePermission, type Actor } from '@pentacrm/domain';
 import { z } from 'zod';
+import { actorForUser } from './auth';
 import { addActivity, addAudit, iso, isoOrNull, notify, pageArgs, settingsOf, type Ctx, type Deps } from './context';
 import { startConversion } from './conversions';
 import { composeEmailIn } from './emails';
@@ -109,6 +110,7 @@ export async function saveAutomation(ctx: Ctx, id: string | null, input: Input):
   const saved = await ctx.db.$transaction(async (tx) => {
     const data = {
       ...input,
+      savedById: ctx.actor.userId,
       schedule: input.trigger === 'schedule' ? input.schedule : null,
       nextRunAt: await nextRun(tx, input),
     };
@@ -132,7 +134,11 @@ export async function switchAutomation(ctx: Ctx, id: string, isEnabled: boolean)
   await ctx.db.$transaction(async (tx) => {
     await tx.automation.update({
       where: { id },
-      data: { isEnabled, nextRunAt: await nextRun(tx, { ...row, isEnabled }) },
+      data: {
+        isEnabled,
+        nextRunAt: await nextRun(tx, { ...row, isEnabled }),
+        ...(isEnabled ? { savedById: ctx.actor.userId } : {}),
+      },
     });
     await addAudit(tx, ctx, isEnabled ? 'automation.enabled' : 'automation.disabled', id, { name: row.name });
   });
@@ -187,6 +193,10 @@ export async function listExecutions(
 /** Continues a failed run at the step that failed. What was done before is not done again. */
 export async function retryExecution(ctx: Ctx, automationId: string, id: string): Promise<void> {
   await getAutomation(ctx, automationId);
+  const run = await ctx.db.automationExecution.findFirst({ where: { id, automationId } });
+  if (!run) throw notFound('Failed run');
+  // The run keeps its own steps, which can be others than those of the automation today.
+  assertManage(ctx, stepList.parse(run.steps));
   await ctx.db.$transaction(async (tx) => {
     const { count } = await tx.automationExecution.updateMany({
       where: { id, automationId, status: 'FAILED' },
@@ -307,6 +317,10 @@ const done = (detail?: string): Outcome => ({ outcome: 'done', detail });
 const skipped = (detail: string): Outcome => ({ outcome: 'skipped', detail });
 
 const forRun = { owner: true, stage: true, source: true, campaign: true } satisfies Prisma.LeadInclude;
+interface Run {
+  id: string;
+  automationId: string;
+}
 type RunLead = Prisma.LeadGetPayload<{ include: typeof forRun }>;
 
 /** Does the steps of one run until it ends, waits or fails. Never throws for a problem of the run itself. */
@@ -350,7 +364,7 @@ export async function runExecution(deps: Deps, id: string, post: PostPublic = po
       // These two reach outside this transaction. Both are safe to repeat.
       const early =
         step.type === 'call_webhook'
-          ? await callWebhook(deps, step, run, before, post)
+          ? await callWebhook(deps, ctx, step, run, before, post)
           : step.type === 'start_conversion'
             ? await conversion(deps, before.id, step.milestone)
             : null;
@@ -358,7 +372,7 @@ export async function runExecution(deps: Deps, id: string, post: PostPublic = po
         const claimed = await save(tx, { currentStep: currentStep + 1, attempts: 0, resumeAt: lease() });
         if (claimed.count === 0) return true;
         const lead = await read(tx);
-        const result = early ?? (lead ? await act(tx, ctx, step, lead, automation.id) : skipped('The lead is gone'));
+        const result = early ?? (lead ? await act(tx, ctx, step, lead, run) : skipped('The lead is gone'));
         await tx.automationExecution.update({
           where: { id },
           data: {
@@ -415,7 +429,26 @@ function changeOf({ field, value }: Action<'update_field'>, text: (raw: string) 
   return parsed.data;
 }
 
-async function act(tx: Tx, ctx: Ctx, step: Step, lead: RunLead, automationId: string): Promise<Outcome> {
+/** Whether another run of this automation just wrote to the lead. Stops two programs answering each other. */
+async function wroteLately(tx: Tx, run: Run, leadId: string): Promise<boolean> {
+  // Two runs at the same moment decide one after the other.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`email:${run.automationId}:${leadId}`}, 0))`;
+  const since = new Date(Date.now() - 86_400_000);
+  const others = await tx.automationExecution.findMany({
+    where: {
+      automationId: run.automationId,
+      recordId: leadId,
+      id: { not: run.id },
+      OR: [{ finishedAt: null }, { finishedAt: { gt: since } }],
+    },
+    select: { log: true },
+  });
+  return others.some((r) =>
+    logList.parse(r.log).some((l) => l.step === 'send_email' && l.outcome === 'done' && new Date(l.at) > since),
+  );
+}
+
+async function act(tx: Tx, ctx: Ctx, step: Step, lead: RunLead, run: Run): Promise<Outcome> {
   const text = (raw: string, max: number) => fill(raw, lead).trim().slice(0, max);
   switch (step.type) {
     case 'if': {
@@ -429,7 +462,7 @@ async function act(tx: Tx, ctx: Ctx, step: Step, lead: RunLead, automationId: st
     case 'delay':
       return { outcome: 'done', wait: step.minutes };
     case 'assign_lead': {
-      const userId = step.mode === 'user' ? step.userIds[0] : await nextInTurn(tx, automationId, step.userIds);
+      const userId = step.mode === 'user' ? step.userIds[0] : await nextInTurn(tx, run.automationId, step.userIds);
       if (!userId) throw invalid('None of the chosen people is active');
       await assignLeadIn(tx, ctx, lead.id, userId);
       return done((await tx.user.findUnique({ where: { id: userId } }))?.name);
@@ -462,6 +495,9 @@ async function act(tx: Tx, ctx: Ctx, step: Step, lead: RunLead, automationId: st
     case 'send_email': {
       if (!lead.email) return skipped('The lead has no email address');
       if (lead.owner?.status !== 'ACTIVE') throw invalid('Nobody is assigned whose mailbox could send this');
+      if (!lead.owner.automatedEmail)
+        throw invalid(`${lead.owner.name} has not allowed automations to send from their mailbox`);
+      if (await wroteLately(tx, run, lead.id)) return skipped('This automation wrote to them in the last 24 hours');
       const as: Actor = {
         userId: lead.owner.id,
         name: lead.owner.name,
@@ -519,11 +555,16 @@ async function conversion(deps: Deps, leadId: string, milestone: 'QUALIFIED' | '
 /** Sent at least once. The delivery ID stays the same, so the receiver can recognise a repeat. */
 async function callWebhook(
   deps: Deps,
+  ctx: Ctx,
   { url }: Action<'call_webhook'>,
   run: { id: string; currentStep: number; startedAt: Date; automation: Automation },
   lead: RunLead,
   post: PostPublic,
 ): Promise<Outcome> {
+  const author = run.automation.savedById ? await actorForUser(deps, run.automation.savedById) : null;
+  const needed = ['automations.manage', 'records.read_all', 'records.export'] as const;
+  if (!author || !needed.every((p) => can(author, p)))
+    throw conflict('Whoever saved this automation may no longer send leads out. Someone who may has to save it again');
   const open = { executionId: run.id, url, status: { in: ['pending', 'failed'] } };
   const delivery =
     (await deps.db.webhookDelivery.findFirst({ where: open })) ??
@@ -552,6 +593,7 @@ async function callWebhook(
   };
   try {
     const status = await post(url, body, { 'x-pentacrm-delivery': `${run.id}-${run.currentStep}` });
+    await addAudit(deps.db, ctx, 'automation.lead_sent', lead.id, { host: new URL(url).hostname });
     await save({ status: 'delivered', responseStatus: status, deliveredAt: new Date(), error: null });
     return done(`${new URL(url).hostname} answered with status ${status}`);
   } catch (error) {

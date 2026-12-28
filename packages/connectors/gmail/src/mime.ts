@@ -141,6 +141,7 @@ export async function buildMime(email: OutgoingEmail): Promise<Buffer> {
     html: email.html ?? undefined,
     inReplyTo: email.references.at(-1),
     references: email.references,
+    headers: email.isAutomated ? { 'Auto-Submitted': 'auto-generated' } : {},
     attachments: email.attachments.map((a) => ({
       filename: a.fileName,
       contentType: a.contentType,

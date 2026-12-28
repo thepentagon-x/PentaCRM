@@ -12,6 +12,7 @@ export const me = z.object({
   name: z.string(),
   email: z.string(),
   phone: z.string().nullable(),
+  automatedEmail: z.boolean(),
   role: z.object({ id, key: z.string(), name: z.string() }),
   permissions: z.array(z.string()),
   workspace: z.object({
@@ -23,7 +24,12 @@ export const me = z.object({
   }),
 });
 export type Me = z.infer<typeof me>;
-export const profileInput = z.object({ phone: z.string().trim().max(40).nullable() });
+/** Only what is given changes. */
+export const profileInput = z.object({
+  phone: z.string().trim().max(40).nullable().optional(),
+  automatedEmail: z.boolean().optional(),
+});
+export type ProfileInput = z.infer<typeof profileInput>;
 
 export const userStatus = z.enum(['INVITED', 'ACTIVE', 'DISABLED']);
 export const user = z.object({

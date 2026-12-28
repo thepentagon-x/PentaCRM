@@ -64,6 +64,8 @@ export interface OutgoingEmail {
   /** Message-IDs of the conversation so far, oldest first. */
   references: string[];
   attachments: { fileName: string; contentType: string; content: Buffer }[];
+  /** Not written by a person. The mail says so, which keeps automatic replies away. */
+  isAutomated: boolean;
   /** True when an earlier attempt may have been delivered. */
   mayExist: boolean;
 }

@@ -12,7 +12,7 @@ import {
   type Actor,
   type Permission,
 } from '@pentacrm/domain';
-import { addAudit, notify, requireUser, settingsOf, type Ctx, type Deps } from './context';
+import { addAudit, changedFields, notify, requireUser, settingsOf, type Ctx, type Deps } from './context';
 
 const HOUR = 3_600_000;
 const LINK_HOURS: Record<UserTokenPurpose, number> = { INVITE: 7 * 24, PASSWORD_RESET: 1 };
@@ -100,6 +100,7 @@ export async function getMe(ctx: Ctx): Promise<c.Me> {
     name: user.name,
     email: user.email,
     phone: user.phone,
+    automatedEmail: user.automatedEmail,
     role: { id: user.role.id, key: user.role.key, name: user.role.name },
     permissions: [...ctx.actor.permissions],
     workspace: { name, defaultCurrency, defaultCountry, timezone, demoMode: ctx.demoMode },
@@ -186,15 +187,15 @@ export async function setPassword(ctx: Ctx, input: { token: string; password: st
 }
 
 /** What people may change about themselves. */
-export async function updateProfile(ctx: Ctx, input: { phone: string | null }): Promise<c.Me> {
+export async function updateProfile(ctx: Ctx, input: c.ProfileInput): Promise<c.Me> {
   const id = requireUser(ctx);
   const { defaultCountry } = await settingsOf(ctx.db);
-  const phone = normalizePhone(input.phone, defaultCountry);
+  const phone = input.phone === undefined ? undefined : normalizePhone(input.phone, defaultCountry);
   if (input.phone && !phone)
     throw invalid('Check the phone number', { fields: { phone: 'Enter a valid phone number' } });
   await ctx.db.$transaction(async (tx) => {
-    await tx.user.update({ where: { id }, data: { phone } });
-    await addAudit(tx, ctx, 'user.profile_changed', id, { fields: ['phone'] });
+    await tx.user.update({ where: { id }, data: { phone, automatedEmail: input.automatedEmail } });
+    await addAudit(tx, ctx, 'user.profile_changed', id, { fields: changedFields(input) });
   });
   return getMe(ctx);
 }

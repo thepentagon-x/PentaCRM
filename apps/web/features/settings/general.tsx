@@ -115,6 +115,9 @@ function PhoneForm({ initial }: { initial: string | null }) {
 }
 
 export function ProfilePage() {
+  const allow = useAction((automatedEmail: boolean) => api('/auth/me', { method: 'PATCH', body: { automatedEmail } }), {
+    success: 'Saved',
+  });
   const { data: me } = useMe();
   const [currentPassword, setCurrent] = useState('');
   const [newPassword, setNew] = useState('');
@@ -133,6 +136,19 @@ export function ProfilePage() {
     <>
       <SettingsHeading title={me.name} intro={`${me.email}. Your role is ${me.role.name}.`} />
       <PhoneForm initial={me.phone} />
+      <Section title="Automatic email" className="mb-4 max-w-lg">
+        <label className="flex items-start gap-3 p-4">
+          <Switch
+            checked={me.automatedEmail}
+            disabled={allow.isPending}
+            onCheckedChange={(automatedEmail) => allow.mutate(automatedEmail)}
+          />
+          <span>
+            Let automations send email from my mailbox
+            <span className="block text-[13px] text-muted">Only to leads assigned to you.</span>
+          </span>
+        </label>
+      </Section>
       <Section title="Change password" className="max-w-lg">
         <form
           className="grid gap-4 p-4"

@@ -31,7 +31,16 @@ that set off each other stop after five rounds, and the history says so.
 Schedules use the workspace's time zone and run at most every 15 minutes, once for each matching lead. After an
 outage a missed time runs once.
 
+## Email
+
+Email leaves from the mailbox of the person the lead is assigned to, and only if that person allowed it in their
+profile. The history and the audit log name the automation. Within 24 hours of one run writing to a lead, no other
+run of the same automation writes to it. The mail is marked as automatic, and automatic replies, newsletters and
+bounces never start an automation, so two programs cannot keep answering each other.
+
 ## Webhooks
+
+Leads are sent out only while the person who last saved the automation, or turned it on, may still export them.
 
 The lead is sent as JSON to a public `https://` address. Private and local addresses are refused, also when a public
 name leads to one, and redirects are not followed. A delivery can arrive more than once. `X-PentaCRM-Delivery` stays
