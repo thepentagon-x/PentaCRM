@@ -1,4 +1,7 @@
 import { FileStore } from '@pentacrm/application';
+import { SecretBox } from '@pentacrm/auth';
+import { createHttp } from '@pentacrm/connector-sdk';
+import { connectors } from '@pentacrm/connectors';
 import { createTestDb, type TestDb } from '@pentacrm/database/testing';
 import { Redis } from 'ioredis';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -18,7 +21,15 @@ afterAll(async () => {
   await t.drop();
   await rm(dir, { recursive: true, force: true });
 });
-const deps = () => ({ db: t.db, files: new FileStore(dir), webOrigin: 'http://localhost', demoMode: false });
+const deps = () => ({
+  db: t.db,
+  files: new FileStore(dir),
+  webOrigin: 'http://localhost',
+  demoMode: true,
+  secrets: new SecretBox(Buffer.alloc(32, 7).toString('base64')),
+  connectors,
+  http: createHttp(() => Promise.reject(new Error('No outside calls in tests'))),
+});
 const event = () =>
   t.db.outboxEvent.create({
     data: { type: 'import.requested', entityType: 'import', entityId: crypto.randomUUID() },
@@ -51,7 +62,7 @@ test('a requested import runs in the background', async () => {
   await t.db.outboxEvent.create({ data: { type: 'import.requested', entityType: 'import', entityId: job.id } });
   const redis = new Redis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6390', { maxRetriesPerRequest: null });
   const prefix = `test-${crypto.randomUUID()}`;
-  const stop = await startJobs(deps(), redis, pino({ level: 'silent' }), prefix);
+  const stop = await startJobs(deps(), redis, pino({ level: 'silent' }), { prefix });
   try {
     await vi.waitFor(
       async () => expect((await t.db.importJob.findUniqueOrThrow({ where: { id: job.id } })).status).toBe('COMPLETED'),

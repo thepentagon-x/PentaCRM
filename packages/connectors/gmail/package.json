@@ -13,7 +13,10 @@
   "dependencies": {
     "@pentacrm/connector-sdk": "workspace:*",
     "@pentacrm/domain": "workspace:*",
+    "nodemailer": "11.4.1",
     "zod": "4.6.7"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "@types/nodemailer": "8.0.2"
+  }
 }

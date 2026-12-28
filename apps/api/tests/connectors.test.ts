@@ -1,0 +1,241 @@
+import { sendQueuedEmail, syncConnection } from '@pentacrm/application';
+import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { startApi, type Api, type Client } from './harness';
+
+let api: Api;
+let admin: Client;
+let priya: Client;
+let tom: Client;
+
+/** A small Google: tokens, one mailbox, and a list of everything that was asked. */
+const google = {
+  calls: [] as { path: string; form: URLSearchParams; auth: string | null }[],
+  tokenStatus: 200,
+  sendStatus: 200,
+  history: [] as string[],
+  recent: [] as string[],
+  mail: {} as Record<string, object>,
+};
+const b64 = (s: string) => Buffer.from(s).toString('base64url');
+function mail(id: string, from: string, subject: string, options: { headers?: object; file?: boolean } = {}) {
+  const headers = {
+    From: from,
+    To: 'priya@gmail.example',
+    Subject: subject,
+    'Message-ID': `<${id}@x>`,
+    ...options.headers,
+  };
+  google.mail[id] = {
+    id,
+    threadId: `t-${id}`,
+    labelIds: ['INBOX', 'UNREAD'],
+    internalDate: String(Date.now()),
+    payload: {
+      mimeType: 'multipart/mixed',
+      headers: Object.entries(headers).map(([name, value]) => ({ name, value })),
+      body: { size: 0 },
+      parts: [
+        { mimeType: 'text/plain', body: { size: 1, data: b64('Body text') } },
+        ...(options.file
+          ? [{ mimeType: 'text/plain', filename: 'plan.txt', body: { size: 4, attachmentId: 'f' } }]
+          : []),
+      ],
+    },
+  };
+}
+const fakeGoogle: typeof fetch = async (input, init) => {
+  const url = new URL(String(input));
+  const path = `${url.hostname}${url.pathname}`;
+  const form = new URLSearchParams(init?.body instanceof URLSearchParams ? init.body : '');
+  google.calls.push({ path, form, auth: new Headers(init?.headers).get('authorization') });
+  if (path === 'oauth2.googleapis.com/token')
+    return google.tokenStatus === 200
+      ? Response.json({ access_token: `access-${google.calls.length}`, refresh_token: 'refresh-1', expires_in: 3600 })
+      : Response.json({ error: 'invalid_grant' }, { status: google.tokenStatus });
+  if (path === 'oauth2.googleapis.com/revoke') return Response.json({});
+  if (path.endsWith('/messages/send'))
+    return Response.json({ id: 'sent-1', threadId: 't-sent' }, { status: google.sendStatus });
+  if (path.endsWith('/profile')) return Response.json({ emailAddress: 'priya@gmail.example', historyId: '5' });
+  if (path.endsWith('/history')) {
+    const added = google.history.splice(0).map((id) => ({ message: { id } }));
+    return Response.json({ history: [{ messagesAdded: added }], historyId: '6' });
+  }
+  if (path.endsWith('/attachments/f')) return Response.json({ data: b64('plan') });
+  // Looking for a message by its ID, before sending it a second time.
+  if (url.searchParams.get('q')?.startsWith('rfc822msgid:')) return Response.json({});
+  if (path.endsWith('/messages')) return Response.json({ messages: google.recent.map((id) => ({ id })) });
+  const message = google.mail[url.pathname.split('/').at(-1) ?? ''];
+  return message ? Response.json(message) : Response.json({}, { status: 404 });
+};
+
+const SECRET = 'very-secret-client-value';
+const config = { config: { clientId: 'client-id-12345' }, secrets: { clientSecret: SECRET } };
+const mailbox = async () =>
+  api.db.connectorConnection.findFirstOrThrow({
+    where: { connectorKey: 'gmail', userId: await api.userId('priya') },
+  });
+
+beforeAll(async () => {
+  api = await startApi();
+  api.outside.fetch = fakeGoogle;
+  [admin, priya, tom] = await Promise.all([api.as('admin'), api.as('priya'), api.as('tom')]);
+});
+beforeEach(() => {
+  google.calls.length = 0;
+  google.tokenStatus = 200;
+  google.sendStatus = 200;
+});
+afterAll(() => api.stop());
+
+test('the demo is labelled, and contacts nobody', async () => {
+  const { body } = await priya('GET', '/connectors/gmail');
+  expect(body.connection.status).toBe('DEMO');
+  expect((await priya('POST', '/connectors/gmail/check')).status).toBe(204);
+  await priya('POST', '/connectors/gmail/sync');
+  await syncConnection(api.deps, (await mailbox()).id);
+  await syncConnection(api.deps, (await mailbox()).id);
+  const threads = (await priya('GET', '/emails/threads?search=Demo')).body.data;
+  expect(threads).toHaveLength(1);
+  expect(google.calls).toEqual([]);
+  expect((await mailbox()).status).toBe('DEMO');
+});
+
+test('only admins see and change settings, and secrets are never returned', async () => {
+  expect((await priya('PUT', '/connectors/gmail/config', config)).status).toBe(403);
+  const bad = await admin('PUT', '/connectors/gmail/config', { config: {}, secrets: {} });
+  expect(bad.body.error.details.fields).toHaveProperty('clientId');
+  expect(bad.body.error.details.fields).toHaveProperty('clientSecret');
+  const saved = await admin('PUT', '/connectors/gmail/config', config);
+  expect(saved.status).toBe(200);
+  expect(saved.body.connection.secretsSet).toEqual(['clientSecret']);
+  const seen = JSON.stringify([
+    saved.body,
+    (await priya('GET', '/connectors')).body,
+    await api.db.connectorConnection.findMany(),
+    await api.db.auditLog.findMany({ where: { action: { startsWith: 'connector' } } }),
+  ]);
+  expect(seen).not.toContain(SECRET);
+  const mine = (await priya('GET', '/connectors/gmail')).body;
+  expect([mine.configFields, mine.connection.config, mine.connection.secretsSet]).toEqual([[], {}, []]);
+  for (const action of ['connect', 'check', 'sync', 'disconnect'])
+    expect((await priya('POST', `/connectors/google-ads-data-manager/${action}`)).status, action).toBe(403);
+});
+
+const connect = async (client: Client) => {
+  const { url } = (await client('POST', '/connectors/gmail/connect')).body;
+  return new URL(url).searchParams.get('state') ?? '';
+};
+const callback = (client: Client, query: Record<string, string>) =>
+  client('GET', `/connectors/oauth/callback?${new URLSearchParams(query)}`);
+
+test('signing in belongs to the person who started it', async () => {
+  const state = await connect(priya);
+  expect((await callback(tom, { state, code: 'c' })).status).toBe(403);
+  expect((await callback(priya, { state: `${state.slice(0, -4)}AAAA`, code: 'c' })).status).toBe(400);
+  expect((await callback(priya, { state, error: 'access_denied' })).res.headers.location).toMatch(/error=1$/);
+  expect(google.calls).toEqual([]);
+
+  const done = await callback(priya, { state, code: 'the-code' });
+  expect(done.res.headers.location).toBe('/settings/integrations/gmail');
+  expect(google.calls[0]?.form.get('code_verifier')).toBeTruthy();
+  const row = await mailbox();
+  expect([row.status, row.accountLabel]).toEqual(['CONNECTED', 'priya@gmail.example']);
+  expect(row.secretsEncrypted).not.toContain('refresh-1');
+  expect(await api.db.outboxEvent.count({ where: { type: 'connector.sync', entityId: row.id } })).toBeGreaterThan(0);
+  expect((await tom('GET', '/connectors/gmail')).body.connection.status).toBe('DISCONNECTED');
+});
+
+test('incoming mail finds its lead, once, and only new mail makes a lead', async () => {
+  const lead = (await priya('POST', '/leads', { fullName: 'Known Lead', email: 'known@example.org' })).body;
+  mail('old', 'Old Stranger <old@example.org>', 'Old mail');
+  mail('known', 'Known <KNOWN@example.org>', 'About the offer', { file: true });
+  google.recent = ['old', 'known'];
+  await api.db.workspace.updateMany({ data: { createLeadFromEmail: true } });
+  const { id } = await mailbox();
+  await syncConnection(api.deps, id);
+
+  const threads = (await priya('GET', `/emails/threads?leadId=${lead.id}`)).body.data;
+  expect(threads).toMatchObject([{ subject: 'About the offer', isRead: false, hasAttachments: true }]);
+  const file = (await priya('GET', `/emails/threads/${threads[0].id}`)).body.messages[0].attachments[0];
+  expect((await priya('GET', `/attachments/${file.id}/download`)).res.body).toBe('plan');
+  // Mail from before connecting is history, not a new enquiry.
+  expect(await api.db.lead.count({ where: { emailNormalized: 'old@example.org' } })).toBe(0);
+
+  mail('new', 'New Person <new@example.org>', 'Can you help?');
+  mail('news', 'Shop <news@example.org>', 'Sale', { headers: { 'List-Unsubscribe': '<https://x>' } });
+  mail('again', 'Known <known@example.org>', 'Second question');
+  google.history = ['new', 'news', 'again', 'known'];
+  await syncConnection(api.deps, id);
+  google.history = ['new', 'again'];
+  expect((await syncConnection(api.deps, id)).saved).toBe(0);
+
+  const created = await api.db.lead.findMany({
+    where: { emailNormalized: { in: ['new@example.org', 'news@example.org'] } },
+    include: { source: true },
+  });
+  expect(created).toMatchObject([
+    { fullName: 'New Person', ownerId: await api.userId('priya'), source: { key: 'email' } },
+  ]);
+  expect(await api.db.emailMessage.count({ where: { subject: 'Second question' } })).toBe(1);
+  expect(await api.db.notification.count({ where: { type: 'email.received', body: 'Second question' } })).toBe(1);
+  // A colleague cannot read the mailbox.
+  expect((await tom('GET', '/emails/threads?search=Sale')).body.data).toEqual([]);
+  expect((await mailbox()).status).toBe('CONNECTED');
+});
+
+const queue = async (subject: string) => {
+  const input = { to: ['someone@example.org'], subject, body: 'Text', send: true };
+  const { status, body } = await priya('POST', '/emails', input);
+  expect(status, JSON.stringify(body)).toBe(202);
+  return api.db.emailMessage.findFirstOrThrow({ where: { subject } });
+};
+const again = (id: string) => api.db.emailMessage.findUniqueOrThrow({ where: { id } });
+
+test('sending: delivered once, retried when Google is busy, refused with a reason', async () => {
+  const message = await queue('First');
+  google.sendStatus = 503;
+  await expect(sendQueuedEmail(api.deps, message.id, 1, false)).rejects.toThrow();
+  expect((await again(message.id)).status).toBe('QUEUED');
+  google.sendStatus = 200;
+  await sendQueuedEmail(api.deps, message.id, 2, false);
+  expect(await again(message.id)).toMatchObject({ status: 'SENT', providerMessageId: 'sent-1' });
+  google.calls.length = 0;
+  await sendQueuedEmail(api.deps, message.id, 3, false);
+  expect(google.calls).toEqual([]);
+
+  const refused = await queue('Refused');
+  google.sendStatus = 400;
+  await sendQueuedEmail(api.deps, refused.id, 1, false);
+  expect(await again(refused.id)).toMatchObject({ status: 'FAILED' });
+  expect((await again(refused.id)).error).toBeTruthy();
+  expect(await api.db.notification.count({ where: { type: 'email.failed' } })).toBe(1);
+});
+
+test('access is renewed before it expires, and a withdrawn one is reported', async () => {
+  const { id } = await mailbox();
+  await api.db.connectorConnection.update({ where: { id }, data: { authExpiresAt: new Date() } });
+  await syncConnection(api.deps, id);
+  expect(google.calls[0]?.form.get('grant_type')).toBe('refresh_token');
+  expect(google.calls[1]?.auth).toMatch(/^Bearer access-/);
+
+  await api.db.connectorConnection.update({ where: { id }, data: { authExpiresAt: new Date() } });
+  google.tokenStatus = 400;
+  await expect(syncConnection(api.deps, id)).rejects.toThrow();
+  const { body } = await priya('GET', '/connectors/gmail');
+  expect(body.connection).toMatchObject({ status: 'ERROR', lastError: expect.stringMatching(/Connect again/) });
+  const check = await priya('POST', '/connectors/gmail/check');
+  expect([check.status, check.body.error.code]).toEqual([502, 'UPSTREAM']);
+  google.tokenStatus = 200;
+  expect((await priya('POST', '/connectors/gmail/check')).status).toBe(204);
+  expect((await mailbox()).status).toBe('CONNECTED');
+});
+
+test('disconnecting erases the access and tells Google', async () => {
+  expect((await priya('POST', '/connectors/gmail/disconnect')).status).toBe(204);
+  expect(google.calls.map((c) => c.path)).toEqual(['oauth2.googleapis.com/revoke']);
+  expect(await mailbox()).toMatchObject({ status: 'DISCONNECTED', secretsEncrypted: null });
+  expect((await priya('POST', '/emails', { to: ['a@example.org'], subject: 'x', body: 'y', send: true })).status).toBe(
+    400,
+  );
+  expect((await admin('GET', '/connectors/gmail')).body.connection.secretsSet).toEqual(['clientSecret']);
+});

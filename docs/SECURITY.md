@@ -26,3 +26,13 @@
 
 ## Settings to check before going live
 `WEB_ORIGIN` (https), `TRUSTED_PROXIES`, `ENCRYPTION_KEY`, `RATE_LIMIT_*`, `DEMO_MODE=false`.
+
+## Outside services
+
+- Client secrets and access are encrypted with AES-256-GCM (`ENCRYPTION_KEY`), each tied to its own row. The API
+  names which secrets are stored and never returns them. Losing the key means connecting again.
+- OAuth uses PKCE and an encrypted state that belongs to one person and lasts ten minutes.
+- Disconnecting erases the access first, then asks the provider to revoke it.
+- A mailbox is private to its owner. Email about a lead can also be read by people who can open that lead.
+- Provider errors are stored as our own wording. The provider's answer, which may quote personal data, is not.
+- Uploaded spreadsheets are read as a stream with limits on size, rows, columns and cell length.

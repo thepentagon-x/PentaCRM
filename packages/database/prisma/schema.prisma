@@ -804,7 +804,7 @@ model EmailMessage {
   bcc               String[]
   subject           String
   bodyText          String       @default("")
-  /// Sanitized before storage.
+  /// As received, so not trusted. The web app cleans it and shows it in a sandboxed frame.
   bodyHtml          String?
   sentAt            DateTime?
   error             String?

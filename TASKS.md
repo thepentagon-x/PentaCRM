@@ -9,11 +9,11 @@
 - [x] Phase 3: seed data, guarded demo reset, a private database per test file
 - [x] Phase 4: application services, authentication, REST API, OpenAPI, audit log and rate limits
 - [x] Phase 5: dashboard, reports, boards, duplicates, conversion, tasks, views, reminders, import, export, inbox, worker
+- [x] Phase 6: connector SDK and registry, OAuth, health checks, Gmail, Google Ads settings
 
 ## Next
 
 ## Backlog
-- [ ] Phase 6: connector framework, Gmail, Google Ads settings
 - [ ] Phase 7: lead capture and conversion uploads
 - [ ] Phase 8: Meta, WhatsApp, telephony
 - [ ] Phase 9: automations and reports

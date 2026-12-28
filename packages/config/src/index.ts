@@ -29,6 +29,9 @@ const schema = z.object({
   UPLOAD_DIR: z.string().default('./uploads'),
   /** Requests a minute for each address. */
   RATE_LIMIT_API: z.coerce.number().int().positive().default(600),
+  RATE_LIMIT_CONNECTORS: z.coerce.number().int().positive().default(30),
+  /** Calls to outside services a minute, for all workers together. */
+  RATE_LIMIT_PROVIDERS: z.coerce.number().int().positive().default(300),
   RATE_LIMIT_AUTH: z.coerce.number().int().positive().default(20),
   /** smtp:// or smtps:// address for password emails. Without it, admins create the links. */
   SMTP_URL: z.union([z.literal('').transform(() => undefined), z.url({ protocol: /^smtps?$/ })]).optional(),

@@ -338,3 +338,9 @@ export const EMAIL_EXCHANGES = [
       'Hello,\n\nMost orders arrive within five weeks of approval. I can confirm once we agree the final list.\n\nBest regards',
   },
 ];
+
+/** Integrations that run on their built-in simulator in the demo. */
+export const DEMO_CONNECTIONS = [
+  { key: 'gmail', label: 'Gmail', perUser: true },
+  { key: 'google-ads-data-manager', label: 'Google Ads conversions', perUser: false },
+];

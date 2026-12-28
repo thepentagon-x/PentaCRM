@@ -1,6 +1,6 @@
 /** The email inbox. Sending and syncing are done by the worker through the mailbox connector. */
 import type * as c from '@pentacrm/contracts';
-import type { Prisma } from '@pentacrm/database';
+import type { Prisma, Tx } from '@pentacrm/database';
 import { canSeeOwned, conflict, invalid, notFound, requirePermission } from '@pentacrm/domain';
 import type { z } from 'zod';
 import { assertParent, contactScope } from './access';
@@ -271,7 +271,7 @@ export async function deleteDraft(ctx: Ctx, id: string): Promise<void> {
 
 /** Adds the timeline line for an email. Only the subject is shown, because the body stays in the thread. */
 export const emailActivity = (
-  tx: Prisma.TransactionClient,
+  tx: Tx,
   ctx: Ctx,
   thread: { leadId: string | null; dealId: string | null; contactId: string | null },
   type: 'email.received' | 'email.sent',

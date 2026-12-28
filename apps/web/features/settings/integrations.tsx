@@ -21,7 +21,7 @@ import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { DataTable } from '@/components/data-table';
 import { Details } from '@/components/details';
-import { useAction, useApi, useCan } from '@/hooks/use-api';
+import { useAction, useApi, useCan, useMe } from '@/hooks/use-api';
 import { api } from '@/lib/api';
 import { dateTime, relative, titleCase } from '@/lib/format';
 import { fieldErrors } from './general';
@@ -33,7 +33,7 @@ const STATUS: Record<ConnectionStatus, { tone: Tone; label: string; text: string
   CONNECTED: { tone: 'green', label: 'Connected', text: 'The last check reached the service.' },
   SYNCING: { tone: 'blue', label: 'Syncing', text: 'Fetching new data now.' },
   ERROR: { tone: 'red', label: 'Error', text: 'The last check or sync failed.' },
-  DISCONNECTED: { tone: 'gray', label: 'Disconnected', text: 'Access was removed. Connect again to resume.' },
+  DISCONNECTED: { tone: 'gray', label: 'Disconnected', text: 'No access at the moment. Connect to use it.' },
 };
 const statusOf = (c: Connector) => c.connection?.status ?? 'NOT_CONFIGURED';
 export const ConnectionBadge = ({ status }: { status: ConnectionStatus }) => (
@@ -93,6 +93,7 @@ export function IntegrationsPage() {
 
 export function ConnectorPage({ connectorKey }: { connectorKey: string }) {
   const can = useCan();
+  const demoMode = useMe().data?.workspace.demoMode;
   const failed = useSearchParams().get('error');
   const {
     data: c,
@@ -136,9 +137,9 @@ export function ConnectorPage({ connectorKey }: { connectorKey: string }) {
                   Sync now
                 </Button>
               )}
-              {c.auth === 'oauth2' && status !== 'NOT_CONFIGURED' && (
+              {c.auth === 'oauth2' && (status !== 'NOT_CONFIGURED' || demoMode) && (
                 <Button variant="primary" disabled={connect.isPending} onClick={() => connect.mutate()}>
-                  {status === 'DEMO' || status === 'DISCONNECTED' ? 'Connect' : 'Connect again'}
+                  {live && status !== 'DEMO' ? 'Connect again' : 'Connect'}
                 </Button>
               )}
               {live && <Button onClick={() => setConfirm(true)}>Disconnect</Button>}

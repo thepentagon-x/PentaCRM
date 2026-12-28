@@ -22,13 +22,8 @@
     "@pentacrm/application": "workspace:*",
     "@pentacrm/auth": "workspace:*",
     "@pentacrm/config": "workspace:*",
-    "@pentacrm/connector-gmail": "workspace:*",
-    "@pentacrm/connector-google-ads-data-manager": "workspace:*",
-    "@pentacrm/connector-google-ads-lead-forms": "workspace:*",
-    "@pentacrm/connector-meta-lead-ads": "workspace:*",
     "@pentacrm/connector-sdk": "workspace:*",
-    "@pentacrm/connector-telephony": "workspace:*",
-    "@pentacrm/connector-whatsapp-business": "workspace:*",
+    "@pentacrm/connectors": "workspace:*",
     "@pentacrm/contracts": "workspace:*",
     "@pentacrm/database": "workspace:*",
     "@pentacrm/domain": "workspace:*",
@@ -42,8 +37,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/nodemailer": "8.0.2",
     "@pentacrm/demo-data": "workspace:*",
+    "@types/nodemailer": "8.0.2",
     "exceljs": "4.4.0"
   }
 }

@@ -3,6 +3,7 @@ import { hashPassword } from '@pentacrm/auth';
 import {
   CAMPAIGNS,
   DEAL_STAGES,
+  DEMO_CONNECTIONS,
   DEMO_TEAMS,
   DEMO_USERS,
   EMAIL_EXCHANGES,
@@ -114,6 +115,20 @@ export async function seedDemo(db: Db, password: string, now = new Date()): Prom
         await tx.userToken.deleteMany({ where: { userId: id } });
         users.push({ id, key, team, name, email, roleKey: role });
       }
+      // Simulated connections. One that somebody set up is left alone.
+      for (const { key, label, perUser } of DEMO_CONNECTIONS)
+        for (const user of perUser ? users : [null]) {
+          if (await tx.connectorConnection.count({ where: { connectorKey: key, userId: user?.id ?? null } })) continue;
+          await tx.connectorConnection.create({
+            data: {
+              connectorKey: key,
+              label,
+              userId: user?.id,
+              status: 'DEMO',
+              accountLabel: user?.email ?? 'Demo account',
+            },
+          });
+        }
       const userId = (key: string | null) => users.find((u) => u.key === key)?.id ?? null;
       for (const name of DEMO_TEAMS) {
         const members = users.filter((u) => u.team === name);
