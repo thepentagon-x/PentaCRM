@@ -7,7 +7,7 @@ import type { z } from 'zod';
 import { assertParent } from './access';
 import { captureLeadIn } from './capture';
 import { askService, connectionFor, openConnection, webhookUrl } from './connections';
-import { addActivity, addAudit, addEvent, notify, requireUser, type Ctx, type Deps } from './context';
+import { addActivity, addAudit, addEvent, notify, ownScope, requireUser, type Ctx, type Deps } from './context';
 import { lockIdentity } from './leads';
 
 /** Where an event came from. */
@@ -20,16 +20,33 @@ export interface EventOrigin {
   isDemo: boolean;
 }
 
-/** The lead a number belongs to: the newest one that is still open, otherwise the newest. */
+/**
+ * The lead a number belongs to. A conversation stays where it is: adding another lead with the same number
+ * must not move a customer's messages and calls to someone else.
+ */
 export async function leadByPhone(tx: Tx, phone: string, isTest: boolean) {
   const leads = await tx.lead.findMany({
     // A test event must not end up in the history of a real person.
     where: { phoneNormalized: phone, archivedAt: null, ...(isTest ? { isDemo: true } : {}) },
-    orderBy: { createdAt: 'desc' },
-    take: 20,
+    orderBy: { createdAt: 'asc' },
     select: { id: true, fullName: true, ownerId: true, contactId: true, stage: { select: { category: true } } },
   });
-  return leads.find((l) => l.stage.category !== 'LOST') ?? leads[0] ?? null;
+  // Someone who comes back after a lost lead belongs to the new one.
+  const open = leads.filter((l) => l.stage.category !== 'LOST');
+  if (open.length < 2) return open[0] ?? leads.at(-1) ?? null;
+  const where = { leadId: { in: open.map((l) => l.id) } };
+  const message = await tx.message.findFirst({
+    where,
+    orderBy: { sentAt: 'desc' },
+    select: { leadId: true, sentAt: true },
+  });
+  const call = await tx.callLog.findFirst({
+    where,
+    orderBy: { startedAt: 'desc' },
+    select: { leadId: true, startedAt: true },
+  });
+  const latest = message && (!call || message.sentAt > call.startedAt) ? message : call;
+  return open.find((l) => l.id === latest?.leadId) ?? open[0] ?? null;
 }
 
 const hasEnded = (status: CallLog['status']) => status !== 'RINGING' && status !== 'IN_PROGRESS';
@@ -103,8 +120,8 @@ export async function applyCall(
       durationSec: update.durationSec ?? 0,
       startedAt: update.startedAt ?? undefined,
       recordingId: update.recordingId,
+      // Without the contact, which more people may open than this lead.
       leadId: lead.id,
-      contactId: lead.contactId,
     },
   });
   if (hasEnded(call.status)) await callEnded(tx, ctx, call);
@@ -129,7 +146,7 @@ async function callEnded(tx: Tx, ctx: Ctx, call: CallLog): Promise<void> {
             : 'made a call that was not answered',
       leadId: call.leadId,
       dealId: call.dealId,
-      contactId: call.contactId,
+      contactId: call.leadId || call.dealId ? null : call.contactId,
     },
   );
   if (!missed || !call.leadId) return;
@@ -155,16 +172,18 @@ export async function startCall(ctx: Ctx, input: z.output<typeof c.startCallInpu
 
   const lead = input.leadId ? await ctx.db.lead.findUnique({ where: { id: input.leadId } }) : null;
   const deal = input.dealId
-    ? await ctx.db.deal.findUnique({ where: { id: input.dealId }, include: { contact: true, lead: true } })
+    ? await ctx.db.deal.findUnique({ where: { id: input.dealId }, include: { contact: true } })
     : null;
+  // The lead behind a deal can belong to a colleague.
+  const dealLead = deal?.leadId ? await ctx.db.lead.findFirst({ where: { id: deal.leadId, ...ownScope(ctx) } }) : null;
   const contact = input.contactId ? await ctx.db.contact.findUnique({ where: { id: input.contactId } }) : null;
-  const toNumber = [lead, contact, deal?.contact, deal?.lead].find((r) => r?.phoneNormalized)?.phoneNormalized;
+  const toNumber = [lead, contact, deal?.contact, dealLead].find((r) => r?.phoneNormalized)?.phoneNormalized;
   if (!toNumber) throw invalid('This record has no valid phone number');
   return ctx.db.$transaction(async (tx) => {
     const call = await tx.callLog.create({
       data: {
         ...input,
-        contactId: input.contactId ?? lead?.contactId ?? deal?.contactId,
+        contactId: input.leadId || input.dealId ? null : input.contactId,
         provider: connection.status === 'DEMO' ? 'demo' : connection.connectorKey,
         direction: 'OUTBOUND',
         status: 'RINGING',
