@@ -1,0 +1,12 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalEnv": ["DATABASE_URL", "TEST_DATABASE_URL", "REDIS_URL", "NODE_ENV"],
+  "globalPassThroughEnv": ["*"],
+  "tasks": {
+    "generate": { "inputs": ["prisma/**", "prisma.config.ts"], "outputs": ["src/generated/**"] },
+    "build": { "dependsOn": ["^build", "@pentacrm/database#generate"], "outputs": ["dist/**", ".next/**", "!.next/cache/**"] },
+    "typecheck": { "dependsOn": ["@pentacrm/database#generate"] },
+    "test": { "dependsOn": ["@pentacrm/database#generate"], "outputs": [] },
+    "dev": { "dependsOn": ["@pentacrm/database#generate"], "cache": false, "persistent": true }
+  }
+}

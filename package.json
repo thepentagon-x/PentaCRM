@@ -1,0 +1,22 @@
+{
+  "name": "pentacrm",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.15.0",
+  "engines": { "node": ">=24.11" },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "playwright test",
+    "infra:up": "docker compose up -d --wait",
+    "infra:down": "docker compose stop",
+    "db:generate": "pnpm --filter @pentacrm/database generate",
+    "db:migrate": "pnpm --filter @pentacrm/database migrate",
+    "db:seed": "pnpm --filter @pentacrm/database seed",
+    "demo:reset": "pnpm --filter @pentacrm/database demo:reset"
+  }
+}
