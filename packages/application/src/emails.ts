@@ -269,21 +269,28 @@ export async function deleteDraft(ctx: Ctx, id: string): Promise<void> {
   });
 }
 
-/** Adds the timeline line for an email. Only the subject is shown, because the body stays in the thread. */
+/**
+ * Adds the timeline line for an email. Only the subject is shown, because the body stays in the thread.
+ * It reaches the people who can open the thread and nobody else. Many can open a contact, so with only a
+ * contact it is the mailbox owner's own line, and with a lead or deal it is left off the contact.
+ */
 export const emailActivity = (
   tx: Tx,
   ctx: Ctx,
-  thread: { leadId: string | null; dealId: string | null; contactId: string | null },
+  thread: { leadId: string | null; dealId: string | null; contactId: string | null; ownerId: string | null },
   type: 'email.received' | 'email.sent',
   subject: string,
   occurredAt: Date,
-) =>
-  addActivity(tx, ctx, {
+) => {
+  const isPrivate = !thread.leadId && !thread.dealId;
+  return addActivity(tx, isPrivate ? { ...ctx, actor: { ...ctx.actor, userId: thread.ownerId } } : ctx, {
     type,
     summary: type === 'email.sent' ? 'sent an email' : 'received an email',
     detail: subject,
     leadId: thread.leadId,
     dealId: thread.dealId,
-    contactId: thread.contactId,
+    contactId: isPrivate ? thread.contactId : null,
+    isPrivate,
     occurredAt,
   });
+};

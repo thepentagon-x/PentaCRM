@@ -250,6 +250,20 @@ test('disconnecting erases the access and tells Google', async () => {
   expect((await admin('GET', '/connectors/gmail')).body.connection.secretsSet).toEqual(['clientSecret']);
 });
 
+test('mail with only a contact stays off the timeline others see', async () => {
+  const contact = (await tom('POST', '/contacts', { fullName: 'Shared Contact', email: 'shared@example.org' })).body;
+  await callback(priya, { state: await connect(priya), code: 'c' });
+  mail('shared', 'Shared <shared@example.org>', 'Quiet subject');
+  google.recent = ['shared'];
+  await api.db.connectorConnection.updateMany({ data: { syncCursor: null } });
+  await syncConnection(api.deps, (await mailbox()).id);
+  const timeline = async (client: Client) =>
+    JSON.stringify((await client('GET', `/activities?contactId=${contact.id}`)).body);
+  expect(await timeline(priya)).toContain('Quiet subject');
+  expect(await timeline(tom)).not.toContain('Quiet subject');
+  expect(await timeline(admin)).not.toContain('Quiet subject');
+});
+
 test('turning an account off ends access to its mailbox', async () => {
   await callback(priya, { state: await connect(priya), code: 'c' });
   const { id } = await mailbox();
@@ -260,4 +274,18 @@ test('turning an account off ends access to its mailbox', async () => {
   // Even if a row were left behind, nothing opens it.
   await api.db.connectorConnection.update({ where: { id }, data: { status: 'CONNECTED' } });
   await expect(syncConnection(api.deps, id)).rejects.toThrow(/turned off/);
+});
+
+test('an account can be turned off even when its saved access cannot be read', async () => {
+  const userId = await api.userId('tom');
+  await api.db.connectorConnection.updateMany({
+    where: { userId },
+    data: { status: 'CONNECTED', secretsEncrypted: 'damaged' },
+  });
+  expect((await admin('PATCH', `/users/${userId}`, { status: 'DISABLED' })).status).toBe(200);
+  expect(await api.db.connectorConnection.findFirst({ where: { userId } })).toMatchObject({
+    status: 'DISCONNECTED',
+    secretsEncrypted: null,
+  });
+  expect((await tom('GET', '/leads')).status).toBe(401);
 });
