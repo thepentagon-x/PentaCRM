@@ -39,6 +39,8 @@ export async function buildApp(deps: AppDeps): Promise<App> {
     },
     trustProxy: config.TRUSTED_PROXIES || false,
     requestIdHeader: false,
+    // While stopping, requests that were already accepted are finished, not refused.
+    return503OnClosing: false,
     genReqId: () => crypto.randomUUID(),
     routerOptions: { maxParamLength: 200 },
   }).withTypeProvider<ZodTypeProvider>();

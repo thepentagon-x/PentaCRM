@@ -10,6 +10,10 @@
 	lb_try_duration 10s
 	lb_try_interval 100ms
 	fail_duration 5s
+	# A new connection for each request. A kept one can close just as a copy stops, with a request already on its way.
+	transport http {
+		keepalive off
+	}
 }
 
 {$SITE_ADDRESS} {

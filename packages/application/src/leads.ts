@@ -657,10 +657,8 @@ export async function resolveDuplicate(ctx: Ctx, id: string, action: 'keep_separ
     if (action === 'update_existing') {
       // Locked in ID order, so two reviews of the same pair cannot block each other.
       for (const leadId of [match.leadId, match.existingLeadId].sort()) await lockLead(tx, ctx, leadId);
-      const [newer, existing] = await Promise.all([
-        tx.lead.findUniqueOrThrow({ where: { id: match.leadId }, include: { touches: true } }),
-        tx.lead.findUniqueOrThrow({ where: { id: match.existingLeadId } }),
-      ]);
+      const newer = await tx.lead.findUniqueOrThrow({ where: { id: match.leadId }, include: { touches: true } });
+      const existing = await tx.lead.findUniqueOrThrow({ where: { id: match.existingLeadId } });
       const FILL = [
         'email',
         'emailNormalized',

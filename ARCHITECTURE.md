@@ -20,7 +20,7 @@ flowchart LR
 
 | Package | Owns | May import |
 | --- | --- | --- |
-| `domain` | Business rules as pure functions: stages, permissions, matching, hashing, conditions | nothing internal |
+| `domain` | Business rules as pure functions: stages, permissions, matching, hashing | nothing internal |
 | `contracts` | Zod schemas for API input and output, shared by API and web | nothing internal |
 | `auth` | Password hashing, tokens, encryption of secrets | nothing internal |
 | `config` | Reading and validating environment variables | nothing internal |
@@ -28,12 +28,53 @@ flowchart LR
 | `connector-sdk` | The connector interface and registry | `domain` |
 | `connectors/*` | One external provider each | `connector-sdk`, `domain` |
 | `application` | Use cases. The only place that writes CRM data | `domain`, `contracts`, `database`, `auth`, `connector-sdk` |
+| `demo-data` | Fictional people, leads and conversations | nothing internal |
 | `ui` | Reusable interface components | nothing internal |
 | `apps/api` | HTTP: authentication, validation, routing | everything except `ui` |
 | `apps/worker` | Queues and schedules | everything except `ui` |
 | `apps/web` | The interface | `contracts`, `domain`, `ui` |
 
 ESLint enforces the import rules that matter most (`eslint.config.js`).
+
+`infrastructure` holds images, proxy, monitoring and scripts. `tests/e2e` holds the browser tests.
+
+## Domain modules
+
+| Module in `domain` | Decides |
+| --- | --- |
+| `permissions` | What each role may do, and whose records a person sees |
+| `stages` | Which moves are allowed, what they need, and when a milestone counts |
+| `identity` | How emails and phone numbers are compared, and when two people are probably the same. It never merges |
+| `attribution` | Which visit and click ID belong to a lead |
+| `conversion` | What is reported to Google, how identifiers are written and hashed, and the transaction ID |
+| `contact-events` | How message and call states may change |
+| `time` | Days and report periods in the workspace's time zone |
+
+Tables and their relationships are drawn in [docs/DATABASE.md](docs/DATABASE.md).
+
+## API
+
+REST under `/api/v1`. A route in `apps/api/src/routes` is one entry: address, Zod contracts, and the service to call. From
+that entry come validation, the session check, the output check and the OpenAPI page. Details: [docs/API.md](docs/API.md).
+
+## Connectors
+
+A connector is a package that talks to one outside service and returns plain data. It gets a session with decrypted access and
+never sees the database. The registry is the only place that lists them, so adding one changes no CRM code. In demo mode
+each runs a simulator, which the interface labels Demo. Details: [docs/CONNECTORS.md](docs/CONNECTORS.md).
+
+## Technology
+
+| Choice | Because |
+| --- | --- |
+| Fastify beside Next.js, not API routes inside it | API and web scale and fail on their own |
+| PostgreSQL with Prisma | Relations, transactions and constraints carry the rules. Reports use SQL |
+| BullMQ on Redis | Retries, delays, limits and schedules across several workers |
+| Database sessions, not JWT | Turning off an account or changing a role works at once |
+| Zod contracts shared by web and API | One definition for types, validation and documentation |
+| Caddy | Certificates and balancing in one short file |
+
+Security decisions are in [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Rules that hold everywhere
 
@@ -58,8 +99,9 @@ ESLint enforces the import rules that matter most (`eslint.config.js`).
 2. The event ID is the job ID, so each queue takes an event once. Jobs try six times, waiting longer each time or as long as the
    service asked for. A refusal is not repeated.
 3. Repeating work (reminders, syncs, schedules, clean-up) is a BullMQ scheduler, so one worker takes each turn.
-4. Conversions, automation runs, imports and messages keep their state in PostgreSQL. Losing Redis delays them, and the timers
-   pick up what is due.
+4. The state of all work is in PostgreSQL. If Redis loses its data, timers pick up conversions and automation runs that are due,
+   and every five minutes emails, imports and webhook events that no queue holds. A WhatsApp message in that position is marked as
+   failed and its sender decides, because nothing can tell whether it left.
 
 ## Caching
 
@@ -83,4 +125,6 @@ limit, object storage for files, and partitions for `Activity` and `AuditLog`. E
 
 ## Decisions
 
-Recorded in [docs/decisions](docs/decisions).
+- [Dependency versions](docs/decisions/0001-dependency-versions.md)
+- [One workspace for each installation](docs/decisions/0002-one-workspace-per-installation.md)
+- [Preventing duplicate conversions](docs/decisions/0003-conversion-idempotency.md)

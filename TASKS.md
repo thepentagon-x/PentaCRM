@@ -14,9 +14,32 @@
 - [x] Phase 8: Meta lead ads, WhatsApp messages and templates, calls and recordings with Twilio
 - [x] Phase 9: automation engine, scheduled reports, Google Ads funnel report, Excel export of reports
 - [x] Phase 10: images, proxy with load balancing, caching, script policy, metrics and alerts, clean-up, tested backup and restore
+- [x] Phase 11: clean install from the README, first start from the deployment guide, every check, dependency audit
+
+## In Progress
+Nothing.
 
 ## Next
-- [ ] Phase 11: final verification
+- [ ] Push to a remote and let CI run for the first time, including the job that starts the production stack
+- [ ] Connect the real accounts below and try each once
+
+## Backlog
+- [ ] Sign the webhooks that automations send, so the receiver can check where they come from
+- [ ] Download photos and files from WhatsApp messages
+- [ ] Encrypt backups and copy them to another place by themselves
+- [ ] More than 500 names in menus, and pages for older conversations
 
 ## Blocked
-- Live Gmail, Google Ads, Meta, WhatsApp and telephony checks need real credentials.
+Built and tested against pretend services. Each needs an account:
+
+| Integration | Needed |
+| --- | --- |
+| Gmail | A Google OAuth client, and Google's review unless the app is internal |
+| Google Ads lead forms | A lead form in Google Ads with our webhook address and key |
+| Google Ads conversions | The same OAuth client with the Data Manager API, the account and conversion action IDs |
+| Meta lead ads, WhatsApp | A Meta business app and a system user's token |
+| Calls | A Twilio account and number |
+
+## Final commits
+`git log --merges master` lists one merge for each phase. The last ones: Phase 9 `eaf96b8`, Phase 10 `96aa8fc`, Phase 11 is the
+merge of `feature/final-verification`.

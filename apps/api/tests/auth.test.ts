@@ -122,12 +122,15 @@ test('an invitation creates an account that starts when the password is chosen',
   expect(invited.body.user.status).toBe('INVITED');
   const again = await admin('POST', '/users', { name: 'New Person', email: 'NEW@example.com', roleId });
   expect(again.status).toBe(409);
+  const menu = async () => (await admin('GET', '/lookups')).body.users.map((u: { name: string }) => u.name);
+  expect(await menu()).not.toContain('New Person');
   const { status } = await api.send({
     method: 'POST',
     url: '/api/v1/auth/set-password',
     payload: { token: tokenIn(invited.body.link), password: PASSWORD },
   });
   expect(status).toBe(200);
+  expect(await menu()).toContain('New Person');
   expect((await (await api.signIn('new@example.com'))('GET', '/auth/me')).body.name).toBe('New Person');
 });
 

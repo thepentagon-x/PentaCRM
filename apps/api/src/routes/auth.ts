@@ -18,6 +18,7 @@ export function authRoutes(app: App, deps: AppDeps): void {
   });
   const systemContext = (request: FastifyRequest): s.Ctx => ({
     ...deps,
+    cache: deps.redis,
     actor: SYSTEM_ACTOR,
     requestId: request.id,
     ip: request.ip,
