@@ -5,6 +5,8 @@ import type { NextConfig } from 'next';
 const isShowcase = process.env.NEXT_PUBLIC_SHOWCASE === 'true';
 
 const config: NextConfig = {
+  // Always given a value: only then is the check settled in the build, and the showcase left out of the normal one.
+  env: { NEXT_PUBLIC_SHOWCASE: String(isShowcase) },
   output: isShowcase ? undefined : 'standalone',
   outputFileTracingRoot: path.join(import.meta.dirname, '../..'),
   transpilePackages: ['@pentacrm/ui', '@pentacrm/contracts', '@pentacrm/domain'],
