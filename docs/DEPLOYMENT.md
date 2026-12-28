@@ -1,7 +1,8 @@
 # Deployment
 
 One server with Docker runs everything: proxy with HTTPS, two copies each of web, API and worker, PostgreSQL, Redis and
-nightly backups. The files are `infrastructure/docker/compose.prod.yml`, `Dockerfile` and `Caddyfile`.
+nightly backups. The files are `compose.prod.yml` and `Dockerfile` in `infrastructure/docker`, and the proxy's in
+`infrastructure/nginx`.
 
 ## First start
 
@@ -21,7 +22,10 @@ The project is called `pentacrm-prod` and has its own networks and volumes, so i
 projects. Set `PROJECT_NAME`, `HTTP_PORT`, `HTTPS_PORT` or `FRONT_SUBNET` if they clash with something.
 
 To try it on your own computer, use `SITE_ADDRESS=localhost`, `HTTPS_PORT=8443`, `HTTP_PORT=8480` and
-`WEB_ORIGIN=https://localhost:8443`. The browser warns about the certificate, because the proxy made it itself.
+`WEB_ORIGIN=https://localhost:8443`. The browser warns about the certificate, because the proxy made it itself. The first start needs the internet for that.
+
+For a domain name, Nginx gets a certificate from Let's Encrypt and renews it. By starting it you accept their terms. It needs
+port 80 open from the internet. `crm logs proxy` says what is wrong if the page does not open within a minute.
 
 ## Updating
 
@@ -31,7 +35,8 @@ git pull && crm up -d --build --wait
 ```
 
 Migrations run before the new version starts. Compose replaces the copies of a service together, so expect a few
-seconds in which the proxy holds requests back. To go back a version, check out the old one and run `up` again. If its
+seconds in which the proxy holds requests back. It does so for about eight seconds, then answers 503. A change that was
+already handed to a stopping copy also gets 503 and is not sent again, so nothing is done twice. To go back a version, check out the old one and run `up` again. If its
 migrations differ, restore the backup as well.
 
 ## Running more copies
@@ -98,5 +103,8 @@ All limits are requests a minute: `RATE_LIMIT_API`, `RATE_LIMIT_AUTH`, `RATE_LIM
 together. An office behind one address shares its limit, so raise `RATE_LIMIT_API` for a large one.
 `compose.prod.yml` lists every other setting with its default.
 
-Behind another proxy or a CDN, the address that reaches Caddy is that proxy's. Add its range to Caddy's `trusted_proxies`,
-or everyone shares one rate limit.
+Behind another proxy or a CDN, the address that reaches Nginx is that proxy's. Add its range to `site.conf.template` with
+`set_real_ip_from` and `real_ip_header X-Forwarded-For`, or everyone shares one rate limit. After changing a proxy file, run
+`crm up -d --force-recreate proxy`.
+
+An installation that still ran Caddy keeps an unused volume called `caddy`. Remove it once the new proxy works.
