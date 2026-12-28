@@ -252,7 +252,8 @@ async function saveEmailIn(
         dedupeKey: `email:${message.id}`,
       });
     }
-    await addEvent(tx, ctx, 'email.received', 'email', message.id, { leadId: links.leadId });
+    // An automatic reply must not set off an automation that writes back.
+    if (!email.isAutomated) await addEvent(tx, ctx, 'email.received', 'email', message.id, { leadId: links.leadId });
   }
   return true;
 }
@@ -310,6 +311,7 @@ export async function sendQueuedEmail(deps: Deps, messageId: string, attempt: nu
       subject: email.subject,
       text: email.bodyText,
       html: email.bodyHtml,
+      isAutomated: email.isAutomated,
       threadId: thread.connectionId === mailbox.id ? thread.providerThreadId : null,
       references: earlier.flatMap((m) => m.rfcMessageId ?? []).slice(-20),
       attachments: await Promise.all(

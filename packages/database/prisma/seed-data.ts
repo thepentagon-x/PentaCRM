@@ -601,6 +601,7 @@ export async function seedDemo(db: Db, password: string, now = new Date()): Prom
             trigger: 'lead.created',
             isEnabled: true,
             createdById: manager,
+            savedById: manager,
             conditions: { match: 'all', conditions: [{ field: 'ownerId', operator: 'is_empty' }] },
             steps: [
               {

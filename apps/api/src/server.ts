@@ -11,7 +11,8 @@ import { buildApp } from './app';
 
 const config = loadConfig();
 const db = createDb(config.DATABASE_URL, config.DB_POOL_SIZE);
-const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 2 });
+// While Redis is away its commands fail at once instead of waiting, so the CRM goes on without its cache.
+const redis = new Redis(config.REDIS_URL, { enableOfflineQueue: false, commandTimeout: 1000 });
 const transport = config.SMTP_URL ? createTransport(config.SMTP_URL) : null;
 
 const app = await buildApp({
@@ -40,4 +41,5 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.exit(0);
   });
 }
+if (redis.status !== 'ready') await new Promise<void>((resolve) => redis.once('ready', () => resolve()));
 await app.listen({ host: config.API_HOST, port: config.API_PORT });

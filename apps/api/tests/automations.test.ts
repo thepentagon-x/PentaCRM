@@ -89,6 +89,7 @@ test('a new lead goes through conditions, branches and every kind of step', asyn
     ],
     { conditions: where('company', 'contains', 'acme') },
   );
+  await priya('PATCH', '/auth/me', { automatedEmail: true });
   const big = await newLead({ company: 'ACME', dealValue: 5000 });
   const other = await newLead({ company: 'Other' });
   await work();
@@ -122,6 +123,65 @@ test('a new lead goes through conditions, branches and every kind of step', asyn
   expect(await api.db.auditLog.findFirst({ where: { action: 'email.queued', entityId: mail.id } })).toMatchObject({
     changes: { via: 'Test' },
   });
+});
+
+test('email is sent only from a mailbox whose owner agreed, and once a day to each lead', async () => {
+  const id = await make([{ type: 'send_email', subject: 'Hello', body: 'Hi' }], { trigger: 'lead.updated' });
+  const leadId = await newLead();
+  const change = async (company: string) => {
+    await admin('PATCH', `/leads/${leadId}`, { company });
+    await work();
+    return (await runs(id))[0];
+  };
+  await priya('PATCH', '/auth/me', { automatedEmail: false });
+  expect((await change('A')).error).toMatch(/has not allowed/);
+  expect((await priya('PATCH', '/auth/me', { automatedEmail: true })).body.automatedEmail).toBe(true);
+  expect((await change('B')).log[0].outcome).toBe('done');
+  expect((await change('C')).log[0]).toMatchObject({ outcome: 'skipped', detail: expect.stringMatching(/24 hours/) });
+  expect(await api.db.emailMessage.findMany({ where: { thread: { leadId } } })).toMatchObject([{ isAutomated: true }]);
+});
+
+test('leads leave through a webhook only while its author may export them', async () => {
+  const id = await make([{ type: 'call_webhook', url: 'https://hooks.example.com/' }]);
+  const { roleId } = await api.db.user.findUniqueOrThrow({ where: { id: await api.userId('priya') } });
+  const author = await api.db.user.findUniqueOrThrow({ where: { id: await api.userId('manager') } });
+  let sent = 0;
+  await api.db.user.update({ where: { id: author.id }, data: { roleId } });
+  try {
+    await newLead();
+    await work(async () => ++sent && 200);
+  } finally {
+    await api.db.user.update({ where: { id: author.id }, data: { roleId: author.roleId } });
+  }
+  const [run] = await runs(id);
+  expect([sent, run.status]).toEqual([0, 'FAILED']);
+
+  // Trying again by hand needs the same permission, whatever the steps of the automation are today.
+  const role = await api.db.role.findUniqueOrThrow({ where: { id: author.roleId } });
+  const retry = () => manager('POST', `/automations/${id}/executions/${run.id}/retry`);
+  await api.db.automation.update({ where: { id }, data: { steps: [] } });
+  const permissions = role.permissions.filter((p) => p !== 'records.export');
+  await api.db.role.update({ where: { id: role.id }, data: { permissions } });
+  try {
+    expect((await retry()).status).toBe(403);
+  } finally {
+    await api.db.role.update({ where: { id: role.id }, data: { permissions: role.permissions } });
+  }
+  expect((await retry()).status).toBe(204);
+
+  // Whoever answers for a waiting run stays the same when someone else saves the automation later.
+  await api.db.automationExecution.update({
+    where: { id: run.id },
+    data: { authorizedById: await api.userId('priya') },
+  });
+  await runExecution(api.deps, run.id, async () => ++sent && 200);
+  expect([sent, (await runs(id))[0].status]).toEqual([0, 'FAILED']);
+  expect((await retry()).status).toBe(204);
+  await runExecution(api.deps, run.id, async () => {
+    expect(await api.db.auditLog.count({ where: { action: 'automation.lead_sent' } })).toBe(1);
+    return ++sent && 200;
+  });
+  expect([sent, (await runs(id))[0].status]).toEqual([1, 'SUCCEEDED']);
 });
 
 test('the same event, twice and at the same time, runs once', async () => {

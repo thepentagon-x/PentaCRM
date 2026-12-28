@@ -2,6 +2,7 @@ import type { SecretBox } from '@pentacrm/auth';
 import type { ConnectorRegistry, Http } from '@pentacrm/connector-sdk';
 import type { Db, Prisma, Tx } from '@pentacrm/database';
 import { can, forbidden, invalid, type Actor } from '@pentacrm/domain';
+import type { CacheStore } from './cache';
 import type { FileStore } from './files';
 
 /** What a process provides to the services. */
@@ -14,6 +15,8 @@ export interface Deps {
   connectors: ConnectorRegistry;
   /** The only way out to other services. Tests replace it. */
   http: Http;
+  /** Speeds up reading. Without it everything is read from the database. */
+  cache?: CacheStore;
 }
 
 /** Passed to every service. The actor decides what may be read or changed. */

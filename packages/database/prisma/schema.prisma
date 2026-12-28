@@ -29,19 +29,21 @@ enum UserStatus {
 }
 
 model User {
-  id           String     @id @default(uuid(7)) @db.Uuid
-  email        String     @unique
-  name         String
-  passwordHash String?
+  id             String     @id @default(uuid(7)) @db.Uuid
+  email          String     @unique
+  name           String
+  passwordHash   String?
   /// Rings when this person starts a call from the CRM.
-  phone        String?
-  status       UserStatus @default(INVITED)
-  roleId       String     @db.Uuid
-  role         Role       @relation(fields: [roleId], references: [id])
-  isDemo       Boolean    @default(false)
-  lastLoginAt  DateTime?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  phone          String?
+  /// Lets automations send email from this person's mailbox.
+  automatedEmail Boolean    @default(false)
+  status         UserStatus @default(INVITED)
+  roleId         String     @db.Uuid
+  role           Role       @relation(fields: [roleId], references: [id])
+  isDemo         Boolean    @default(false)
+  lastLoginAt    DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
 
   sessions         Session[]
   tokens           UserToken[]
@@ -696,27 +698,27 @@ enum CallStatus {
 }
 
 model CallLog {
-  id           String     @id @default(uuid(7)) @db.Uuid
-  direction    Direction
-  status       CallStatus @default(COMPLETED)
-  fromNumber   String?
-  toNumber     String?
-  durationSec  Int        @default(0)
-  startedAt    DateTime   @default(now())
-  summary      String?
+  id          String     @id @default(uuid(7)) @db.Uuid
+  direction   Direction
+  status      CallStatus @default(COMPLETED)
+  fromNumber  String?
+  toNumber    String?
+  durationSec Int        @default(0)
+  startedAt   DateTime   @default(now())
+  summary     String?
   /// The provider's ID of the recording. The file stays with the provider.
-  recordingId  String?
-  provider     String     @default("manual")
-  externalId   String?
-  userId       String?    @db.Uuid
-  user         User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
-  leadId       String?    @db.Uuid
-  lead         Lead?      @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  dealId       String?    @db.Uuid
-  deal         Deal?      @relation(fields: [dealId], references: [id], onDelete: Cascade)
-  contactId    String?    @db.Uuid
-  contact      Contact?   @relation(fields: [contactId], references: [id], onDelete: SetNull)
-  createdAt    DateTime   @default(now())
+  recordingId String?
+  provider    String     @default("manual")
+  externalId  String?
+  userId      String?    @db.Uuid
+  user        User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  leadId      String?    @db.Uuid
+  lead        Lead?      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  dealId      String?    @db.Uuid
+  deal        Deal?      @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  contactId   String?    @db.Uuid
+  contact     Contact?   @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  createdAt   DateTime   @default(now())
 
   @@unique([provider, externalId])
   @@index([leadId, startedAt])
@@ -810,6 +812,8 @@ model EmailMessage {
   bodyText          String       @default("")
   /// As received, so not trusted. The web app cleans it and shows it in a sandboxed frame.
   bodyHtml          String?
+  /// Written by an automation, which the mail then says, so that other programs do not answer it.
+  isAutomated       Boolean      @default(false)
   sentAt            DateTime?
   error             String?
   createdAt         DateTime     @default(now())
@@ -991,6 +995,8 @@ model Automation {
   conditions  Json                  @default("{}")
   steps       Json
   createdById String?               @db.Uuid
+  /// Whoever saved it or turned it on last. Leads are sent out only while this person still may do so.
+  savedById   String?               @db.Uuid
   lastRunAt   DateTime?
   /// The next time a schedule starts it. Empty for other triggers and while it is off.
   nextRunAt   DateTime?
@@ -1010,25 +1016,27 @@ enum ExecutionStatus {
 }
 
 model AutomationExecution {
-  id           String          @id @default(uuid(7)) @db.Uuid
-  automationId String          @db.Uuid
-  automation   Automation      @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  id             String          @id @default(uuid(7)) @db.Uuid
+  /// Who answers for these steps: whoever saved them, or tried them again. A later author does not.
+  authorizedById String?         @db.Uuid
+  automationId   String          @db.Uuid
+  automation     Automation      @relation(fields: [automationId], references: [id], onDelete: Cascade)
   /// Outbox event or schedule tick. Unique per automation, so a redelivered event runs once.
-  eventKey     String
-  recordType   String?
-  recordId     String?         @db.Uuid
-  status       ExecutionStatus @default(RUNNING)
+  eventKey       String
+  recordType     String?
+  recordId       String?         @db.Uuid
+  status         ExecutionStatus @default(RUNNING)
   /// Steps as they were when the run started, so later edits do not change it.
-  steps        Json
-  currentStep  Int             @default(0)
-  resumeAt     DateTime?
-  log          Json            @default("[]")
-  error        String?
-  attempts     Int             @default(0)
+  steps          Json
+  currentStep    Int             @default(0)
+  resumeAt       DateTime?
+  log            Json            @default("[]")
+  error          String?
+  attempts       Int             @default(0)
   /// Depth of the event that started it.
-  depth        Int             @default(0)
-  startedAt    DateTime        @default(now())
-  finishedAt   DateTime?
+  depth          Int             @default(0)
+  startedAt      DateTime        @default(now())
+  finishedAt     DateTime?
 
   @@unique([automationId, eventKey])
   @@index([automationId, startedAt(sort: Desc)])

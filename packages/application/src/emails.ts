@@ -212,6 +212,7 @@ export async function composeEmailIn(tx: Tx, ctx: Ctx, input: Compose): Promise<
     subject: input.subject,
     bodyText: input.body,
     bodyHtml: `<p>${escapeHtml(input.body).replace(/\n/g, '<br>')}</p>`,
+    isAutomated: !!ctx.actor.via,
     error: null,
   };
   const message = draft

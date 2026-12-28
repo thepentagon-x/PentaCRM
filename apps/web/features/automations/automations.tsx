@@ -488,7 +488,9 @@ function StepFields({
     case 'send_email':
       return (
         <>
-          <p className="text-[13px] text-muted">Sent from the mailbox of the person the lead is assigned to.</p>
+          <p className="text-[13px] text-muted">
+            Sent from the mailbox of the person the lead is assigned to, if they allowed it in their profile.
+          </p>
           <Field label="Subject">
             <Input value={s.subject} onChange={(e) => onChange({ ...s, subject: e.target.value })} />
           </Field>

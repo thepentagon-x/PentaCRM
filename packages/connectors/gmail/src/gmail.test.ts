@@ -120,6 +120,7 @@ const outgoing = {
   threadId: 't1',
   references: ['<0@x>', '<1@x>'],
   attachments: [{ fileName: 'ü.txt', contentType: 'text/plain', content: Buffer.from('file') }],
+  isAutomated: false,
   mayExist: false,
 };
 
@@ -128,6 +129,10 @@ test('a subject cannot add recipients, and replies keep their thread', async () 
   expect(text).not.toMatch(/^Bcc: attacker/m);
   expect(text).toMatch(/^Bcc: hidden@example.org\r$/m);
   expect(text).toMatch(/^In-Reply-To: <1@x>\r$/m);
+  expect(text).not.toMatch(/^Auto-Submitted/m);
+  expect((await buildMime({ ...outgoing, isAutomated: true })).toString()).toMatch(
+    /^Auto-Submitted: auto-generated\r$/m,
+  );
   const { session, calls } = fake({ '/messages/send': () => ({ id: 'g1', threadId: 't1' }) });
   expect(await email.send(session, outgoing)).toEqual({ id: 'g1', threadId: 't1' });
   const body = Buffer.from(calls[0]?.init?.body as Uint8Array).toString();

@@ -1,4 +1,4 @@
-import type { Ctx, Deps, Mail } from '@pentacrm/application';
+import { forget, type Ctx, type Deps, type Mail } from '@pentacrm/application';
 import type { AppConfig } from '@pentacrm/config';
 import type { Actor } from '@pentacrm/domain';
 import type {
@@ -88,13 +88,16 @@ export function router(app: App, deps: AppDeps, tag: string) {
         response: returns ? { [status]: returns } : { 204: z.null().describe('Done') },
       },
       handler: async (request, reply) => {
-        const result = await options.run(contextOf(deps, request), {
+        const ctx = contextOf(deps, request);
+        const result = await options.run(ctx, {
           params: parse(params, request.params),
           query: parse(query, request.query),
           body: parse(body, request.body),
           request,
           reply,
         });
+        // People see their own changes at once.
+        if (method !== 'GET' && ctx.actor.userId) await forget(ctx, `user:${ctx.actor.userId}`);
         if (reply.sent) return reply;
         return returns ? reply.code(status as 204).send(result as null) : reply.code(204).send(null);
       },
@@ -112,6 +115,7 @@ export function contextOf(deps: AppDeps, request: FastifyRequest): Ctx {
     secrets: deps.secrets,
     connectors: deps.connectors,
     http: deps.http,
+    cache: deps.redis,
     actor: request.actor,
     requestId: request.id,
     ip: request.ip,

@@ -6,6 +6,7 @@ import { conflict, forbidden, invalid, notFound, requirePermission } from '@pent
 import { STAGE_REQUIRABLE_FIELDS } from '@pentacrm/domain/stages';
 import type { z } from 'zod';
 import { contactScope } from './access';
+import { cached, changeReference } from './cache';
 import {
   addAudit,
   changedFields,
@@ -38,28 +39,34 @@ const fieldOut = (f: CustomFieldDefinition): c.CustomField => ({
 export async function getLookups(ctx: Ctx): Promise<c.Lookups> {
   requireUser(ctx);
   const named = { select: { id: true, name: true }, orderBy: { name: 'asc' } } as const;
-  const [users, leadStages, dealStages, sources, campaigns, tags, organizations, customFields] = await Promise.all([
-    ctx.db.user.findMany({ where: { status: 'ACTIVE' }, ...named }),
-    ctx.db.leadStage.findMany({ where: { isActive: true }, orderBy: { position: 'asc' } }),
-    ctx.db.dealStage.findMany({ where: { isActive: true }, orderBy: { position: 'asc' } }),
-    ctx.db.leadSource.findMany({ where: { isActive: true }, ...named }),
+  const [reference, campaigns, tags, organizations] = await Promise.all([
+    cached(ctx, 'reference', 'menus', 60, menus, () => loadMenus(ctx)),
+    // These grow with every lead, so they are always read.
     ctx.db.campaign.findMany({ ...named, take: 500 }),
     ctx.db.tag.findMany({ orderBy: { name: 'asc' }, take: 500 }),
     // ponytail: the first 500 names. Give the picker a server search when a workspace outgrows that.
     ctx.db.organization.findMany({ where: { archivedAt: null }, ...named, take: 500 }),
-    ctx.db.customFieldDefinition.findMany({
-      where: { isActive: true },
-      orderBy: [{ position: 'asc' }, { label: 'asc' }],
-    }),
+  ]);
+  return { ...reference, campaigns, tags: tags.map((t) => ({ ...t, color: t.color as c.Color })), organizations };
+}
+
+const menus = contracts.lookups.omit({ campaigns: true, tags: true, organizations: true });
+/** Whatever changes one of these goes through changeReference. */
+async function loadMenus({ db }: Ctx): Promise<z.output<typeof menus>> {
+  const named = { select: { id: true, name: true }, orderBy: { name: 'asc' } } as const;
+  const active = { where: { isActive: true } };
+  const [users, leadStages, dealStages, sources, customFields] = await Promise.all([
+    db.user.findMany({ where: { status: 'ACTIVE' }, ...named }),
+    db.leadStage.findMany({ ...active, orderBy: { position: 'asc' } }),
+    db.dealStage.findMany({ ...active, orderBy: { position: 'asc' } }),
+    db.leadSource.findMany({ ...active, ...named }),
+    db.customFieldDefinition.findMany({ ...active, orderBy: [{ position: 'asc' }, { label: 'asc' }] }),
   ]);
   return {
     users,
     leadStages: leadStages.map(stageOut),
     dealStages: dealStages.map(stageOut),
     sources,
-    campaigns,
-    tags: tags.map((t) => ({ ...t, color: t.color as c.Color })),
-    organizations,
     customFields: customFields.map(fieldOut),
   };
 }
@@ -268,7 +275,7 @@ export async function saveLeadStage(ctx: Ctx, id: string | null, input: z.output
   const unknown = fields.requiredFields.filter((f) => !Object.hasOwn(STAGE_REQUIRABLE_FIELDS, f));
   if (unknown.length > 0) throw invalid('That field cannot be required for a stage');
   await namedUniquely('stage', () =>
-    ctx.db.$transaction(async (tx) => {
+    changeReference(ctx, async (tx) => {
       const before = id ? await tx.leadStage.findUnique({ where: { id } }) : null;
       if (id && !before) throw notFound('Stage');
       if (before?.isDefault && (!fields.isDefault || !fields.isActive))
@@ -316,7 +323,7 @@ export async function listDealStages(ctx: Ctx): Promise<c.DealStage[]> {
 export async function saveDealStage(ctx: Ctx, id: string | null, input: z.output<typeof c.dealStageInput>) {
   requirePermission(ctx.actor, 'settings.manage');
   await namedUniquely('stage', () =>
-    ctx.db.$transaction(async (tx) => {
+    changeReference(ctx, async (tx) => {
       const before = id ? await tx.dealStage.findUnique({ where: { id } }) : null;
       if (id && !before) throw notFound('Stage');
       if (before?.isDefault && (!input.isDefault || !input.isActive))
@@ -336,7 +343,7 @@ export async function saveDealStage(ctx: Ctx, id: string | null, input: z.output
 /** A stage that records or history refer to is switched off instead, so nothing is lost. */
 export async function deleteStage(ctx: Ctx, kind: 'lead' | 'deal', id: string): Promise<void> {
   requirePermission(ctx.actor, 'settings.manage');
-  await ctx.db.$transaction(async (tx) => {
+  await changeReference(ctx, async (tx) => {
     const stage =
       kind === 'lead'
         ? await tx.leadStage.findUnique({ where: { id } })
@@ -357,7 +364,7 @@ export async function deleteStage(ctx: Ctx, kind: 'lead' | 'deal', id: string): 
 
 export async function reorderStages(ctx: Ctx, kind: 'lead' | 'deal', ids: string[]): Promise<void> {
   requirePermission(ctx.actor, 'settings.manage');
-  await ctx.db.$transaction(async (tx) => {
+  await changeReference(ctx, async (tx) => {
     const model = (kind === 'lead' ? tx.leadStage : tx.dealStage) as typeof tx.leadStage;
     const existing = await model.findMany({ select: { id: true } });
     if (new Set(ids).size !== existing.length || !existing.every((s) => ids.includes(s.id)))
@@ -385,7 +392,7 @@ export async function createCustomField(ctx: Ctx, input: z.output<typeof c.custo
       .replace(/[^a-z0-9]+/g, '_')
       .replace(/^_+|_+$/g, '')
       .slice(0, 40) || 'field';
-  return ctx.db.$transaction(async (tx) => {
+  return changeReference(ctx, async (tx) => {
     const taken = new Set(
       (await tx.customFieldDefinition.findMany({ where: { recordType: input.recordType } })).map((f) => f.key),
     );
@@ -402,7 +409,7 @@ export async function updateCustomField(
   input: z.output<typeof c.customFieldPatch>,
 ): Promise<c.CustomField> {
   requirePermission(ctx.actor, 'settings.manage');
-  return ctx.db.$transaction(async (tx) => {
+  return changeReference(ctx, async (tx) => {
     const field = await tx.customFieldDefinition.findUnique({ where: { id } });
     if (!field) throw notFound('Field');
     if (field.type === 'SELECT' && input.options?.length === 0)
@@ -424,7 +431,7 @@ export async function saveSource(
   input: z.output<typeof c.sourceInput>,
 ): Promise<c.Source> {
   requirePermission(ctx.actor, 'settings.manage');
-  return ctx.db.$transaction(async (tx) => {
+  return changeReference(ctx, async (tx) => {
     if (id && !(await tx.leadSource.count({ where: { id } }))) throw notFound('Source');
     const twin = await tx.leadSource.findFirst({
       where: { name: { equals: input.name, mode: 'insensitive' }, ...(id ? { id: { not: id } } : {}) },

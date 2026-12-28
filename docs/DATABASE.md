@@ -29,6 +29,12 @@ Search uses trigram indexes (`pg_trgm`) on names, emails, phones and companies.
 
 `pnpm db:migrate` applies pending migrations. `migrate:dev --name <name>` in `packages/database` creates one.
 
+## Running it
+
+- Each API and worker process has a pool of `DB_POOL_SIZE` connections (10).
+- Every list is limited and has the ID as its last sort key, so pages do not overlap.
+- Backup, restore and what is removed after a while: [DEPLOYMENT.md](DEPLOYMENT.md).
+
 ## Entity relationships
 
 ### Leads and people
