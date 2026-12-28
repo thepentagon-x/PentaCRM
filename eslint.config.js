@@ -35,6 +35,8 @@ export default ts.config(
       ...hooks.configs.recommended.rules,
       ...next.configs.recommended.rules,
       '@next/next/no-html-link-for-pages': 'off',
+      // Signing in and out reload the page on purpose, which clears the previous user's cached data.
+      '@next/next/no-location-assign-relative-destination': 'off',
     },
   },
   forbid(['packages/domain/**'], ['@pentacrm/*', '@prisma/*'], 'Domain rules stay independent of everything else.'),
