@@ -397,11 +397,16 @@ export async function requestSync(ctx: Ctx, key: string): Promise<void> {
 
 /** Erases the access in this transaction. Run the returned function afterwards, to tell the provider as well. */
 export async function eraseAccess(tx: Tx, ctx: Ctx, row: ConnectorConnection): Promise<() => Promise<void>> {
-  const connector = connectorOf(ctx, row.connectorKey);
-  const secrets = openSecrets(ctx, row);
+  const connector = ctx.connectors.get(row.connectorKey);
+  let secrets: Secrets = {};
+  try {
+    secrets = openSecrets(ctx, row);
+  } catch {
+    // The encryption key changed or the row is damaged. Erasing must work all the same.
+  }
   const token = secrets.refreshToken ?? secrets.accessToken;
   // The app's own settings stay, so it can be connected again. Everything that gives access goes.
-  const kept = connector.oauth ? withoutTokens(secrets) : {};
+  const kept = connector?.oauth ? withoutTokens(secrets) : {};
   await tx.connectorConnection.update({
     where: { id: row.id },
     data: {
@@ -411,10 +416,10 @@ export async function eraseAccess(tx: Tx, ctx: Ctx, row: ConnectorConnection): P
       lastError: null,
     },
   });
-  await addAudit(tx, ctx, 'connector.disconnected', row.id, { connector: connector.key });
+  await addAudit(tx, ctx, 'connector.disconnected', row.id, { connector: row.connectorKey });
   return async () => {
     // Our copy is gone either way. Telling the provider is a courtesy that may fail.
-    if (connector.oauth && token && row.status !== 'DEMO')
+    if (connector?.oauth && token && row.status !== 'DEMO')
       await revokeToken(ctx.http, connector.oauth, token).catch((error: unknown) => {
         if (!(error instanceof ProviderError)) throw error;
       });
