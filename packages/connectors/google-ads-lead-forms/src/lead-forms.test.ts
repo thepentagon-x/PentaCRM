@@ -5,7 +5,7 @@ import { googleAdsLeadForms, toLead } from './index';
 const KEY = 'a-long-random-webhook-key';
 const session: Session = { config: {}, secrets: { googleKey: KEY }, account: null, http: createHttp() };
 const receive = (body: string) =>
-  googleAdsLeadForms.live.webhooks?.receive(session, { body: Buffer.from(body), headers: {} }) ?? [];
+  googleAdsLeadForms.live.webhooks?.receive(session, { body: Buffer.from(body), url: '', headers: {} }) ?? [];
 const kindOf = (run: () => unknown) => {
   try {
     run();
@@ -42,9 +42,9 @@ test('answers find their field, the rest is kept, and long IDs keep every digit'
     company: null,
     jobTitle: null,
     answers: [
-      { question: 'Work email', answer: 'ana@work.example' },
-      { question: 'City', answer: 'Lisbon' },
-      { question: 'Budget?', answer: '10k' },
+      { key: 'WORK_EMAIL', question: 'Work email', answer: 'ana@work.example' },
+      { key: 'CITY', question: 'City', answer: 'Lisbon' },
+      { key: 'q1', question: 'Budget?', answer: '10k' },
     ],
     submittedAt: new Date('2026-05-01T10:00:00Z'),
     source: 'google_lead_form',

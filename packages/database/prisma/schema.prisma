@@ -33,6 +33,8 @@ model User {
   email        String     @unique
   name         String
   passwordHash String?
+  /// Rings when this person starts a call from the CRM.
+  phone        String?
   status       UserStatus @default(INVITED)
   roleId       String     @db.Uuid
   role         Role       @relation(fields: [roleId], references: [id])
@@ -701,7 +703,8 @@ model CallLog {
   durationSec  Int        @default(0)
   startedAt    DateTime   @default(now())
   summary      String?
-  recordingUrl String?
+  /// The provider's ID of the recording. The file stays with the provider.
+  recordingId  String?
   provider     String     @default("manual")
   externalId   String?
   userId       String?    @db.Uuid
@@ -836,6 +839,8 @@ model Message {
   toNumber     String?
   body         String
   templateName String?
+  /// Language and values, needed until the message is sent.
+  template     Json?
   externalId   String?
   error        String?
   leadId       String?       @db.Uuid
@@ -1046,6 +1051,8 @@ model ConnectorConnection {
   status             ConnectionStatus   @default(NOT_CONFIGURED)
   /// Non-secret settings, validated by the connector's own schema.
   config             Json               @default("{}")
+  /// Which CRM field each question of an outside lead form fills.
+  fieldMapping       Json               @default("{}")
   /// AES-256-GCM ciphertext. Never returned by the API.
   secretsEncrypted   String?
   accountLabel       String?

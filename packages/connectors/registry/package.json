@@ -14,7 +14,10 @@
     "@pentacrm/connector-gmail": "workspace:*",
     "@pentacrm/connector-google-ads-data-manager": "workspace:*",
     "@pentacrm/connector-google-ads-lead-forms": "workspace:*",
-    "@pentacrm/connector-sdk": "workspace:*"
+    "@pentacrm/connector-meta-lead-ads": "workspace:*",
+    "@pentacrm/connector-sdk": "workspace:*",
+    "@pentacrm/connector-telephony": "workspace:*",
+    "@pentacrm/connector-whatsapp-business": "workspace:*"
   },
   "devDependencies": {}
 }

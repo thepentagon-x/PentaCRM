@@ -1,5 +1,10 @@
-import { ProviderError, defineConnector, type IncomingEvent, type IncomingLead } from '@pentacrm/connector-sdk';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import {
+  ProviderError,
+  defineConnector,
+  isSameSecret,
+  type IncomingEvent,
+  type IncomingLead,
+} from '@pentacrm/connector-sdk';
 import { z } from 'zod';
 
 const text = z.string().max(5000);
@@ -30,9 +35,7 @@ const parseJson = (body: Buffer): unknown =>
     (_key, value, context) =>
       typeof value === 'number' && !Number.isSafeInteger(value) ? (context.source ?? String(value)) : value,
   );
-const digest = (value: string) => createHash('sha256').update(value).digest();
-/** Takes the same time whether the first or the last letter is wrong. */
-const isSame = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
+const MIN_KEY = 16;
 
 const FIELDS = {
   fullName: ['FULL_NAME'],
@@ -72,7 +75,13 @@ export function toLead(input: unknown): IncomingLead {
   const campaign = idOf(lead.campaign_id);
   return {
     ...known,
-    answers: columns.filter((c) => !used.has(c)).map((c) => ({ question: c.name ?? titled(c.id), answer: c.answer })),
+    answers: columns
+      .filter((c) => !used.has(c))
+      .map((c) => ({
+        key: c.id,
+        question: c.name ?? titled(c.id),
+        answer: c.answer,
+      })),
     submittedAt: submitted && !Number.isNaN(submitted.getTime()) ? submitted : null,
     source: 'google_lead_form',
     adPlatform: 'google_ads',
@@ -120,6 +129,7 @@ export const googleAdsLeadForms = defineConnector({
       label: 'Webhook key',
       type: 'secret',
       required: true,
+      minLength: MIN_KEY,
       help: 'A long random text you choose. Enter the same one as the key in the lead form in Google Ads.',
     },
   ],
@@ -127,8 +137,8 @@ export const googleAdsLeadForms = defineConnector({
   live: {
     // Google calls us, so there is nobody to ask. The page shows when the last event came.
     async check(s) {
-      if ((s.secrets.googleKey ?? '').length < 16)
-        throw new ProviderError('rejected', 'Use a webhook key of at least 16 characters');
+      if ((s.secrets.googleKey ?? '').length < MIN_KEY)
+        throw new ProviderError('rejected', `Use a webhook key of at least ${MIN_KEY} characters`);
       return {};
     },
     webhooks: {
@@ -141,7 +151,8 @@ export const googleAdsLeadForms = defineConnector({
         }
         // The key comes first, so a stranger learns nothing about what is expected.
         const given = z.object({ google_key: z.string() }).safeParse(body).data?.google_key ?? '';
-        if (!s.secrets.googleKey || !isSame(given, s.secrets.googleKey))
+        const key = s.secrets.googleKey ?? '';
+        if (key.length < MIN_KEY || !isSameSecret(given, key))
           throw new ProviderError('auth', 'The webhook key does not match');
         const lead = webhookLead.safeParse(body);
         if (!lead.success) throw new ProviderError('rejected', 'The lead is missing its ID or has an unknown shape');

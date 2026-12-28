@@ -287,11 +287,13 @@ export const call = z.object({
   durationSec: z.number(),
   startedAt: isoDate,
   summary: z.string().nullable(),
+  /** On this API, which checks access and fetches it from the provider. */
   recordingUrl: z.string().nullable(),
   provider: z.string(),
   user: ref.nullable(),
 });
 export type Call = z.infer<typeof call>;
+export const startCallInput = z.object({ leadId: id.optional(), dealId: id.optional(), contactId: id.optional() });
 export const attachment = z.object({
   id,
   fileName: z.string(),

@@ -84,6 +84,28 @@ export function recordRoutes(app: App, deps: AppDeps): void {
     run: (ctx, { body }) => s.logCall(ctx, body),
   });
 
+  add('POST /calls/start', {
+    summary: 'Ring your own phone, then the customer’s',
+    body: c.startCallInput,
+    returns: z.object({ id: c.id }),
+    status: 202,
+    idempotent: true,
+    config: { rateLimit: { max: deps.config.RATE_LIMIT_CONNECTORS, timeWindow: '1 minute' } },
+    run: (ctx, { body }) => s.startCall(ctx, body),
+  });
+  app.get(
+    '/calls/:id/recording',
+    {
+      config: { rateLimit: { max: deps.config.RATE_LIMIT_CONNECTORS, timeWindow: '1 minute' } },
+      schema: { tags: ['Records'], summary: 'Listen to a recorded call', params },
+    },
+    async (request, reply) =>
+      reply
+        .type('audio/mpeg')
+        .header('cache-control', 'private, no-store')
+        .send(await s.openRecording(contextOf(deps, request), request.params.id)),
+  );
+
   add('GET /attachments', {
     summary: 'Files on a record',
     query: c.parentQuery,

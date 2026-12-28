@@ -64,6 +64,19 @@ export function connectRoutes(app: App, deps: AppDeps): void {
     config,
     run: (ctx, { params: { key } }) => s.requestSync(ctx, key),
   });
+  add('GET /connectors/:key/forms', {
+    summary: 'Lead forms on the other side, and which field each answer fills',
+    params,
+    returns: c.outsideForms,
+    config,
+    run: (ctx, { params: { key } }) => s.listOutsideForms(ctx, key),
+  });
+  add('PUT /connectors/:key/mapping', {
+    summary: 'Choose which field each answer fills',
+    params,
+    body: c.fieldMappingInput,
+    run: (ctx, { params: { key }, body }) => s.saveFieldMapping(ctx, key, body.mapping),
+  });
   add('GET /connectors/:key/events', {
     summary: 'Events the service sent, without their contents',
     params,

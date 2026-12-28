@@ -344,4 +344,7 @@ export const DEMO_CONNECTIONS = [
   { key: 'gmail', label: 'Gmail', perUser: true },
   { key: 'google-ads-lead-forms', label: 'Google Ads lead forms', perUser: false },
   { key: 'google-ads-data-manager', label: 'Google Ads conversions', perUser: false },
+  { key: 'meta-lead-ads', label: 'Meta lead ads', perUser: false },
+  { key: 'whatsapp-business', label: 'WhatsApp Business', perUser: false },
+  { key: 'telephony', label: 'Phone calls with Twilio', perUser: false },
 ];

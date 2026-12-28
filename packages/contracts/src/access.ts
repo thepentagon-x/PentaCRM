@@ -11,6 +11,7 @@ export const me = z.object({
   id,
   name: z.string(),
   email: z.string(),
+  phone: z.string().nullable(),
   role: z.object({ id, key: z.string(), name: z.string() }),
   permissions: z.array(z.string()),
   workspace: z.object({
@@ -22,6 +23,7 @@ export const me = z.object({
   }),
 });
 export type Me = z.infer<typeof me>;
+export const profileInput = z.object({ phone: z.string().trim().max(40).nullable() });
 
 export const userStatus = z.enum(['INVITED', 'ACTIVE', 'DISABLED']);
 export const user = z.object({

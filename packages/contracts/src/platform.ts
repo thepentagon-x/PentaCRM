@@ -157,6 +157,20 @@ export const connectorConfigInput = z.object({
   /** Omitted secrets keep their stored value. */
   secrets: z.record(z.string(), z.string().max(5000)).default({}),
 });
+export const outsideForms = z.object({
+  data: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      isActive: z.boolean(),
+      questions: z.array(z.object({ key: z.string(), label: z.string(), isKnown: z.boolean() })),
+    }),
+  ),
+  /** Question to lead field. A question that is not here goes into the description. */
+  mapping: z.record(z.string(), z.string()),
+});
+export type OutsideForms = z.infer<typeof outsideForms>;
+export const fieldMappingInput = z.object({ mapping: z.record(z.string().max(500), z.string().max(100)) });
 export const webhookEvent = z.object({
   id,
   connectorKey: z.string(),

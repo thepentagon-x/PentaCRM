@@ -1,12 +1,15 @@
 import {
   checkConnection,
+  closeStaleCalls,
   dueConversions,
   processWebhookEvent,
   runConversion,
   runImport,
   sendQueuedEmail,
+  sendQueuedMessage,
   sendReminders,
   startConversion,
+  startQueuedCall,
   syncConnection,
   type Deps,
 } from '@pentacrm/application';
@@ -41,6 +44,8 @@ const ROUTES: Record<string, QueueName | undefined> = {
   'import.requested': 'imports',
   'connector.sync': 'sync',
   'email.queued': 'outbound',
+  'message.queued': 'outbound',
+  'call.requested': 'outbound',
   'webhook.received': 'inbound',
   'lead.qualified': 'conversions',
   'lead.won': 'conversions',
@@ -101,6 +106,30 @@ async function conversionJob(deps: Deps, { type, entityId }: EventJob): Promise<
   if (id) await runConversion(deps, id);
 }
 
+/** Everything that leaves for a person. */
+function outboundJob(deps: Deps, { type, entityId }: EventJob, attempt: number, isLast: boolean): Promise<void> {
+  if (type === 'message.queued') return sendQueuedMessage(deps, entityId, isLast);
+  if (type === 'call.requested') return startQueuedCall(deps, entityId);
+  return sendQueuedEmail(deps, entityId, attempt, isLast);
+}
+
+/** Asks for a sync of every connection of these connectors. */
+async function syncAll(deps: Deps, queues: Record<QueueName, Queue>, connectors: Deps['connectors']['all']) {
+  const rows = await deps.db.connectorConnection.findMany({
+    where: {
+      connectorKey: { in: connectors.filter((c) => c.capabilities.includes('sync')).map((c) => c.key) },
+      status: { in: ['CONNECTED', 'SYNCING'] },
+      ...ACTIVE_OWNER,
+    },
+    select: { id: true },
+  });
+  for (const { id } of rows) {
+    const event = { id, type: 'connector.sync', entityId: id, depth: 0, payload: {} };
+    await queues.sync.add(event.type, event, jobOptions(event));
+  }
+  return rows.length;
+}
+
 /** Repeating work. One worker at a time takes each turn, however many are running. */
 const TIMERS: Record<
   string,
@@ -109,18 +138,22 @@ const TIMERS: Record<
   reminders: { every: 60_000, run: (deps) => sendReminders(deps) },
   'sync-all': {
     every: 120_000,
-    async run(deps, queues) {
-      const syncing = deps.connectors.all.filter((c) => c.capabilities.includes('sync')).map((c) => c.key);
-      const rows = await deps.db.connectorConnection.findMany({
-        where: { connectorKey: { in: syncing }, status: { in: ['CONNECTED', 'SYNCING'] }, ...ACTIVE_OWNER },
-        select: { id: true },
-      });
-      for (const { id } of rows) {
-        const event = { id, type: 'connector.sync', entityId: id, depth: 0, payload: {} };
-        await queues.sync.add(event.type, event, jobOptions(event));
-      }
-      return rows.length;
-    },
+    run: (deps, queues) =>
+      syncAll(
+        deps,
+        queues,
+        deps.connectors.all.filter((c) => !c.capabilities.includes('webhooks')),
+      ),
+  },
+  /** These services tell us at once. This finds what did not arrive, without using up their limits. */
+  'sync-missed': {
+    every: 900_000,
+    run: (deps, queues) =>
+      syncAll(
+        deps,
+        queues,
+        deps.connectors.all.filter((c) => c.capabilities.includes('webhooks')),
+      ),
   },
   /** Scheduled uploads, later attempts, and asking how accepted uploads ended. */
   conversions: {
@@ -145,6 +178,7 @@ const TIMERS: Record<
       });
       // Each result is saved with its connection. One that fails must not stop the others.
       for (const { id } of rows) await checkConnection(deps, id).catch(() => undefined);
+      await closeStaleCalls(deps);
       return rows.length;
     },
   },
@@ -174,7 +208,7 @@ export async function startJobs(
     }),
     new Worker<EventJob>(
       'outbound',
-      (job) => givingUp(() => sendQueuedEmail(deps, job.data.entityId, job.attemptsMade + 1, isLast(job))),
+      (job) => givingUp(() => outboundJob(deps, job.data, job.attemptsMade + 1, isLast(job))),
       { ...options, concurrency: 5, limiter },
     ),
     new Worker<EventJob>('inbound', (job) => processWebhookEvent(deps, job.data.entityId, isLast(job)), {

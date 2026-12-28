@@ -7,6 +7,7 @@ import {
   SYSTEM_ACTOR,
   invalid,
   normalizeEmail,
+  normalizePhone,
   notFound,
   type Actor,
   type Permission,
@@ -98,6 +99,7 @@ export async function getMe(ctx: Ctx): Promise<c.Me> {
     id: user.id,
     name: user.name,
     email: user.email,
+    phone: user.phone,
     role: { id: user.role.id, key: user.role.key, name: user.role.name },
     permissions: [...ctx.actor.permissions],
     workspace: { name, defaultCurrency, defaultCountry, timezone, demoMode: ctx.demoMode },
@@ -181,6 +183,20 @@ export async function setPassword(ctx: Ctx, input: { token: string; password: st
     await addAudit(tx, ctx, row.purpose === 'INVITE' ? 'auth.invite_accepted' : 'auth.password_reset', row.userId);
     return startSession(tx, row.userId, meta);
   });
+}
+
+/** What people may change about themselves. */
+export async function updateProfile(ctx: Ctx, input: { phone: string | null }): Promise<c.Me> {
+  const id = requireUser(ctx);
+  const { defaultCountry } = await settingsOf(ctx.db);
+  const phone = normalizePhone(input.phone, defaultCountry);
+  if (input.phone && !phone)
+    throw invalid('Check the phone number', { fields: { phone: 'Enter a valid phone number' } });
+  await ctx.db.$transaction(async (tx) => {
+    await tx.user.update({ where: { id }, data: { phone } });
+    await addAudit(tx, ctx, 'user.profile_changed', id, { fields: ['phone'] });
+  });
+  return getMe(ctx);
 }
 
 export async function changePassword(

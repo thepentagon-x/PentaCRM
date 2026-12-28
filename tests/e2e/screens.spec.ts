@@ -40,6 +40,9 @@ const SCREENS = [
   '/settings/integrations',
   '/settings/integrations/google-ads-data-manager',
   '/settings/integrations/google-ads-lead-forms',
+  '/settings/integrations/meta-lead-ads',
+  '/settings/integrations/whatsapp-business',
+  '/settings/integrations/telephony',
   '/settings/conversions',
   '/settings/audit',
 ];
