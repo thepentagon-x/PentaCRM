@@ -29,7 +29,14 @@ interface Options {
   signal?: AbortSignal;
 }
 
+/**
+ * Ids in paths can come from the address bar. Plain segments only, so "../" or an encoded slash in a
+ * link cannot turn a signed-in user's request into a different one.
+ */
+const PLAIN_PATH = /^(\/[A-Za-z0-9_-]+)+$/;
+
 export async function api<T>(path: string, { method = 'GET', body, query, signal }: Options = {}): Promise<T> {
+  if (!PLAIN_PATH.test(path)) throw new ApiError(404, 'NOT_FOUND', 'This page does not exist. Check the link.');
   const isForm = body instanceof FormData;
   const response = await fetch(`/api/v1${path}${toQueryString(query)}`, {
     method,
