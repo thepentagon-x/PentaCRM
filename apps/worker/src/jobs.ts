@@ -7,7 +7,7 @@ import {
   type Deps,
 } from '@pentacrm/application';
 import { ProviderError } from '@pentacrm/connector-sdk';
-import type { Tx } from '@pentacrm/database';
+import type { Prisma, Tx } from '@pentacrm/database';
 import { Queue, UnrecoverableError, Worker, type ConnectionOptions, type Job, type JobsOptions } from 'bullmq';
 import type { Logger } from 'pino';
 
@@ -77,6 +77,11 @@ async function givingUp<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Shared connections, and those of people whose account is on. */
+const ACTIVE_OWNER: Prisma.ConnectorConnectionWhereInput = {
+  OR: [{ userId: null }, { user: { status: 'ACTIVE' } }],
+};
+
 /** Repeating work. One worker at a time takes each turn, however many are running. */
 const TIMERS: Record<
   string,
@@ -88,7 +93,7 @@ const TIMERS: Record<
     async run(deps, queues) {
       const syncing = deps.connectors.all.filter((c) => c.capabilities.includes('sync')).map((c) => c.key);
       const rows = await deps.db.connectorConnection.findMany({
-        where: { connectorKey: { in: syncing }, status: { in: ['CONNECTED', 'SYNCING'] } },
+        where: { connectorKey: { in: syncing }, status: { in: ['CONNECTED', 'SYNCING'] }, ...ACTIVE_OWNER },
         select: { id: true },
       });
       for (const { id } of rows) {
@@ -102,7 +107,7 @@ const TIMERS: Record<
     every: 3_600_000,
     async run(deps) {
       const rows = await deps.db.connectorConnection.findMany({
-        where: { status: { in: ['CONNECTED', 'ERROR'] }, secretsEncrypted: { not: null } },
+        where: { status: { in: ['CONNECTED', 'ERROR'] }, secretsEncrypted: { not: null }, ...ACTIVE_OWNER },
         select: { id: true },
       });
       // Each result is saved with its connection. One that fails must not stop the others.

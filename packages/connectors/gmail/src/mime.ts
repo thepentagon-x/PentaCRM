@@ -46,17 +46,47 @@ const people = (value: string) =>
     a.address?.includes('@') ? [{ address: a.address.toLowerCase(), name: a.name || undefined }] : [],
   );
 const addresses = (value: string) => people(value).map((p) => p.address);
-const plain = (html: string) =>
-  html
-    .replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi, '\n')
-    .replace(/<[^>]*>/g, ' ')
+const MAX_HTML = 500_000;
+const HIDDEN = new Set(['style', 'script', 'head', 'title']);
+const LINE_END = new Set(['p', 'div', 'tr', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
+/**
+ * The words of an HTML email, for search and previews. Goes through the text once: a stranger wrote it,
+ * and patterns that look ahead for a closing tag can be made to take minutes.
+ */
+export function plain(html: string): string {
+  const s = html.slice(0, MAX_HTML);
+  // Only A to Z, so positions stay the same as in the original.
+  const lower = s.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+  const out: string[] = [];
+  let at = 0;
+  while (at < s.length) {
+    const open = s.indexOf('<', at);
+    if (open < 0) {
+      out.push(s.slice(at));
+      break;
+    }
+    out.push(s.slice(at, open));
+    const isComment = s.startsWith('<!--', open);
+    const close = s.indexOf(isComment ? '-->' : '>', open);
+    if (close < 0) break;
+    at = close + (isComment ? 3 : 1);
+    const [, slash, tag = ''] = /^<(\/?)([a-z][a-z0-9]{0,9})/.exec(lower.slice(open, open + 12)) ?? [];
+    if (!slash && HIDDEN.has(tag)) {
+      const end = lower.indexOf(`</${tag}`, at);
+      if (end < 0) break;
+      at = end;
+    }
+    out.push(tag === 'br' || (slash && LINE_END.has(tag)) ? '\n' : ' ');
+  }
+  return out
+    .join('')
     .replace(/&nbsp;/g, ' ')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&amp;/g, '&')
     .replace(/[ \t]+/g, ' ')
     .trim();
+}
 
 export function parseMessage(m: z.infer<typeof message>): IncomingEmail {
   const parts = flatten(m.payload);

@@ -183,6 +183,16 @@ test('incoming mail finds its lead, once, and only new mail makes a lead', async
   expect((await mailbox()).status).toBe('CONNECTED');
 });
 
+test('mail from a colleague’s lead stays private, and makes no second lead', async () => {
+  const lead = (await tom('POST', '/leads', { fullName: 'Tom Lead', email: 'toms@example.org' })).body;
+  mail('toms', 'Toms <toms@example.org>', 'For Priya only');
+  google.history = ['toms'];
+  await syncConnection(api.deps, (await mailbox()).id);
+  expect((await tom('GET', `/emails/threads?leadId=${lead.id}`)).body.data).toEqual([]);
+  expect((await priya('GET', '/emails/threads?search=For Priya only')).body.data).toMatchObject([{ lead: null }]);
+  expect(await api.db.lead.count({ where: { emailNormalized: 'toms@example.org' } })).toBe(1);
+});
+
 const queue = async (subject: string) => {
   const input = { to: ['someone@example.org'], subject, body: 'Text', send: true };
   const { status, body } = await priya('POST', '/emails', input);
@@ -238,4 +248,16 @@ test('disconnecting erases the access and tells Google', async () => {
     400,
   );
   expect((await admin('GET', '/connectors/gmail')).body.connection.secretsSet).toEqual(['clientSecret']);
+});
+
+test('turning an account off ends access to its mailbox', async () => {
+  await callback(priya, { state: await connect(priya), code: 'c' });
+  const { id } = await mailbox();
+  google.calls.length = 0;
+  expect((await admin('PATCH', `/users/${await api.userId('priya')}`, { status: 'DISABLED' })).status).toBe(200);
+  expect(await mailbox()).toMatchObject({ status: 'DISCONNECTED', secretsEncrypted: null });
+  expect(google.calls.map((c) => c.path)).toEqual(['oauth2.googleapis.com/revoke']);
+  // Even if a row were left behind, nothing opens it.
+  await api.db.connectorConnection.update({ where: { id }, data: { status: 'CONNECTED' } });
+  await expect(syncConnection(api.deps, id)).rejects.toThrow(/turned off/);
 });
