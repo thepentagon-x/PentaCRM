@@ -48,11 +48,16 @@ test('demo data is complete, and a reset gives the same workspace again', async 
   const count = () =>
     Promise.all([db.user.count(), db.team.count(), db.leadForm.count(), db.automation.count(), db.leadStage.count()]);
   const before = await count();
+  const demoUser = await db.user.findFirstOrThrow({ where: { isDemo: true } });
+  await db.session.create({
+    data: { userId: demoUser.id, tokenHash: 'old', expiresAt: new Date(Date.now() + 60_000) },
+  });
   await deleteRecords(db);
   expect(await db.lead.count()).toBe(0);
   await seedBase(db);
   expect(await seedDemo(db, 'a-long-demo-password')).toEqual(first);
   expect(await count()).toEqual(before);
+  expect(await db.session.count()).toBe(0);
   expect((await db.workspace.findFirst())?.name).toBe('Acme');
   expect(await db.lead.count({ where: { stage: { name: 'Spoken to' } } })).toBeGreaterThan(0);
   expect((await db.lead.aggregate({ _min: { number: true } }))._min.number).toBe(1);

@@ -52,13 +52,14 @@ For a real workspace, set `DEMO_MODE=false` and run
 | `pnpm dev`                                                   | Runs web, API and worker with reload                                                                   |
 | `pnpm --filter @pentacrm/api dev`                            | Runs one service (`web`, `api` or `worker`)                                                            |
 | `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build`  | Checks                                                                                                 |
+| `pnpm build && pnpm test:e2e` | Browser tests on their own database. Stop `pnpm dev` first |
 | `pnpm demo:reset`                                            | Replaces the records in the local demo with fresh ones. Keeps settings, and refuses any other database |
 | `pnpm infra:down`                                            | Stops PostgreSQL and Redis, keeping their data                                                         |
 | `pnpm --filter @pentacrm/database migrate:dev --name <name>` | Creates a migration                                                                                    |
 
 ## Documentation
 
-[Architecture](ARCHITECTURE.md) · [Tasks](TASKS.md) · [Contributor rules](CLAUDE.md) · [Database](docs/DATABASE.md) ·
+[Architecture](ARCHITECTURE.md) · [Tasks](TASKS.md) · [Contributor rules](CLAUDE.md) · [API](docs/API.md) · [Security](docs/SECURITY.md) · [Database](docs/DATABASE.md) ·
 [Frappe reference](docs/FRAPPE_REFERENCE.md) · [Decisions](docs/decisions)
 
 ## Troubleshooting

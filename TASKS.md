@@ -7,9 +7,9 @@
 - [x] Domain rules: permissions, stages, matching, attribution, Google formatting, conditions
 - [x] Phase 2: interface foundation and all screens, on a read-only fixture API (removed in Phase 4)
 - [x] Phase 3: seed data, guarded demo reset, a private database per test file
+- [x] Phase 4: application services, authentication, REST API, OpenAPI, audit log and rate limits
 
 ## Next
-- [ ] Phase 4: application services, authentication and REST API
 - [ ] Phase 5: CRM workflows. First full demo
 
 ## Backlog

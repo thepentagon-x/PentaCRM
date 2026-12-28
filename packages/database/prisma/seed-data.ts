@@ -109,6 +109,9 @@ export async function seedDemo(db: Db, password: string, now = new Date()): Prom
           update: access,
           create: { ...access, email, name, isDemo: true, createdAt: new Date(now.getTime() - 120 * 24 * HOUR) },
         });
+        // The password was just set again, so nothing issued before it may still work.
+        await tx.session.deleteMany({ where: { userId: id } });
+        await tx.userToken.deleteMany({ where: { userId: id } });
         users.push({ id, key, team, name, email, roleKey: role });
       }
       const userId = (key: string | null) => users.find((u) => u.key === key)?.id ?? null;

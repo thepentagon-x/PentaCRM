@@ -16,7 +16,7 @@ try {
     console.log(created ? 'Administrator created.' : 'That administrator already exists; nothing changed.');
   }
   if (DEMO_MODE === 'true') {
-    if ((await db.lead.count()) > 0) {
+    if ((await db.lead.count()) > 0 || (await db.user.count({ where: { isDemo: true } })) > 0) {
       console.log('Records already exist, so no demo data was added. Use pnpm demo:reset to start again.');
     } else {
       if (!DEMO_PASSWORD || DEMO_PASSWORD.length < 12) throw new Error('DEMO_PASSWORD needs at least 12 characters');

@@ -32,8 +32,10 @@ export interface TestDb {
   drop: () => Promise<void>;
 }
 
-export async function createTestDb(): Promise<TestDb> {
-  const name = `pentacrm_test_${randomBytes(6).toString('hex')}`;
+/** A fixed suffix replaces the copy an earlier, interrupted run left behind. */
+export async function createTestDb(suffix?: 'e2e'): Promise<TestDb> {
+  const name = `pentacrm_test_${suffix ?? randomBytes(6).toString('hex')}`;
+  if (suffix) await admin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
   for (let attempt = 1; ; attempt++) {
     try {
       await admin(`CREATE DATABASE ${name} TEMPLATE pentacrm_test`);
@@ -57,3 +59,4 @@ export async function createTestDb(): Promise<TestDb> {
     },
   };
 }
+export { seedDemo } from './prisma/seed-data';
