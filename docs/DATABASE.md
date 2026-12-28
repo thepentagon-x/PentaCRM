@@ -132,3 +132,11 @@ erDiagram
 ```
 
 Standalone tables: `Workspace`, `WebhookDelivery`, `OutboxEvent`, `IdempotencyKey`.
+
+## Seed, reset and tests
+
+- `pnpm db:seed` adds what every workspace needs (roles, stages, sources). It can run again and keeps changes made by admins.
+  With `DEMO_MODE=true` and no records yet, it also adds 72 fictional leads and their history.
+- `pnpm demo:reset` empties the database and seeds it again. It runs only when `DEMO_MODE` is true, the database is on this
+  computer and named `pentacrm`, its tables are PentaCRM's, and it holds only demo accounts (`--force` skips the last check).
+- `pnpm test` migrates `pentacrm_test`, then each test file works in its own temporary copy, so files can run at the same time.

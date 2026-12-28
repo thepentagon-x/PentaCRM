@@ -6,10 +6,10 @@
 - [x] Database schema and first migration (brought forward from Phase 3)
 - [x] Domain rules: permissions, stages, matching, attribution, Google formatting, conditions
 - [x] Phase 2: interface foundation and all screens, on a read-only fixture API (removed in Phase 4)
+- [x] Phase 3: seed data, guarded demo reset, a private database per test file
 
 ## Next
-- [ ] Phase 3: seed data, demo reset, application services
-- [ ] Phase 4: authentication and REST API
+- [ ] Phase 4: application services, authentication and REST API
 - [ ] Phase 5: CRM workflows. First full demo
 
 ## Backlog
