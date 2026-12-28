@@ -6,6 +6,10 @@ const config: NextConfig = {
   outputFileTracingRoot: path.join(import.meta.dirname, '../..'),
   transpilePackages: ['@pentacrm/ui', '@pentacrm/contracts', '@pentacrm/domain'],
   poweredByHeader: false,
+  // Used in development. In production the reverse proxy sends /api to the API before Next.js sees it.
+  rewrites: async () => [
+    { source: '/api/:path*', destination: `${process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:4100'}/api/:path*` },
+  ],
 };
 
 export default config;

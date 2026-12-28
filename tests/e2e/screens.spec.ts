@@ -42,6 +42,9 @@ const SCREENS = [
   '/settings/audit',
 ];
 
+/** Screens whose endpoints arrive with a later phase. */
+const PENDING = /^\/(dashboard|email|messages|reports|automations|settings\/(forms|integrations|conversions))/;
+
 async function resolve(path: string, request: APIRequestContext) {
   const list = /:(.+)$/.exec(path)?.[1];
   if (!list) return path;
@@ -51,6 +54,7 @@ async function resolve(path: string, request: APIRequestContext) {
 
 for (const screen of SCREENS) {
   test(`opens ${screen}`, async ({ page, request }, info) => {
+    test.fixme(PENDING.test(screen), 'its endpoints arrive with a later phase');
     const problems: string[] = [];
     page.on('pageerror', (e) => problems.push(`script: ${e.message}`));
     page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));

@@ -5,15 +5,15 @@ assets or branding, and has no runtime dependency on it. Inspected 2026-12-28.
 
 ## Local installation
 
-| Item | Finding |
-| --- | --- |
-| Location | `C:\MilanSony\CodingFiles\PentagonX\FrappeCRM` (`crm/` checkout, `dev/` Compose files) |
-| Compose project | `crm-dev`, file `dev/docker-compose.yml` |
-| CRM version | `2.0.0-dev`, `develop` branch, commit `740da683a` |
-| Frappe framework | `17.0.0-dev` |
-| Containers | `crm-dev-frappe-1` (`frappe/bench:latest`), `crm-dev-mariadb-1` (`mariadb:11.8`), `crm-dev-redis-1` (`redis:alpine`) |
-| Host ports | 8000 (web), 9000 (socket.io), 8081 (Vite, only when started by hand) |
-| Processes in the bench | web, socketio, worker, schedule |
+| Item                   | Finding                                                                                                              |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Location               | `C:\MilanSony\CodingFiles\PentagonX\FrappeCRM` (`crm/` checkout, `dev/` Compose files)                               |
+| Compose project        | `crm-dev`, file `dev/docker-compose.yml`                                                                             |
+| CRM version            | `2.0.0-dev`, `develop` branch, commit `740da683a`                                                                    |
+| Frappe framework       | `17.0.0-dev`                                                                                                         |
+| Containers             | `crm-dev-frappe-1` (`frappe/bench:latest`), `crm-dev-mariadb-1` (`mariadb:11.8`), `crm-dev-redis-1` (`redis:alpine`) |
+| Host ports             | 8000 (web), 9000 (socket.io), 8081 (Vite, only when started by hand)                                                 |
+| Processes in the bench | web, socketio, worker, schedule                                                                                      |
 
 The containers were stopped when inspection began. They were started with
 `docker compose -p crm-dev start`, which does not recreate them, and were left running.
@@ -45,15 +45,15 @@ the status change log. Roles are System Manager, Sales Manager and Sales User. T
 
 ## Differences in PentaCRM
 
-| Area | Frappe CRM | PentaCRM |
-| --- | --- | --- |
-| Stack | Python, Frappe, MariaDB, Vue | TypeScript, Fastify, PostgreSQL, Next.js |
-| Lead pipeline | Leads normally convert to deals to be won | Leads can be won or lost directly; a deal is optional |
-| Stage meaning | Status "type" | Explicit category plus configurable transitions and required fields |
-| Attribution | Source and UTM fields | GCLID, GBRAID, WBRAID, UTM, first and last touch, stored as history |
-| Google Ads | Not a core feature | Lead form webhook and Data Manager conversion uploads |
-| Integrations | Built into the app | Separate connector packages behind an SDK and registry |
-| Custom logic | Server and form scripts | Declarative automations only; no code execution |
+| Area          | Frappe CRM                                | PentaCRM                                                            |
+| ------------- | ----------------------------------------- | ------------------------------------------------------------------- |
+| Stack         | Python, Frappe, MariaDB, Vue              | TypeScript, Fastify, PostgreSQL, Next.js                            |
+| Lead pipeline | Leads normally convert to deals to be won | Leads can be won or lost directly; a deal is optional               |
+| Stage meaning | Status "type"                             | Explicit category plus configurable transitions and required fields |
+| Attribution   | Source and UTM fields                     | GCLID, GBRAID, WBRAID, UTM, first and last touch, stored as history |
+| Google Ads    | Not a core feature                        | Lead form webhook and Data Manager conversion uploads               |
+| Integrations  | Built into the app                        | Separate connector packages behind an SDK and registry              |
+| Custom logic  | Server and form scripts                   | Declarative automations only; no code execution                     |
 
 Not planned for the first version: products and price lists, territories, SLAs, calendar and booking pages,
 ERPNext sync. They are not in the project brief.

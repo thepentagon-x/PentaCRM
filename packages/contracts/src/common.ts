@@ -26,7 +26,9 @@ export const optionalUrl = z
   .nullable()
   .optional();
 export const optionalEmail = z
-  .union([z.literal('').transform(() => null), z.email().max(254)])
+  .string()
+  .trim()
+  .pipe(z.union([z.literal('').transform(() => null), z.email().max(254)]))
   .nullable()
   .optional();
 export const flag = z.enum(['true', 'false']).transform((v) => v === 'true');

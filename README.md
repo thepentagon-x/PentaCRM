@@ -24,22 +24,22 @@ pnpm db:seed         # roles, stages and, with DEMO_MODE=true, sample records
 pnpm dev
 ```
 
-| Service | Address |
-| --- | --- |
-| Web | http://localhost:3100 |
-| API | http://127.0.0.1:4100 |
+| Service       | Address               |
+| ------------- | --------------------- |
+| Web           | http://localhost:3100 |
+| API           | http://127.0.0.1:4100 |
 | Worker health | http://127.0.0.1:4101 |
-| PostgreSQL | 127.0.0.1:5442 |
-| Redis | 127.0.0.1:6390 |
+| PostgreSQL    | 127.0.0.1:5442        |
+| Redis         | 127.0.0.1:6390        |
 
 ### Demo accounts
 
 With `DEMO_MODE=true` the seed adds six accounts. All use the password in `DEMO_PASSWORD`.
 
-| Email | Role |
-| --- | --- |
-| admin@pentacrm.example.com | Admin |
-| manager@pentacrm.example.com | Manager |
+| Email                                               | Role            |
+| --------------------------------------------------- | --------------- |
+| admin@pentacrm.example.com                          | Admin           |
+| manager@pentacrm.example.com                        | Manager         |
 | priya@, tom@, lena@ and marcus@pentacrm.example.com | Sales Executive |
 
 For a real workspace, set `DEMO_MODE=false` and run
@@ -47,18 +47,19 @@ For a real workspace, set `DEMO_MODE=false` and run
 
 ## Commands
 
-| Command | Does |
-| --- | --- |
-| `pnpm dev` | Runs web, API and worker with reload |
-| `pnpm --filter @pentacrm/api dev` | Runs one service (`web`, `api` or `worker`) |
-| `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build` | Checks |
-| `pnpm demo:reset` | Deletes everything in the local database and adds the demo data again. Refuses any other database |
-| `pnpm infra:down` | Stops PostgreSQL and Redis, keeping their data |
-| `pnpm --filter @pentacrm/database migrate:dev --name <name>` | Creates a migration |
+| Command                                                      | Does                                                                                                   |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `pnpm dev`                                                   | Runs web, API and worker with reload                                                                   |
+| `pnpm --filter @pentacrm/api dev`                            | Runs one service (`web`, `api` or `worker`)                                                            |
+| `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build`  | Checks                                                                                                 |
+| `pnpm build && pnpm test:e2e` | Browser tests on their own database. Stop `pnpm dev` first |
+| `pnpm demo:reset`                                            | Replaces the records in the local demo with fresh ones. Keeps settings, and refuses any other database |
+| `pnpm infra:down`                                            | Stops PostgreSQL and Redis, keeping their data                                                         |
+| `pnpm --filter @pentacrm/database migrate:dev --name <name>` | Creates a migration                                                                                    |
 
 ## Documentation
 
-[Architecture](ARCHITECTURE.md) · [Tasks](TASKS.md) · [Contributor rules](CLAUDE.md) · [Database](docs/DATABASE.md) ·
+[Architecture](ARCHITECTURE.md) · [Tasks](TASKS.md) · [Contributor rules](CLAUDE.md) · [API](docs/API.md) · [Security](docs/SECURITY.md) · [Database](docs/DATABASE.md) ·
 [Frappe reference](docs/FRAPPE_REFERENCE.md) · [Decisions](docs/decisions)
 
 ## Troubleshooting

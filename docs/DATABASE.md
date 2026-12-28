@@ -13,15 +13,15 @@ PostgreSQL 17 through Prisma 7. The schema is `packages/database/prisma/schema.p
 
 ## Rules enforced by the database
 
-| Rule | How |
-| --- | --- |
-| One conversion per lead and milestone | Unique key on `ConversionEvent` |
-| A provider's webhook is processed once | Unique key on `WebhookEvent` |
-| An event runs an automation once | Unique key on `AutomationExecution` |
-| A retried form submission makes one lead | Unique key on `FormSubmission` |
-| One first touch and one last touch per lead | Partial unique indexes |
-| One default stage per pipeline | Partial unique indexes |
-| A custom field value has exactly one owner | Check constraint |
+| Rule                                        | How                                 |
+| ------------------------------------------- | ----------------------------------- |
+| One conversion per lead and milestone       | Unique key on `ConversionEvent`     |
+| A provider's webhook is processed once      | Unique key on `WebhookEvent`        |
+| An event runs an automation once            | Unique key on `AutomationExecution` |
+| A retried form submission makes one lead    | Unique key on `FormSubmission`      |
+| One first touch and one last touch per lead | Partial unique indexes              |
+| One default stage per pipeline              | Partial unique indexes              |
+| A custom field value has exactly one owner  | Check constraint                    |
 
 Search uses trigram indexes (`pg_trgm`) on names, emails, phones and companies.
 
@@ -137,6 +137,8 @@ Standalone tables: `Workspace`, `WebhookDelivery`, `OutboxEvent`, `IdempotencyKe
 
 - `pnpm db:seed` adds what every workspace needs (roles, stages, sources). It can run again and keeps changes made by admins.
   With `DEMO_MODE=true` and no records yet, it also adds 72 fictional leads and their history.
-- `pnpm demo:reset` empties the database and seeds it again. It runs only when `DEMO_MODE` is true, the database is on this
-  computer and named `pentacrm`, its tables are PentaCRM's, and it holds only demo accounts (`--force` skips the last check).
+- `pnpm demo:reset` deletes the CRM records (leads, deals, contacts, tasks, email and their history) and adds the demo records
+  again. Settings, roles, users, stages, custom fields, forms, automations and integrations stay. It runs only when
+  `DEMO_MODE` is true, the database is on this computer and named `pentacrm`, and its tables are PentaCRM's. If accounts exist
+  that are not demo accounts, it stops unless `--force` is given.
 - `pnpm test` migrates `pentacrm_test`, then each test file works in its own temporary copy, so files can run at the same time.

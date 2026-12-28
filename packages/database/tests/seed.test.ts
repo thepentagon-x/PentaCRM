@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { emptyDatabase, refusalFor, refusalForContent } from '../prisma/reset-guard';
+import { deleteRecords, refusalFor, refusalForContent } from '../prisma/reset-guard';
 import { createAdmin, seedBase, seedDemo } from '../prisma/seed-data';
 import { createTestDb, type TestDb } from '../testing';
 
@@ -42,10 +42,24 @@ test('demo data is complete, and a reset gives the same workspace again', async 
   expect(wrong).toEqual([]);
 
   expect(await refusalForContent(db)).toBeNull();
-  await emptyDatabase(db);
+  // Configuration survives, including what an admin changed.
+  await db.workspace.updateMany({ data: { name: 'Acme' } });
+  await db.leadStage.update({ where: { name: 'Contacted' }, data: { name: 'Spoken to' } });
+  const count = () =>
+    Promise.all([db.user.count(), db.team.count(), db.leadForm.count(), db.automation.count(), db.leadStage.count()]);
+  const before = await count();
+  const demoUser = await db.user.findFirstOrThrow({ where: { isDemo: true } });
+  await db.session.create({
+    data: { userId: demoUser.id, tokenHash: 'old', expiresAt: new Date(Date.now() + 60_000) },
+  });
+  await deleteRecords(db);
   expect(await db.lead.count()).toBe(0);
   await seedBase(db);
   expect(await seedDemo(db, 'a-long-demo-password')).toEqual(first);
+  expect(await count()).toEqual(before);
+  expect(await db.session.count()).toBe(0);
+  expect((await db.workspace.findFirst())?.name).toBe('Acme');
+  expect(await db.lead.count({ where: { stage: { name: 'Spoken to' } } })).toBeGreaterThan(0);
   expect((await db.lead.aggregate({ _min: { number: true } }))._min.number).toBe(1);
 
   expect(await createAdmin(db, 'Owner@Example.com', 'a-long-password')).toBe(true);

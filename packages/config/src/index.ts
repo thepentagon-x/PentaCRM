@@ -27,6 +27,12 @@ const schema = z.object({
     .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 random bytes encoded as base64'),
   SESSION_TTL_HOURS: z.coerce.number().positive().default(168),
   UPLOAD_DIR: z.string().default('./uploads'),
+  /** Requests a minute for each address. */
+  RATE_LIMIT_API: z.coerce.number().int().positive().default(600),
+  RATE_LIMIT_AUTH: z.coerce.number().int().positive().default(20),
+  /** smtp:// or smtps:// address for password emails. Without it, admins create the links. */
+  SMTP_URL: z.union([z.literal('').transform(() => undefined), z.url({ protocol: /^smtps?$/ })]).optional(),
+  MAIL_FROM: z.string().default('PentaCRM <no-reply@localhost>'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DEMO_MODE: flag,
   DB_POOL_SIZE: z.coerce.number().int().positive().default(10),

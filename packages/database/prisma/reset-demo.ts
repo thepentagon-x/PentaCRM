@@ -1,7 +1,8 @@
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { config } from 'dotenv';
 import { createDb } from '../src/index';
-import { emptyDatabase, refusalFor, refusalForContent } from './reset-guard';
+import { deleteRecords, refusalFor, refusalForContent } from './reset-guard';
 import { seedBase, seedDemo } from './seed-data';
 
 config({ path: path.join(import.meta.dirname, '../../../.env'), quiet: true });
@@ -18,14 +19,19 @@ if (password.length < 12) stop('DEMO_PASSWORD needs at least 12 characters.');
 const db = createDb(process.env.DATABASE_URL ?? '', 2);
 try {
   const reason = await refusalForContent(db);
-  // --force covers accounts invited during a demo. It never skips the address checks above.
+  // Real accounts suggest real records. --force confirms they may go; accounts are kept. It never skips the address checks above.
   if (reason && !(reason.startsWith('It has') && process.argv.includes('--force'))) {
-    stop(`${reason}${reason.startsWith('It has') ? ' Add --force to delete them too.' : ''}`);
+    stop(
+      `${reason}${reason.startsWith('It has') ? ' Their records would be deleted. Add --force if that is fine.' : ''}`,
+    );
   }
-  await emptyDatabase(db);
+  const files = await deleteRecords(db);
+  const uploads = path.resolve(import.meta.dirname, '../../..', process.env.UPLOAD_DIR ?? './uploads');
+  for (const key of files.filter((k) => /^[a-f0-9]{48}$/.test(k)))
+    await rm(path.join(uploads, key.slice(0, 2), key), { force: true });
   await seedBase(db);
   const { leads, deals } = await seedDemo(db, password);
-  console.log(`Demo reset: ${leads} leads, ${deals} deals.`);
+  console.log(`Demo reset: ${leads} leads, ${deals} deals. Settings, roles, stages and integrations were kept.`);
 } finally {
   await db.$disconnect();
 }
