@@ -1,0 +1,84 @@
+/* PentaCRM design tokens. Tailwind utilities are generated from these names. */
+@theme {
+  --font-sans: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: #ffffff;
+  --color-shell: #f5f7f6;
+  --color-hover: #edf1ef;
+  --color-line: #e2e7e5;
+  --color-line-strong: #c8d0cd;
+  --color-ink: #17211e;
+  --color-muted: #586660;
+  --color-accent: #0e6b58;
+  --color-accent-strong: #0a5445;
+  --color-accent-soft: #e3f1ec;
+  --color-danger: #b3282d;
+  --color-danger-soft: #fcebea;
+  --color-warn: #8a5300;
+  --color-warn-soft: #fdf2dc;
+
+  --color-chart-1: #257de0;
+  --color-chart-2: #f47230;
+  --color-chart-3: #00b894;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --shadow-pop: 0 1px 2px rgb(23 33 30 / 0.06), 0 8px 24px rgb(23 33 30 / 0.12);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-line);
+  }
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  button:not(:disabled),
+  [role='button'],
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer utilities {
+  .pop {
+    animation: pop 120ms ease-out;
+  }
+  .slide-in {
+    animation: slide-in 180ms ease-out;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}

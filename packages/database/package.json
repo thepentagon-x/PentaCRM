@@ -21,6 +21,9 @@
     "pg": "8.23.1"
   },
   "devDependencies": {
+    "@pentacrm/auth": "workspace:*",
+    "@pentacrm/demo-data": "workspace:*",
+    "@pentacrm/domain": "workspace:*",
     "@types/pg": "8.23.1",
     "prisma": "7.10.1"
   }
