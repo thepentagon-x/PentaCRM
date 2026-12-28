@@ -37,10 +37,19 @@ x-build: &build
 services:
   proxy:
     <<: *common
-    image: caddy:2-alpine
-    environment: { SITE_ADDRESS: '${SITE_ADDRESS:?Set SITE_ADDRESS}' }
+    image: nginx:1.30-alpine
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS}
+      ACME_DIRECTORY: ${ACME_DIRECTORY:-}
     ports: ['${HTTP_PORT:-80}:80', '${HTTPS_PORT:-443}:443']
-    volumes: ['./Caddyfile:/etc/caddy/Caddyfile:ro', 'caddy:/data']
+    volumes:
+      - ../nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ../nginx/again.js:/etc/nginx/again.js:ro
+      - ../nginx/site.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ../nginx/certificate.sh:/certificate.sh:ro
+      - certificates:/var/lib/certificates
+    # The image's own start script then fills in the template.
+    entrypoint: ['sh', '-c', 'sh /certificate.sh && exec /docker-entrypoint.sh nginx -g "daemon off;"']
     networks: [front]
     depends_on:
       api: { condition: service_healthy }
@@ -196,5 +205,5 @@ volumes:
   pgdata:
   redisdata:
   uploads:
-  caddy:
+  certificates:
   metrics:

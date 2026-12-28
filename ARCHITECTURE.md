@@ -4,7 +4,7 @@ A modular monolith deployed as three independent processes that share code but n
 
 ```mermaid
 flowchart LR
-  Browser --> Proxy[Caddy: HTTPS, routing, balancing]
+  Browser --> Proxy[Nginx: HTTPS, routing, balancing]
   Site[Customer website form] --> Proxy
   Providers[Google, Meta, WhatsApp, Twilio] -- webhooks --> Proxy
   Proxy -- everything else --> Web[web x n: Next.js]
@@ -80,7 +80,7 @@ each runs a simulator, which the interface labels Demo. Details: [docs/CONNECTOR
 | BullMQ on Redis | Retries, delays, limits and schedules across several workers |
 | Database sessions, not JWT | Turning off an account or changing a role works at once |
 | Zod contracts shared by web and API | One definition for types, validation and documentation |
-| Caddy | Certificates and balancing in one short file |
+| Nginx | Widely known. Its official image requests certificates and finds copies by itself |
 
 Security decisions are in [docs/SECURITY.md](docs/SECURITY.md).
 

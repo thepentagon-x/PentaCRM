@@ -1,0 +1,97 @@
+# Sends /api to the API and everything else to the web app, over every running copy of each.
+# ${SITE_ADDRESS} is filled in when the container starts. certificate.sh writes certificate.conf.
+
+# Docker's own DNS. New and removed copies are noticed within two seconds.
+resolver 127.0.0.11 valid=2s ipv6=off;
+
+# max_fails=0: a copy that refused once is tried again for the next request, as it may be back.
+# keepalive 0: a kept connection can close just as a copy stops, with a request already on its way.
+upstream api {
+	zone api 64k;
+	least_conn;
+	server api:4100 resolve max_fails=0;
+	keepalive 0;
+}
+upstream web {
+	zone web 64k;
+	least_conn;
+	server web:3000 resolve max_fails=0;
+	keepalive 0;
+}
+map $uri $service {
+	default web;
+	~^/api/ api;
+}
+
+# Added only when the service did not send its own.
+map $upstream_http_x_content_type_options $type_options {
+	"" nosniff;
+}
+map $upstream_http_referrer_policy $referrer_policy {
+	"" strict-origin-when-cross-origin;
+}
+
+js_import again from /etc/nginx/again.js;
+
+server {
+	listen 80 default_server;
+	server_name _;
+	return 444;
+}
+server {
+	listen 443 ssl default_server;
+	ssl_reject_handshake on;
+}
+
+# Also answers the check that a certificate authority makes.
+server {
+	listen 80;
+	server_name ${SITE_ADDRESS};
+	location / {
+		return 301 https://$host$request_uri;
+	}
+}
+
+server {
+	listen 443 ssl;
+	http2 on;
+	server_name ${SITE_ADDRESS};
+	include /etc/nginx/certificate.conf;
+	ssl_session_cache shared:tls:5m;
+
+	client_max_body_size 25m;
+	gzip on;
+	gzip_vary on;
+	gzip_proxied any;
+	gzip_min_length 1000;
+	gzip_types text/css text/plain text/csv application/javascript text/javascript application/json image/svg+xml;
+
+	add_header Strict-Transport-Security max-age=31536000 always;
+	add_header X-Content-Type-Options $type_options always;
+	add_header Referrer-Policy $referrer_policy always;
+
+	proxy_set_header Host $http_host;
+	proxy_set_header X-Forwarded-Host $http_host;
+	proxy_set_header X-Forwarded-Proto $scheme;
+	# Replaces what the visitor claims. Rate limits depend on it.
+	proxy_set_header X-Forwarded-For $remote_addr;
+	proxy_set_header Forwarded "";
+	proxy_connect_timeout 2s;
+	proxy_read_timeout 300s;
+	proxy_buffer_size 16k;
+	proxy_buffers 8 16k;
+	proxy_max_temp_file_size 0;
+
+	# A copy that refuses the connection is skipped by itself. When all of them do, as during an update, again.js waits.
+	recursive_error_pages on;
+	error_page 502 504 = @wait;
+	location / {
+		proxy_pass http://$service;
+	}
+	location @wait {
+		js_content again.wait;
+	}
+	location @again {
+		proxy_pass http://$service;
+	}
+}
