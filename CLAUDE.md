@@ -9,6 +9,15 @@ Read this and [ARCHITECTURE.md](ARCHITECTURE.md) before changing code.
 - Connectors import only `connector-sdk` and `domain`. They never touch the database.
 - Do not add an abstraction for a single use. Prefer the platform, then an installed dependency, then new code.
 
+## Folders
+- `apps/*` start and wire things up. `packages/contracts` is the only shape shared by web and API. `packages/ui` knows nothing about the CRM.
+- `infrastructure` is for images, the proxy, monitoring and scripts. `tests/e2e` is for browser tests.
+
+## Connectors
+- One package for each service. Follow the rules at the end of `docs/CONNECTORS.md`, and add it to the registry only.
+- A simulated or test result must never look like a real one.
+- Wrap changes to people, stages, sources and custom fields in `changeReference`, or menus show old choices.
+
 ## TypeScript
 - Strict mode, no `any`, no non-null assertions on external data. Validate at the boundary with Zod.
 - Import types with `import type`. Throw `DomainError` for expected failures; its message reaches the user.

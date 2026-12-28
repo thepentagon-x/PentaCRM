@@ -14,3 +14,9 @@ minimumReleaseAgeExclude:
   - '@hookform/resolvers@7.0.36'
   - '@tanstack/query-core@5.109.0'
   - '@tanstack/react-query@5.109.0'
+# exceljs and prisma ask for versions with known problems.
+overrides:
+  prisma>mysql2: 3.25.0
+  '@prisma/config>effect': 3.22.1
+  exceljs>unzipper: 0.12.5
+  exceljs>uuid: 11.1.1

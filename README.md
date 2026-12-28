@@ -6,6 +6,25 @@ Google Ads conversion tracking. Built with Next.js, Fastify, PostgreSQL and Redi
 > Live Google, Meta, WhatsApp and Twilio accounts have not been tried yet: that needs your credentials.
 > In demo mode, pretend versions stand in for them and are labelled Demo. [TASKS.md](TASKS.md) has the details.
 
+## Features
+
+- **Leads:** table and Kanban board, stages with rules, assignment, follow-ups, custom fields, saved views, bulk changes,
+  duplicate review, import from CSV and Excel, export.
+- **Deals, contacts, organizations, tasks, notes, comments, files** and one timeline for each record.
+- **Lead capture:** forms for your website, a REST endpoint, and lead forms from Google Ads and Meta. The ad, campaign and
+  click ID stay with the lead.
+- **Google Ads conversions:** Qualified and Closed Won are reported through Google's Data Manager API, once, with visible
+  status and retries.
+- **Email, WhatsApp and calls** beside the lead, through Gmail, WhatsApp Business and Twilio.
+- **Automations**, reminders, a dashboard, reports and scheduled report notices.
+- **Access:** admin, manager and sales roles, private notes and mailboxes, audit log.
+
+## How it fits together
+
+Three programs share one PostgreSQL database and Redis: `apps/web` (the interface), `apps/api` (REST) and `apps/worker`
+(background jobs). Business rules are in `packages/domain`, use cases in `packages/application`, and each outside service in
+its own package under `packages/connectors`. [ARCHITECTURE.md](ARCHITECTURE.md) explains the rest.
+
 ## Prerequisites
 
 - Node.js 24.11 or later
