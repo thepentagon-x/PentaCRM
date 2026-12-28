@@ -35,7 +35,7 @@ git pull && crm up -d --build --wait
 ```
 
 Migrations run before the new version starts. Compose replaces the copies of a service together, so expect a few
-seconds in which the proxy holds requests back. It does so for about eight seconds, then answers 503. A change that was
+seconds in which the proxy holds requests back. It does so for 8 to 12 seconds, then answers 503. A change that was
 already handed to a stopping copy also gets 503 and is not sent again, so nothing is done twice. To go back a version, check out the old one and run `up` again. If its
 migrations differ, restore the backup as well.
 
