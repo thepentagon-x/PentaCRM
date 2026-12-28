@@ -29,6 +29,9 @@ export function safeEqual(a: string, b: string): boolean {
 export const hmacSha256Hex = (secret: string, body: string | Buffer) =>
   createHmac('sha256', secret).update(body).digest('hex');
 
+const GCM = { authTagLength: 16 };
+const IV_BYTES = 12;
+
 /** AES-256-GCM for integration credentials. Output is `v1.iv.tag.ciphertext`. */
 export class SecretBox {
   readonly #key: Buffer;
@@ -40,8 +43,8 @@ export class SecretBox {
 
   /** `context` ties the ciphertext to its row, so it cannot be copied to another. */
   seal(value: unknown, context: string): string {
-    const iv = randomBytes(12);
-    const cipher = createCipheriv('aes-256-gcm', this.#key, iv).setAAD(Buffer.from(context));
+    const iv = randomBytes(IV_BYTES);
+    const cipher = createCipheriv('aes-256-gcm', this.#key, iv, GCM).setAAD(Buffer.from(context));
     const body = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]);
     return ['v1', ...[iv, cipher.getAuthTag(), body].map((b) => b.toString('base64url'))].join('.');
   }
@@ -49,9 +52,15 @@ export class SecretBox {
   open<T>(sealed: string, context: string): T {
     const [version, iv, tag, body] = sealed.split('.');
     if (version !== 'v1' || !iv || !tag || !body) throw new Error('Unrecognised secret format');
-    const decipher = createDecipheriv('aes-256-gcm', this.#key, Buffer.from(iv, 'base64url'))
+    const ivBytes = Buffer.from(iv, 'base64url');
+    const tagBytes = Buffer.from(tag, 'base64url');
+    // Node accepts shorter tags unless told otherwise, and a short tag can be forged by guessing.
+    if (ivBytes.length !== IV_BYTES || tagBytes.length !== GCM.authTagLength) {
+      throw new Error('Unrecognised secret format');
+    }
+    const decipher = createDecipheriv('aes-256-gcm', this.#key, ivBytes, GCM)
       .setAAD(Buffer.from(context))
-      .setAuthTag(Buffer.from(tag, 'base64url'));
+      .setAuthTag(tagBytes);
     const plain = Buffer.concat([decipher.update(Buffer.from(body, 'base64url')), decipher.final()]);
     return JSON.parse(plain.toString('utf8')) as T;
   }

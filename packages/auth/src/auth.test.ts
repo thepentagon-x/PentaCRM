@@ -25,6 +25,9 @@ describe('SecretBox', () => {
     expect(() => box.open(sealed, 'row-2')).toThrow();
     expect(() => new SecretBox(randomBytes(32).toString('base64')).open(sealed, 'row-1')).toThrow();
     const parts = sealed.split('.');
+    const tag = Buffer.from(parts[2] ?? '', 'base64url');
+    const truncated = [parts[0], parts[1], tag.subarray(0, 4).toString('base64url'), parts[3]].join('.');
+    expect(() => box.open(truncated, 'row-1')).toThrow(/format/);
     parts[2] = randomBytes(16).toString('base64url');
     expect(() => box.open(parts.join('.'), 'row-1')).toThrow();
   });
