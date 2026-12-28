@@ -5,7 +5,8 @@ import { SYSTEM_ACTOR, normalizeEmail } from '@pentacrm/domain';
 import { buffer } from 'node:stream/consumers';
 import { actorForUser } from './auth';
 import { USABLE, connectionFailed, openConnection, type OpenConnection } from './connections';
-import { addEvent, notify, settingsOf, type Ctx, type Deps } from './context';
+import { contactScope } from './access';
+import { addEvent, notify, ownScope, settingsOf, type Ctx, type Deps } from './context';
 import { emailActivity } from './emails';
 import { createLeadIn } from './leads';
 import { MAX_FILE_BYTES, cleanFileName } from './records';
@@ -51,19 +52,24 @@ export async function syncConnection(deps: Deps, id: string): Promise<{ saved: n
   }
 }
 
-/** Who an address belongs to. The mailbox owner's own leads come first, then the newest. */
-async function match(tx: Tx, addresses: string[], ownerId: string | null) {
+/**
+ * Who an address belongs to, among the records the mailbox owner may open. The owner's own leads come first.
+ * Linking shows the conversation to everyone who can open the lead, so a mailbox is never linked to a
+ * record its owner cannot see. A conversation that was private until now is linked only to the owner's own lead.
+ */
+async function match(tx: Tx, ctx: Ctx, addresses: string[], ownerId: string | null, wasPrivate: boolean) {
   const emails = addresses.flatMap((a) => normalizeEmail(a) ?? []);
   if (emails.length === 0) return { leadId: null, contactId: null };
+  const mine = wasPrivate && ownerId ? { ownerId } : {};
   const [leads, contact] = [
     await tx.lead.findMany({
-      where: { emailNormalized: { in: emails }, archivedAt: null },
+      where: { AND: [{ emailNormalized: { in: emails }, archivedAt: null }, ownScope(ctx), mine] },
       orderBy: { createdAt: 'desc' },
       take: 20,
       select: { id: true, ownerId: true, contactId: true },
     }),
     await tx.contact.findFirst({
-      where: { emailNormalized: { in: emails }, archivedAt: null },
+      where: { AND: [{ emailNormalized: { in: emails }, archivedAt: null }, contactScope(ctx)] },
       orderBy: { createdAt: 'desc' },
       select: { id: true },
     }),
@@ -135,18 +141,23 @@ async function saveEmailIn(
   const existing = await tx.emailThread.findUnique({ where: unique });
   let links = { leadId: existing?.leadId ?? null, contactId: existing?.contactId ?? null };
   if (!links.leadId) {
-    const found = await match(tx, others, row.userId);
+    const actor = row.userId ? await actorForUser(deps, row.userId) : SYSTEM_ACTOR;
+    if (!actor) throw new ProviderError('auth', 'This account is turned off');
+    const found = await match(tx, { ...deps, actor }, others, row.userId, !!existing);
     links = { leadId: found.leadId, contactId: links.contactId ?? found.contactId };
   }
   const text = email.text.replaceAll('\0', '');
+  const sender = normalizeEmail(email.from.address);
   if (
     !links.leadId &&
     !existing &&
     inbound &&
     !isBackfill &&
     !email.isAutomated &&
-    normalizeEmail(email.from.address) &&
-    (await settingsOf(tx)).createLeadFromEmail
+    sender &&
+    (await settingsOf(tx)).createLeadFromEmail &&
+    // A colleague may already be talking to this person. That is not a new lead.
+    (await tx.lead.count({ where: { emailNormalized: sender, archivedAt: null } })) === 0
   ) {
     const source = await tx.leadSource.findFirst({ where: { key: 'email' } });
     const owner = row.userId ? await tx.user.findFirst({ where: { id: row.userId, status: 'ACTIVE' } }) : null;

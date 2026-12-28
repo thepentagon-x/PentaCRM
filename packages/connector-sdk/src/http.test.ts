@@ -1,7 +1,7 @@
 import { inspect } from 'node:util';
 import { expect, test } from 'vitest';
 import { z } from 'zod';
-import type { ProviderError} from './index';
+import type { ProviderError } from './index';
 import { authorizeUrl, createHttp, exchangeCode, googleOAuth } from './index';
 
 const answering = (status: number, body: unknown, headers = {}) =>

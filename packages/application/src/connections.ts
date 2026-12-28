@@ -11,7 +11,7 @@ import {
   type Session,
 } from '@pentacrm/connector-sdk';
 import type * as c from '@pentacrm/contracts';
-import type { ConnectorConnection, Prisma } from '@pentacrm/database';
+import type { ConnectorConnection, Prisma, Tx } from '@pentacrm/database';
 import { DomainError, can, conflict, forbidden, invalid, notFound, requirePermission } from '@pentacrm/domain';
 import { z } from 'zod';
 import { addAudit, addEvent, isoOrNull, requireUser, type Ctx, type Deps } from './context';
@@ -300,6 +300,8 @@ export interface OpenConnection {
 export async function openConnection(deps: Deps, id: string): Promise<OpenConnection> {
   const row = await deps.db.connectorConnection.findUniqueOrThrow({ where: { id } });
   const connector = connectorOf(deps, row.connectorKey);
+  if (row.userId && !(await deps.db.user.count({ where: { id: row.userId, status: 'ACTIVE' } })))
+    throw new ProviderError('auth', 'This account is turned off');
   if (row.status === 'DEMO') {
     if (!deps.demoMode) throw new ProviderError('auth', 'Demo mode is off. Connect a real account.');
     return {
@@ -393,27 +395,34 @@ export async function requestSync(ctx: Ctx, key: string): Promise<void> {
   await ctx.db.$transaction((tx) => addEvent(tx, ctx, 'connector.sync', 'connection', row.id));
 }
 
-export async function disconnect(ctx: Ctx, key: string): Promise<void> {
-  const { connector, row } = await ownConnection(ctx, key);
+/** Erases the access in this transaction. Run the returned function afterwards, to tell the provider as well. */
+export async function eraseAccess(tx: Tx, ctx: Ctx, row: ConnectorConnection): Promise<() => Promise<void>> {
+  const connector = connectorOf(ctx, row.connectorKey);
   const secrets = openSecrets(ctx, row);
   const token = secrets.refreshToken ?? secrets.accessToken;
   // The app's own settings stay, so it can be connected again. Everything that gives access goes.
   const kept = connector.oauth ? withoutTokens(secrets) : {};
-  await ctx.db.$transaction(async (tx) => {
-    await tx.connectorConnection.update({
-      where: { id: row.id },
-      data: {
-        status: 'DISCONNECTED',
-        secretsEncrypted: sealSecrets(ctx, row.id, kept),
-        authExpiresAt: null,
-        lastError: null,
-      },
-    });
-    await addAudit(tx, ctx, 'connector.disconnected', row.id, { connector: key });
+  await tx.connectorConnection.update({
+    where: { id: row.id },
+    data: {
+      status: 'DISCONNECTED',
+      secretsEncrypted: sealSecrets(ctx, row.id, kept),
+      authExpiresAt: null,
+      lastError: null,
+    },
   });
-  // Our copy is gone either way. Telling the provider is a courtesy that may fail.
-  if (connector.oauth && token && row.status !== 'DEMO')
-    await revokeToken(ctx.http, connector.oauth, token).catch((error: unknown) => {
-      if (!(error instanceof ProviderError)) throw error;
-    });
+  await addAudit(tx, ctx, 'connector.disconnected', row.id, { connector: connector.key });
+  return async () => {
+    // Our copy is gone either way. Telling the provider is a courtesy that may fail.
+    if (connector.oauth && token && row.status !== 'DEMO')
+      await revokeToken(ctx.http, connector.oauth, token).catch((error: unknown) => {
+        if (!(error instanceof ProviderError)) throw error;
+      });
+  };
+}
+
+export async function disconnect(ctx: Ctx, key: string): Promise<void> {
+  const { row } = await ownConnection(ctx, key);
+  const revoke = await ctx.db.$transaction((tx) => eraseAccess(tx, ctx, row));
+  await revoke();
 }

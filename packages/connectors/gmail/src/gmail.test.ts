@@ -1,8 +1,8 @@
-import type { ProviderError} from '@pentacrm/connector-sdk';
+import type { ProviderError } from '@pentacrm/connector-sdk';
 import { createHttp, type Session } from '@pentacrm/connector-sdk';
 import { expect, test } from 'vitest';
 import { gmail } from './index';
-import { buildMime, message, parseMessage } from './mime';
+import { buildMime, message, parseMessage, plain } from './mime';
 
 const b64 = (s: string | Buffer) => Buffer.from(s).toString('base64url');
 const raw = (id: string, over: object = {}) => ({
@@ -152,4 +152,13 @@ test('a full quota is worth waiting for, missing access is not', async () => {
     );
   expect(await kind('userRateLimitExceeded')).toBe('rate_limit');
   expect(await kind('insufficientPermissions')).toBe('auth');
+});
+
+test('HTML becomes text in one pass, whatever a stranger sends', () => {
+  const html =
+    '<HEAD><title>x</title></HEAD><style>p{}</style><!-- a > b --><p>One &amp; two</p>Three<br/>four<script>bad()</script>';
+  expect(plain(html).split(/\s*\n\s*/)).toEqual(['One & two', 'Three', 'four']);
+  const started = performance.now();
+  for (const piece of ['<style>', '<style', '<', '<!--', '<br ', '</p']) plain(piece.repeat(500_000 / piece.length));
+  expect(performance.now() - started).toBeLessThan(2000);
 });

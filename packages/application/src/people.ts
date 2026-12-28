@@ -14,6 +14,7 @@ import {
 } from '@pentacrm/domain';
 import type { z } from 'zod';
 import { createLink } from './auth';
+import { eraseAccess } from './connections';
 import { addAudit, changedFields, iso, isoOrNull, requireUser, type Ctx } from './context';
 
 const userInclude = {
@@ -88,7 +89,8 @@ async function userToManage(tx: Tx, ctx: Ctx, id: string) {
 
 export async function updateUser(ctx: Ctx, id: string, input: z.output<typeof c.userPatch>): Promise<c.User> {
   requirePermission(ctx.actor, 'users.manage');
-  return ctx.db.$transaction(async (tx) => {
+  const revoke: (() => Promise<void>)[] = [];
+  const saved = await ctx.db.$transaction(async (tx) => {
     await lockAdmins(tx);
     const user = await userToManage(tx, ctx, id);
     const { teamIds, ...fields } = input;
@@ -114,6 +116,9 @@ export async function updateUser(ctx: Ctx, id: string, input: z.output<typeof c.
     if (disabling) {
       await tx.session.deleteMany({ where: { userId: id } });
       await tx.userToken.deleteMany({ where: { userId: id } });
+      // Their mailbox is theirs. The CRM stops reading it the moment the account is off.
+      for (const row of await tx.connectorConnection.findMany({ where: { userId: id } }))
+        revoke.push(await eraseAccess(tx, ctx, row));
     }
     const updated = await tx.user.update({ where: { id }, data: fields, include: userInclude });
     await addAudit(tx, ctx, disabling ? 'user.disabled' : 'user.updated', id, {
@@ -122,6 +127,8 @@ export async function updateUser(ctx: Ctx, id: string, input: z.output<typeof c.
     });
     return userOut(updated);
   });
+  for (const tell of revoke) await tell();
+  return saved;
 }
 
 /** A new invitation or password link, for an admin to pass on. */
