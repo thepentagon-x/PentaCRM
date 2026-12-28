@@ -143,7 +143,8 @@ export const mayUseForm = (deps: Deps, key: string, access: FormAccess) =>
 /** What a visitor's browser needs to draw the form. Nothing about the CRM behind it. */
 export async function publicForm(deps: Deps, key: string, access: FormAccess): Promise<c.PublicForm> {
   const form = await openForm(deps, key, access);
-  return { fields: fieldsOf(form), submitLabel: form.submitLabel };
+  // Hidden values can name a campaign or a segment. The server fills them in, so nobody else has to know.
+  return { fields: fieldsOf(form).filter((f) => f.type !== 'hidden'), submitLabel: form.submitLabel };
 }
 
 /** Checks the answers against the form as it is now, not as the page remembers it. */

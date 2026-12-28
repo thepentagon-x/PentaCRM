@@ -40,6 +40,42 @@ The first sync reads the last 30 days. After that the worker looks for new mail 
 
 Lead forms, the webhook and conversion uploads are described in [LEAD_CAPTURE.md](LEAD_CAPTURE.md).
 
+## Connecting Meta lead ads and WhatsApp
+
+Both need a Meta app of type *Business* and a system user in Meta Business settings. A system user's token does not
+expire and does not depend on one employee.
+
+1. Give the system user access to the page (lead ads) or the WhatsApp account, and create a token for the app with
+   the permissions named under **Access token** on the integration's page.
+2. Fill in the settings. Choose a long random **verify token** yourself. Saving checks the access and asks Meta to
+   send this page's or account's events to the app.
+3. In the Meta app, open Webhooks. Choose *Page* and the field `leadgen`, or *WhatsApp Business Account* and the field
+   `messages`. Paste the webhook address and the verify token from the CRM.
+
+An app that is not published receives only test events from Meta.
+
+**Lead ads.** Name, email, phone, company and job title fill their fields by themselves. The integration's page lists
+the forms and lets an admin choose a field for every other question; the rest goes into the description. Webhooks are
+the fast path. Every 15 minutes a sync looks for leads that did not arrive; the first one reads the last 7 days.
+
+**WhatsApp.** A message joins the newest open lead with that number. A new number becomes a lead. Free text is
+possible for 24 hours after the person's last message, then only approved templates. Templates with a picture, a
+variable in the heading or a variable link are not offered. Photos, voice messages and files are shown as a note that
+they exist, and are read in WhatsApp. People who hide their number can write, and are recognised, but the CRM can
+only answer them when the lead has a number.
+
+## Connecting Twilio
+
+1. Enter the account SID, auth token and a Twilio number in the settings.
+2. In Twilio, open the number and enter the webhook address under **Call status changes**, with HTTP POST. Leave
+   **A call comes in** as it is: Twilio keeps deciding who answers.
+3. Everyone who starts calls adds their own phone number in their profile. It rings first, then the customer's.
+
+Unknown callers become leads unless that is turned off. Recording is off by default: in many places everyone on the
+call has to agree. Recordings stay with Twilio. The CRM fetches one when somebody who may open the record plays it.
+
+Requests signed with Twilio's shared keys are not supported yet, only those signed with the auth token.
+
 ## Writing a connector
 
 1. Create `packages/connectors/<name>` with `package.json` and `tsconfig.json` copied from `gmail`. It may import
@@ -61,10 +97,18 @@ Lead forms, the webhook and conversion uploads are described in [LEAD_CAPTURE.md
 
 A second mail provider implements `EmailOperations` (`readPage`, `readAttachment`, `send`) and the inbox works with it.
 
-A connector that receives events implements `webhooks` (`receive` proves who sent the request, `sample` makes a test
-event) and what the events mean, such as `leads.read`. The address is `/api/v1/webhooks/<key>`. The CRM stores each
-event once, answers, and processes it in the worker. An ad platform implements `conversions` (`settings`, `upload`,
-`status`).
+A connector that receives events implements `webhooks`: `receive` proves who sent the request, `challenge` answers a
+service that first asks whose address it is, and `sample` makes a test event. The address is `/api/v1/webhooks/<key>`.
+`events.fetch` finds what a webhook missed. The CRM stores each event once, answers, and processes it in the worker.
+
+What the events mean is one of these. Each works with the existing screens:
+
+| Operations | For |
+| --- | --- |
+| `leads` (`read`, `forms`) | An advertising platform's lead forms |
+| `messages` (`read`, `send`, `templates`) | A messaging service |
+| `calls` (`read`, `start`, `readRecording`) | Another phone provider |
+| `conversions` (`settings`, `upload`, `status`) | Reporting results to an ad platform |
 
 ### Rules
 

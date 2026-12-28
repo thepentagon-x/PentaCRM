@@ -117,14 +117,16 @@ function Loaded<T>({
   path,
   query,
   empty,
+  refetchInterval,
   children,
 }: {
   path: string;
   query: Query;
+  refetchInterval?: number;
   empty: ReactNode;
   children: (rows: T[]) => ReactNode;
 }) {
-  const { data, error, refetch } = useApi<{ data: T[] }>(path, query);
+  const { data, error, refetch } = useApi<{ data: T[] }>(path, query, { refetchInterval });
   if (error && !data) return <ErrorState message={error.message} onRetry={() => void refetch()} />;
   if (!data) return <SkeletonRows rows={5} />;
   return data.data.length ? children(data.data) : empty;
@@ -382,14 +384,30 @@ function TasksTab({ parent }: TabProps) {
 const CALL_RESULTS = ['COMPLETED', 'NO_ANSWER', 'BUSY', 'FAILED'] as const;
 function CallsTab({ parent, phone }: TabProps) {
   const [open, setOpen] = useState(false);
+  const { leadId, dealId, contactId } = parent;
+  const call = useAction(() => api('/calls/start', { method: 'POST', body: { leadId, dealId, contactId } }), {
+    success: 'Calling. Your own phone rings first.',
+  });
   return (
     <>
       <Bar>
-        <Button onClick={() => setOpen(true)}>
-          <Plus /> Log a call
-        </Button>
+        <div className="flex gap-2">
+          {phone && (
+            <Button disabled={call.isPending} onClick={() => call.mutate()}>
+              <Phone /> Call
+            </Button>
+          )}
+          <Button onClick={() => setOpen(true)}>
+            <Plus /> Log a call
+          </Button>
+        </div>
       </Bar>
-      <Loaded<Call> path="/calls" query={{ ...parent }} empty={<EmptyState icon={<Phone />} title="No calls yet" />}>
+      <Loaded<Call>
+        path="/calls"
+        query={{ ...parent }}
+        refetchInterval={15_000}
+        empty={<EmptyState icon={<Phone />} title="No calls yet" />}
+      >
         {(rows) => (
           <ul>
             {rows.map((c) => (
@@ -409,11 +427,16 @@ function CallsTab({ parent, phone }: TabProps) {
                     {c.user?.name ?? 'System'}, {dateTime(c.startedAt)}
                   </p>
                   {c.recordingUrl && (
-                    <a className="text-accent underline" href={c.recordingUrl} target="_blank" rel="noreferrer">
-                      Open recording
-                    </a>
+                    <audio
+                      controls
+                      preload="none"
+                      src={c.recordingUrl}
+                      aria-label="Recording"
+                      className="mt-1 h-9 w-full max-w-sm"
+                    />
                   )}
                 </div>
+                {c.provider === 'demo' && <Badge tone="amber">Demo</Badge>}
                 <Badge tone={c.status === 'COMPLETED' ? 'green' : 'amber'}>{titleCase(c.status)}</Badge>
               </li>
             ))}

@@ -1,15 +1,18 @@
 /** Events that outside services send us. They are stored first and processed by the worker. */
 import { ProviderError, type IncomingEvent, type IncomingRequest } from '@pentacrm/connector-sdk';
 import type * as c from '@pentacrm/contracts';
-import type { ConnectorConnection, Prisma } from '@pentacrm/database';
+import type { ConnectorConnection, Prisma, Tx } from '@pentacrm/database';
 import { DomainError, SYSTEM_ACTOR, conflict, forbidden, invalid, notFound, requirePermission } from '@pentacrm/domain';
 import { captureLeadIn, fromConnector } from './capture';
-import { USABLE, openConnection } from './connections';
+import { applyCall } from './calls';
+import { USABLE, openConnection, type OpenConnection } from './connections';
 import { addAudit, addEvent, iso, isoOrNull, pageArgs, type Ctx, type Deps } from './context';
+import { applyMessage } from './messages';
 
 /** Stores new events and hands them to the worker. One that came before is left as it is. */
-async function store(ctx: Ctx, row: ConnectorConnection, events: IncomingEvent[]): Promise<void> {
-  await ctx.db.$transaction(async (tx) => {
+export async function storeEvents(ctx: Ctx, row: ConnectorConnection, events: IncomingEvent[]): Promise<number> {
+  return ctx.db.$transaction(async (tx) => {
+    let saved = 0;
     for (const event of events) {
       const created = await tx.webhookEvent.createManyAndReturn({
         data: [
@@ -25,27 +28,42 @@ async function store(ctx: Ctx, row: ConnectorConnection, events: IncomingEvent[]
         select: { id: true },
       });
       for (const { id } of created) await addEvent(tx, ctx, 'webhook.received', 'webhook', id);
+      saved += created.length;
     }
     await tx.connectorConnection.update({ where: { id: row.id }, data: { lastSyncAt: new Date() } });
+    return saved;
   });
 }
 
-/** A request from the service itself. The connector decides whether it is genuine. */
-export async function receiveWebhook(deps: Deps, key: string, request: IncomingRequest): Promise<void> {
+/** Opens the connection that a request from outside is meant for, and turns refusals into our own errors. */
+async function withWebhook<T>(deps: Deps, key: string, run: (opened: OpenConnection) => T | Promise<T>): Promise<T> {
   const row = await deps.db.connectorConnection.findFirst({
     where: { connectorKey: key, userId: null, status: { in: ['CONNECTED', 'SYNCING', 'ERROR'] } },
   });
   // The same answer whether the integration is unknown, off or in demo mode.
   if (!row) throw notFound('Webhook');
   try {
-    const { operations, session } = await openConnection(deps, row.id);
-    if (!operations.webhooks) throw notFound('Webhook');
-    await store({ ...deps, actor: SYSTEM_ACTOR }, row, operations.webhooks.receive(session, request));
+    return await run(await openConnection(deps, row.id));
   } catch (error) {
     if (!(error instanceof ProviderError)) throw error;
     throw error.kind === 'auth' ? forbidden(error.message) : invalid(error.message);
   }
 }
+
+/** A request from the service itself. The connector decides whether it is genuine. */
+export const receiveWebhook = (deps: Deps, key: string, request: IncomingRequest): Promise<void> =>
+  withWebhook(deps, key, async ({ operations, session, row }) => {
+    if (!operations.webhooks) throw notFound('Webhook');
+    const events = operations.webhooks.receive(session, request);
+    if (events.length > 0) await storeEvents({ ...deps, actor: SYSTEM_ACTOR }, row, events);
+  });
+
+/** Answers a service that asks whether the address is really ours. */
+export const answerWebhookChallenge = (deps: Deps, key: string, query: URLSearchParams): Promise<string> =>
+  withWebhook(deps, key, ({ operations, session }) => {
+    if (!operations.webhooks?.challenge) throw notFound('Webhook');
+    return operations.webhooks.challenge(session, query);
+  });
 
 /** Sends an invented event down the same path, to see that it arrives. */
 export async function sendSampleEvent(ctx: Ctx, key: string): Promise<void> {
@@ -56,7 +74,49 @@ export async function sendSampleEvent(ctx: Ctx, key: string): Promise<void> {
   if (!row) throw conflict('Connect it first');
   const { operations } = await openConnection(ctx, row.id);
   if (!operations.webhooks) throw invalid('This integration receives no events');
-  await store(ctx, row, [{ ...operations.webhooks.sample(), isTest: true }]);
+  await storeEvents(ctx, row, [{ ...operations.webhooks.sample(), isTest: true }]);
+}
+
+interface Applied {
+  leadId: string | null;
+  isDuplicate?: boolean;
+}
+/**
+ * Reads what an event means, which may take a request to the service, and returns the change to save.
+ * The change runs in a transaction, where nothing may wait for the network.
+ */
+async function interpret(
+  { operations, session, connector, row }: OpenConnection,
+  event: { payload: unknown; isTest: boolean },
+): Promise<(tx: Tx, ctx: Ctx) => Promise<Applied>> {
+  // Test records never count as real ones: they are not reported to ad platforms.
+  const from = { connector, row, isTest: event.isTest, isDemo: event.isTest || row.status === 'DEMO' };
+  if (operations.messages) {
+    const { source, read } = operations.messages;
+    const update = read(event.payload);
+    return (tx, ctx) => applyMessage(tx, ctx, { ...from, source }, update);
+  }
+  if (operations.calls) {
+    const { source, read, createsLeads } = operations.calls;
+    const update = read(event.payload);
+    return (tx, ctx) => applyCall(tx, ctx, { ...from, source, createsLeads: createsLeads(session.config) }, update);
+  }
+  if (!operations.leads) throw new ProviderError('rejected', 'This integration cannot read the event');
+  const lead = await operations.leads.read(session, event.payload);
+  return async (tx, ctx) => {
+    // The same answer can also arrive another way, for example after connecting the service again.
+    const { googleLeadId } = lead.touch;
+    const earlier = googleLeadId ? await tx.leadTouch.findFirst({ where: { googleLeadId } }) : null;
+    if (earlier) return { leadId: earlier.leadId, isDuplicate: true };
+    const captured = await fromConnector(tx, lead, row.fieldMapping as Record<string, string>);
+    const { id } = await captureLeadIn(
+      tx,
+      ctx,
+      { ...captured, tags: event.isTest ? ['Test'] : [] },
+      { activity: `added this lead from ${connector.name}`, isDemo: from.isDemo },
+    );
+    return { leadId: id };
+  };
 }
 
 /** Turns a stored event into its record. Running it twice changes nothing. */
@@ -69,33 +129,15 @@ export async function processWebhookEvent(deps: Deps, id: string, isLast: boolea
   const event = await deps.db.webhookEvent.findUniqueOrThrow({ where: { id } });
   try {
     if (!event.connectionId) throw new ProviderError('auth', 'This integration is not connected');
-    const { operations, session, connector, row } = await openConnection(deps, event.connectionId);
-    if (!operations.leads) throw new ProviderError('rejected', 'This integration cannot read the event');
-    const lead = await operations.leads.read(session, event.payload);
+    const apply = await interpret(await openConnection(deps, event.connectionId), event);
     await deps.db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "WebhookEvent" WHERE id = ${id}::uuid FOR UPDATE`;
       const now = await tx.webhookEvent.findUniqueOrThrow({ where: { id }, select: { status: true } });
       if (now.status !== 'PROCESSING') return;
-      // The same answer can also arrive another way, for example after connecting the service again.
-      const { googleLeadId } = lead.touch;
-      const earlier = googleLeadId ? await tx.leadTouch.findFirst({ where: { googleLeadId } }) : null;
-      const leadId =
-        earlier?.leadId ??
-        (
-          await captureLeadIn(
-            tx,
-            { ...deps, actor: SYSTEM_ACTOR },
-            { ...fromConnector(lead), tags: event.isTest ? ['Test'] : [] },
-            {
-              activity: `added this lead from ${connector.name}`,
-              // Test leads never count as real ones: they are not reported to ad platforms.
-              isDemo: event.isTest || row.status === 'DEMO',
-            },
-          )
-        ).id;
+      const { leadId, isDuplicate } = await apply(tx, { ...deps, actor: SYSTEM_ACTOR });
       await tx.webhookEvent.update({
         where: { id },
-        data: { status: earlier ? 'DUPLICATE' : 'PROCESSED', resultLeadId: leadId, processedAt: new Date() },
+        data: { status: isDuplicate ? 'DUPLICATE' : 'PROCESSED', resultLeadId: leadId, processedAt: new Date() },
       });
     });
   } catch (error) {

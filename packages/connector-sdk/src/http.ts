@@ -36,12 +36,14 @@ export interface RequestOptions<T extends z.ZodType> {
   form?: Record<string, string>;
   body?: Uint8Array;
   timeoutMs?: number;
+  /** The answer is a file: `schema` gets a Buffer instead of parsed JSON. */
+  raw?: boolean;
 }
 export type Http = <T extends z.ZodType>(url: string, options: RequestOptions<T>) => Promise<z.output<T>>;
 
 const MAX_ANSWER_BYTES = 50 * 1024 * 1024;
 
-async function readLimited(res: Response): Promise<string> {
+async function readLimited(res: Response): Promise<Buffer> {
   const chunks: Uint8Array[] = [];
   let size = 0;
   for await (const chunk of res.body ?? []) {
@@ -49,7 +51,7 @@ async function readLimited(res: Response): Promise<string> {
     if (size > MAX_ANSWER_BYTES) throw new ProviderError('rejected', 'The service sent too much data');
     chunks.push(chunk);
   }
-  return Buffer.concat(chunks).toString('utf8');
+  return Buffer.concat(chunks);
 }
 const retryAfter = (res: Response) => {
   const value = res.headers.get('retry-after');
@@ -63,10 +65,10 @@ const retryAfter = (res: Response) => {
  * queue does, with growing delays, and it survives a restart.
  */
 export function createHttp(fetchFn: typeof fetch = fetch): Http {
-  return async (url, { schema, method = 'GET', token, headers, json, form, body, timeoutMs = 30_000 }) => {
+  return async (url, { schema, method = 'GET', token, headers, json, form, body, timeoutMs = 30_000, raw }) => {
     const host = new URL(url).hostname;
     let res: Response;
-    let text: string;
+    let bytes: Buffer;
     try {
       res = await fetchFn(url, {
         method,
@@ -82,14 +84,14 @@ export function createHttp(fetchFn: typeof fetch = fetch): Http {
         body:
           json !== undefined ? JSON.stringify(json) : form ? new URLSearchParams(form) : (body as RequestInit['body']),
       });
-      text = await readLimited(res);
+      bytes = await readLimited(res);
     } catch (error) {
       if (error instanceof ProviderError) throw error;
       throw new ProviderError('temporary', `${host} could not be reached`);
     }
     let answer: unknown = null;
     try {
-      answer = text ? JSON.parse(text) : {};
+      answer = raw && res.ok ? bytes : bytes.length > 0 ? JSON.parse(bytes.toString('utf8')) : {};
     } catch {
       // Handled below: an error page is judged by its status, and a successful answer must be JSON.
     }

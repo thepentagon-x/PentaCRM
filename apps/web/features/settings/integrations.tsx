@@ -1,5 +1,5 @@
 'use client';
-import type { ConnectionStatus, Connector, Paged, WebhookEvent } from '@pentacrm/contracts';
+import type { ConnectionStatus, Connector, OutsideForms, Paged, WebhookEvent } from '@pentacrm/contracts';
 import {
   Badge,
   Button,
@@ -21,7 +21,7 @@ import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { DataTable } from '@/components/data-table';
 import { Details } from '@/components/details';
-import { useAction, useApi, useCan, useMe } from '@/hooks/use-api';
+import { useAction, useApi, useCan, useLookups, useMe } from '@/hooks/use-api';
 import { api } from '@/lib/api';
 import { dateTime, relative, titleCase } from '@/lib/format';
 import { fieldErrors } from './general';
@@ -38,7 +38,7 @@ const STATUS: Record<ConnectionStatus, { tone: Tone; label: string; text: string
 const statusOf = (c: Connector) => c.connection?.status ?? 'NOT_CONFIGURED';
 /** A service that only calls us cannot be asked whether it works, so the page does not claim it was. */
 const statusText = (c: Connector) =>
-  statusOf(c) === 'CONNECTED' && c.auth === 'secret' && c.capabilities.includes('webhooks')
+  statusOf(c) === 'CONNECTED' && c.capabilities.includes('leads') && !c.capabilities.includes('sync')
     ? c.connection?.lastSyncAt
       ? 'Receiving events.'
       : 'Ready. No event has arrived yet.'
@@ -198,6 +198,9 @@ export function ConnectorPage({ connectorKey }: { connectorKey: string }) {
         </Section>
       )}
       {c.configFields.length > 0 && manage && <ConfigForm key={c.connection?.id ?? 'new'} connector={c} />}
+      {c.capabilities.includes('leads') && c.capabilities.includes('sync') && live && can('connectors.manage') && (
+        <FormMapping connectorKey={c.key} />
+      )}
       {c.capabilities.includes('webhooks') && can('connectors.manage') && (
         <Events connectorKey={c.key} canTest={live} />
       )}
@@ -318,6 +321,88 @@ function ConfigForm({ connector: c }: { connector: Connector }) {
   );
 }
 
+const LEAD_FIELDS = [
+  ['fullName', 'Full name'],
+  ['email', 'Email'],
+  ['phone', 'Phone'],
+  ['company', 'Company'],
+  ['jobTitle', 'Job title'],
+] as const;
+/** The forms on the other side, and which field each answer fills. */
+function FormMapping({ connectorKey }: { connectorKey: string }) {
+  const { data, error, refetch } = useApi<OutsideForms>(`/connectors/${connectorKey}/forms`, undefined, {
+    staleTime: 60_000,
+  });
+  const { customFields } = useLookups();
+  const [changes, setChanges] = useState<Record<string, string>>({});
+  const save = useAction(
+    (mapping: Record<string, string>) =>
+      api(`/connectors/${connectorKey}/mapping`, { method: 'PUT', body: { mapping } }),
+    { success: 'Fields saved. They apply to new leads.', onSuccess: () => setChanges({}) },
+  );
+  const mapping = { ...data?.mapping, ...changes };
+  return (
+    <Section title="Lead forms">
+      {error && !data ? (
+        <ErrorState message={error.message} onRetry={() => void refetch()} />
+      ) : !data ? (
+        <SkeletonRows rows={3} />
+      ) : data.data.length === 0 ? (
+        <EmptyState title="No forms yet">Forms you create for this page appear here.</EmptyState>
+      ) : (
+        <form
+          className="grid gap-5 p-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate(Object.fromEntries(Object.entries(mapping).filter(([, target]) => target)));
+          }}
+        >
+          <p className="text-muted">
+            Choose where each answer goes. The same question goes to the same field in every form.
+          </p>
+          {data.data.map((form) => (
+            <fieldset key={form.id} className="grid gap-2">
+              <legend className="mb-2 flex items-center gap-2 font-medium">
+                {form.name} {!form.isActive && <Badge tone="gray">Not active</Badge>}
+              </legend>
+              {form.questions.map((q) => (
+                <label key={q.key} className="grid items-center gap-1 sm:grid-cols-2 sm:gap-4">
+                  <span className="break-words">{q.label}</span>
+                  {q.isKnown ? (
+                    <span className="text-muted">Filled in automatically</span>
+                  ) : (
+                    <Select
+                      value={mapping[q.key] ?? ''}
+                      onChange={(e) => setChanges({ ...changes, [q.key]: e.target.value })}
+                    >
+                      <option value="">Description</option>
+                      {LEAD_FIELDS.map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                      {customFields
+                        .filter((f) => f.recordType === 'LEAD')
+                        .map((f) => (
+                          <option key={f.key} value={`cf_${f.key}`}>
+                            {f.label}
+                          </option>
+                        ))}
+                    </Select>
+                  )}
+                </label>
+              ))}
+            </fieldset>
+          ))}
+          <Button type="submit" variant="primary" className="justify-self-start" disabled={save.isPending}>
+            Save fields
+          </Button>
+        </form>
+      )}
+    </Section>
+  );
+}
+
 const EVENT_TONE = {
   RECEIVED: 'gray',
   PROCESSING: 'blue',
@@ -336,7 +421,7 @@ function Events({ connectorKey, canTest }: { connectorKey: string; canTest: bool
     success: 'Queued again',
   });
   const test = useAction(() => api(`/connectors/${connectorKey}/test-event`, { method: 'POST' }), {
-    success: 'Test event sent. It makes a lead tagged “Test”.',
+    success: 'Test event sent. It uses an invented person tagged “Test”.',
   });
   return (
     <Section

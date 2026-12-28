@@ -85,6 +85,35 @@ function GeneralForm({ initial }: { initial: WorkspaceSettings }) {
   );
 }
 
+function PhoneForm({ initial }: { initial: string | null }) {
+  const [phone, setPhone] = useState(initial ?? '');
+  const save = useAction(() => api('/auth/me', { method: 'PATCH', body: { phone: phone.trim() || null } }), {
+    success: 'Phone number saved',
+  });
+  return (
+    <Section title="Your phone" className="mb-4 max-w-lg">
+      <form
+        className="grid gap-4 p-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        <Field
+          label="Phone number"
+          error={fieldErrors(save.error).phone}
+          hint="When you start a call from the CRM, this phone rings first. Customers do not see it."
+        >
+          <Input type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        </Field>
+        <Button type="submit" variant="primary" className="justify-self-start" disabled={save.isPending}>
+          Save phone number
+        </Button>
+      </form>
+    </Section>
+  );
+}
+
 export function ProfilePage() {
   const { data: me } = useMe();
   const [currentPassword, setCurrent] = useState('');
@@ -103,6 +132,7 @@ export function ProfilePage() {
   return (
     <>
       <SettingsHeading title={me.name} intro={`${me.email}. Your role is ${me.role.name}.`} />
+      <PhoneForm initial={me.phone} />
       <Section title="Change password" className="max-w-lg">
         <form
           className="grid gap-4 p-4"

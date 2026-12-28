@@ -80,6 +80,8 @@ test('a published form works on its own websites and nowhere else', async () => 
   expect(definition.status).toBe(200);
   expect(definition.res.headers['access-control-allow-origin']).toBe(SITE);
   expect(Object.keys(definition.body)).toEqual(['fields', 'submitLabel']);
+  // What a hidden field holds is nobody else's business.
+  expect(JSON.stringify(definition.body)).not.toContain('Fallback campaign');
   const preflight = await visitor('OPTIONS', `${publicKey}/submissions`);
   expect(preflight.status).toBe(204);
   expect(preflight.res.headers['access-control-allow-headers']).toBe('content-type');

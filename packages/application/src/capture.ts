@@ -89,6 +89,8 @@ export interface CapturedLead {
   customFields?: CustomValues;
   tags?: string[];
 }
+/** Lead fields that an answer from an outside form can fill. Custom fields are `cf_` and their key. */
+export const MAPPABLE = ['fullName', 'email', 'phone', 'company', 'jobTitle'] as const;
 const consentOf = (given: boolean | undefined) => (given === undefined ? undefined : given ? 'GRANTED' : 'DENIED');
 const cut = (value: string | null | undefined, length: number) => value?.trim().slice(0, length) || undefined;
 
@@ -143,10 +145,34 @@ export async function captureLeadIn(
   });
 }
 
-/** A lead as a connector describes it. */
-export const fromConnector = ({ answers, source, touch, ...lead }: IncomingLead): CapturedLead => ({
-  ...lead,
-  sourceKey: source,
-  description: answers.map((a) => `${a.question}: ${a.answer}`).join('\n'),
-  lastTouch: { ...touch, occurredAt: lead.submittedAt },
-});
+/** A lead as a connector describes it, with an admin's choice of where the other answers go. */
+export async function fromConnector(
+  tx: Tx,
+  { answers, source, touch, ...lead }: IncomingLead,
+  mapping: Record<string, string> = {},
+): Promise<CapturedLead> {
+  // A custom field can be removed after it was chosen. Its answer is then kept in the description.
+  const custom = await tx.customFieldDefinition.findMany({
+    where: { recordType: 'LEAD', isActive: true },
+    select: { key: true },
+  });
+  const known: Partial<Record<(typeof MAPPABLE)[number], string>> = {};
+  const customFields: CustomValues = {};
+  const rest: string[] = [];
+  for (const { key, question, answer } of answers) {
+    const target = Object.hasOwn(mapping, key) ? mapping[key] : undefined;
+    const core = MAPPABLE.find((f) => f === target);
+    const field = custom.find((f) => `cf_${f.key}` === target);
+    if (core) known[core] = answer;
+    else if (field) customFields[field.key] = answer;
+    else rest.push(`${question}: ${answer}`);
+  }
+  return {
+    ...lead,
+    ...known,
+    customFields,
+    sourceKey: source,
+    description: rest.join('\n'),
+    lastTouch: { ...touch, occurredAt: lead.submittedAt },
+  };
+}

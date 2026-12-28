@@ -14,6 +14,7 @@ import type * as c from '@pentacrm/contracts';
 import type { ConnectorConnection, Prisma, Tx } from '@pentacrm/database';
 import { DomainError, can, conflict, forbidden, invalid, notFound, requirePermission } from '@pentacrm/domain';
 import { z } from 'zod';
+import { MAPPABLE } from './capture';
 import { addAudit, addEvent, isoOrNull, requireUser, type Ctx, type Deps } from './context';
 
 type Secrets = Record<string, string>;
@@ -52,7 +53,7 @@ function assertManage(ctx: Ctx, connector: Connector): void {
   else requirePermission(ctx.actor, 'connectors.manage');
 }
 
-const webhookUrl = (deps: Deps, key: string) => `${deps.webOrigin}/api/v1/webhooks/${key}`;
+export const webhookUrl = (deps: Deps, key: string) => `${deps.webOrigin}/api/v1/webhooks/${key}`;
 export const oauthRedirectUri = (deps: Deps) => `${deps.webOrigin}/api/v1/connectors/oauth/callback`;
 
 // ───────────── Reading ─────────────
@@ -127,6 +128,9 @@ export async function saveConnectorConfig(
   const typed = Object.fromEntries(
     secretKeys.flatMap((f) => (input.secrets[f.key]?.trim() ? [[f.key, input.secrets[f.key]?.trim() ?? '']] : [])),
   );
+  for (const f of secretKeys)
+    if (typed[f.key] && f.minLength && (typed[f.key]?.length ?? 0) < f.minLength)
+      fields[f.key] = `Use at least ${f.minLength} characters`;
   for (const f of secretKeys) if (f.required && !typed[f.key] && !stored[f.key]) fields[f.key] = 'Enter this value';
   if (!parsed.success || Object.keys(fields).length > 0) throw invalid('Check the settings', { fields });
 
@@ -343,6 +347,25 @@ export async function openConnection(deps: Deps, id: string): Promise<OpenConnec
 }
 const refuseToConnect: Session['http'] = () => Promise.reject(new ProviderError('rejected', 'Demo mode sends nothing'));
 
+/** The first usable shared connection of a kind, such as the one that sends messages. */
+export async function connectionFor(deps: Deps, capability: 'messages' | 'calls'): Promise<ConnectorConnection | null> {
+  const keys = deps.connectors.all.filter((c) => c.capabilities.includes(capability)).map((c) => c.key);
+  return deps.db.connectorConnection.findFirst({
+    where: { connectorKey: { in: keys }, userId: null, status: { in: [...USABLE] } },
+    orderBy: { createdAt: 'asc' },
+  });
+}
+
+/** Asks an outside service while someone waits. Its refusal becomes a message they can read. */
+export async function askService<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof ProviderError) throw new DomainError('UPSTREAM', error.message);
+    throw error;
+  }
+}
+
 /** Records a failure on the connection. Its message is safe to show; anything unexpected gets a general one. */
 export async function connectionFailed(deps: Deps, id: string, error: unknown): Promise<void> {
   await deps.db.connectorConnection.updateMany({
@@ -381,12 +404,36 @@ export async function checkConnector(ctx: Ctx, key: string): Promise<void> {
   // Services with keys instead of a sign-in are connected as soon as the keys work.
   if (!connector.oauth && row.status === 'DISCONNECTED' && row.secretsEncrypted)
     await ctx.db.connectorConnection.update({ where: { id: row.id }, data: { status: 'ERROR' } });
-  try {
-    await checkConnection(ctx, row.id);
-  } catch (error) {
-    if (error instanceof ProviderError) throw new DomainError('UPSTREAM', error.message);
-    throw error;
-  }
+  await askService(() => checkConnection(ctx, row.id));
+}
+
+// ───────────── Outside lead forms ─────────────
+
+/** The forms on the other side, and where their answers go. */
+export async function listOutsideForms(ctx: Ctx, key: string): Promise<c.OutsideForms> {
+  requirePermission(ctx.actor, 'connectors.manage');
+  const { row } = await ownConnection(ctx, key);
+  const data = await askService(async () => {
+    const { operations, session } = await openConnection(ctx, row.id);
+    if (!operations.leads?.forms) throw invalid('This integration cannot list its forms');
+    return operations.leads.forms(session);
+  });
+  return { data, mapping: row.fieldMapping as Record<string, string> };
+}
+
+export async function saveFieldMapping(ctx: Ctx, key: string, mapping: Record<string, string>): Promise<void> {
+  requirePermission(ctx.actor, 'connectors.manage');
+  const { row } = await ownConnection(ctx, key);
+  const custom = await ctx.db.customFieldDefinition.findMany({
+    where: { recordType: 'LEAD', isActive: true },
+    select: { key: true },
+  });
+  const allowed = new Set<string>([...MAPPABLE, ...custom.map((f) => `cf_${f.key}`)]);
+  if (Object.values(mapping).some((target) => !allowed.has(target))) throw invalid('Choose one of the lead fields');
+  await ctx.db.$transaction(async (tx) => {
+    await tx.connectorConnection.update({ where: { id: row.id }, data: { fieldMapping: mapping } });
+    await addAudit(tx, ctx, 'connector.fields_mapped', row.id, { connector: key, count: Object.keys(mapping).length });
+  });
 }
 
 export async function requestSync(ctx: Ctx, key: string): Promise<void> {

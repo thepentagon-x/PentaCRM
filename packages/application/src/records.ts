@@ -260,7 +260,7 @@ export async function listCalls(ctx: Ctx, parent: Parent): Promise<c.Call[]> {
     durationSec: x.durationSec,
     startedAt: iso(x.startedAt),
     summary: x.summary,
-    recordingUrl: x.recordingUrl,
+    recordingUrl: x.recordingId && `/api/v1/calls/${x.id}/recording`,
     provider: x.provider,
     user: x.user,
   }));

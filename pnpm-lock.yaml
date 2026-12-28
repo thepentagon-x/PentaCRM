@@ -538,9 +538,18 @@ importers:
       '@pentacrm/connector-google-ads-lead-forms':
         specifier: workspace:*
         version: link:../google-ads-lead-forms
+      '@pentacrm/connector-meta-lead-ads':
+        specifier: workspace:*
+        version: link:../meta-lead-ads
       '@pentacrm/connector-sdk':
         specifier: workspace:*
         version: link:../../connector-sdk
+      '@pentacrm/connector-telephony':
+        specifier: workspace:*
+        version: link:../telephony
+      '@pentacrm/connector-whatsapp-business':
+        specifier: workspace:*
+        version: link:../whatsapp-business
 
   packages/connectors/telephony:
     dependencies:

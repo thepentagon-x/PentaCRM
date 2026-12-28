@@ -197,7 +197,7 @@ const candidateOut = (ctx: Ctx, { lead, reasons }: Match): c.DuplicateCandidate 
 };
 
 /** Two copies of one person arriving together wait for each other, so the second sees the first. */
-async function lockIdentity(tx: Tx, keys: (string | null)[]): Promise<void> {
+export async function lockIdentity(tx: Tx, keys: (string | null)[]): Promise<void> {
   for (const key of keys.filter((k): k is string => !!k).sort()) {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`lead:${key}`}, 0))`;
   }

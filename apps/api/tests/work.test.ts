@@ -226,7 +226,8 @@ test('messages follow the lead, and sending says when WhatsApp is not set up', a
   const leadId = body.data[0]?.lead.id ?? (await api.db.lead.findFirstOrThrow()).id;
   expect((await admin('GET', `/messages?leadId=${leadId}`)).status).toBe(200);
   await api.db.connectorConnection.deleteMany();
-  expect((await admin('POST', '/messages', { leadId, body: 'Hi' })).status).toBe(400);
+  const refused = await admin('POST', '/messages', { leadId, body: 'Hi' });
+  expect([refused.status, refused.body.error.message]).toEqual([409, expect.stringMatching(/not connected/)]);
 });
 
 test('reminders are sent once, to the right person', async () => {

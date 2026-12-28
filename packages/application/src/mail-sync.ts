@@ -1,4 +1,4 @@
-/** Reading and sending mail through a connected mailbox. Runs in the worker. */
+/** Syncing connections, and reading and sending mail through a connected mailbox. Runs in the worker. */
 import { ProviderError, type IncomingEmail } from '@pentacrm/connector-sdk';
 import type { ConnectorConnection, Tx } from '@pentacrm/database';
 import { SYSTEM_ACTOR, normalizeEmail } from '@pentacrm/domain';
@@ -9,25 +9,41 @@ import { contactScope } from './access';
 import { addEvent, notify, ownScope, settingsOf, type Ctx, type Deps } from './context';
 import { emailActivity } from './emails';
 import { createLeadIn } from './leads';
+import { storeEvents } from './webhooks';
 import { MAX_FILE_BYTES, cleanFileName } from './records';
 
 const system = (deps: Deps): Ctx => ({ ...deps, actor: SYSTEM_ACTOR });
 const isUniqueError = (error: unknown) => (error as { code?: string } | null)?.code === 'P2002';
 
-/** Reads new mail, page by page. The position is saved after each page, so a restart continues there. */
+/** Reads new mail or events, page by page. The position is saved after each page, so a restart continues there. */
 export async function syncConnection(deps: Deps, id: string): Promise<{ saved: number }> {
   let saved = 0;
   try {
     const opened = await openConnection(deps, id);
     const { operations, session, row } = opened;
-    if (!operations.email) return { saved };
+    const { email, events } = operations;
+    const readEvents =
+      events &&
+      (async (cursor: string | null) => {
+        const page = await events.fetch(session, cursor);
+        saved += await storeEvents(system(deps), row, page.events);
+        return page;
+      });
+    const readMail =
+      email &&
+      (async (cursor: string | null) => {
+        const page = await email.readPage(session, cursor);
+        for (const message of page.messages) if (await saveEmail(deps, opened, message, page.isBackfill)) saved++;
+        return page;
+      });
+    const readNext = readEvents ?? readMail;
+    if (!readNext) return { saved };
     const isDemo = row.status === 'DEMO';
     // Demo stays labelled Demo throughout.
     await deps.db.connectorConnection.updateMany({ where: { id, status: 'CONNECTED' }, data: { status: 'SYNCING' } });
     let cursor = row.syncCursor;
     for (let more = true; more;) {
-      const page = await operations.email.readPage(session, cursor);
-      for (const email of page.messages) if (await saveEmail(deps, opened, email, page.isBackfill)) saved++;
+      const page = await readNext(cursor);
       cursor = page.cursor;
       more = page.hasMore;
       const { count } = await deps.db.connectorConnection.updateMany({

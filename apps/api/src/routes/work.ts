@@ -136,8 +136,14 @@ export function workRoutes(app: App, deps: AppDeps): void {
   messages('GET /messages', {
     summary: 'Messages with one lead',
     query: z.object({ leadId: c.id }),
-    returns: c.listOf(c.message),
-    run: async (ctx, { query }) => ({ data: await s.listMessages(ctx, query.leadId) }),
+    returns: c.messageHistory,
+    run: (ctx, { query }) => s.listMessages(ctx, query.leadId),
+  });
+  messages('GET /messages/templates', {
+    summary: 'Approved templates that can be filled in here',
+    returns: c.listOf(c.messageTemplate),
+    config: { rateLimit: { max: deps.config.RATE_LIMIT_CONNECTORS, timeWindow: '1 minute' } },
+    run: async (ctx) => ({ data: await s.listTemplates(ctx) }),
   });
   messages('POST /messages', {
     summary: 'Queue a message',

@@ -136,6 +136,22 @@ function webhooks(app: App, deps: AppDeps): void {
   // Signatures cover the exact bytes, so nothing here may parse the body first.
   app.removeAllContentTypeParsers();
   app.addContentTypeParser('*', { parseAs: 'buffer' }, (_request, body, done) => done(null, body));
+  app.get(
+    '/:key',
+    {
+      config: { public: true, rateLimit: { max: deps.config.RATE_LIMIT_WEBHOOKS, timeWindow: '1 minute' } },
+      schema: {
+        tags: ['Public'],
+        summary: 'Proves to a service that the address belongs to this CRM',
+        security: [],
+        params: formKey,
+      },
+    },
+    async (request, reply) => {
+      const query = new URL(request.url, deps.webOrigin).searchParams;
+      return reply.type('text/plain').send(await s.answerWebhookChallenge(deps, request.params.key, query));
+    },
+  );
   app.post(
     '/:key',
     {
@@ -154,7 +170,7 @@ function webhooks(app: App, deps: AppDeps): void {
         Object.entries(request.headers).map(([name, value]) => [name, Array.isArray(value) ? value[0] : value]),
       );
       const body = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
-      await s.receiveWebhook(deps, request.params.key, { body, headers });
+      await s.receiveWebhook(deps, request.params.key, { url: deps.webOrigin + request.url, body, headers });
       return {};
     },
   );

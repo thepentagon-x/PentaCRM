@@ -9,6 +9,8 @@ export interface ConfigField {
   required: boolean;
   help?: string;
   options?: { value: string; label: string }[];
+  /** For secrets that somebody makes up. A shorter one is refused before it is saved. */
+  minLength?: number;
 }
 
 export type Capability = 'sync' | 'webhooks' | 'email' | 'conversions' | 'messages' | 'leads' | 'calls';
@@ -82,6 +84,8 @@ export interface EmailOperations<C> {
 
 // ───────────── Webhooks ─────────────
 export interface IncomingRequest {
+  /** The full public address that was called, because some signatures cover it. */
+  url: string;
   /** Exactly as received, because signatures cover the bytes. */
   body: Buffer;
   headers: Record<string, string | undefined>;
@@ -96,8 +100,19 @@ export interface IncomingEvent {
 export interface WebhookOperations<C> {
   /** Proves the request came from the service and splits it into events. Throws an `auth` error if it did not. */
   receive(session: Session<C>, request: IncomingRequest): IncomingEvent[];
+  /** Some services first ask whether the address is ours. Returns the text they expect, or throws an `auth` error. */
+  challenge?(session: Session<C>, query: URLSearchParams): string;
   /** An invented event, for trying the whole path without the service. */
   sample(): IncomingEvent;
+}
+/** Fetches events that a webhook missed. They take the same path, so one that also arrived is stored once. */
+export interface EventOperations<C> {
+  fetch(session: Session<C>, cursor: string | null): Promise<EventPage>;
+}
+export interface EventPage {
+  events: IncomingEvent[];
+  cursor: string;
+  hasMore: boolean;
 }
 
 // ───────────── Leads ─────────────
@@ -108,7 +123,7 @@ export interface IncomingLead {
   company: string | null;
   jobTitle: string | null;
   /** Answers without a field of their own. */
-  answers: { question: string; answer: string }[];
+  answers: { key: string; question: string; answer: string }[];
   submittedAt: Date | null;
   /** The key of the lead source in the CRM. */
   source: string;
@@ -117,9 +132,97 @@ export interface IncomingLead {
   adGroup: string | null;
   touch: { gclid?: string | null; googleLeadId?: string | null };
 }
+export interface LeadFormInfo {
+  id: string;
+  name: string;
+  isActive: boolean;
+  /** `isKnown`: the connector already puts the answer in the right field. */
+  questions: { key: string; label: string; isKnown: boolean }[];
+}
 export interface LeadOperations<C> {
   /** Turns a stored event into a lead. May ask the service for the details. */
   read(session: Session<C>, payload: unknown): Promise<IncomingLead>;
+  /** The forms of the connected account, so an admin can choose where each answer goes. */
+  forms?(session: Session<C>): Promise<LeadFormInfo[]>;
+}
+
+// ───────────── Messages ─────────────
+export interface MessageTemplate {
+  name: string;
+  language: string;
+  body: string;
+  /** Names of the gaps in the body, in order. */
+  variables: string[];
+}
+export interface OutgoingMessage {
+  /** The CRM's own ID. The service returns it with the delivery status. */
+  reference: string;
+  to: string;
+  body: string;
+  template: { name: string; language: string; values: { name: string; value: string }[] } | null;
+}
+export type MessageUpdate =
+  | {
+      kind: 'message';
+      id: string;
+      /** International format. Null when the person hides their number. */
+      from: string | null;
+      /** The service's own ID of the person. */
+      userId: string | null;
+      name: string | null;
+      body: string;
+      sentAt: Date;
+      /** Set when the conversation began with an ad. */
+      ad: { platform: string; id: string | null } | null;
+    }
+  | {
+      kind: 'status';
+      id: string;
+      reference: string | null;
+      status: 'SENT' | 'DELIVERED' | 'READ' | 'FAILED';
+      error: string | null;
+    };
+export interface MessageOperations<C> {
+  /** The key of the lead source for people who write first. */
+  source: string;
+  read(payload: unknown): MessageUpdate;
+  send(session: Session<C>, message: OutgoingMessage): Promise<{ id: string }>;
+  templates(session: Session<C>): Promise<MessageTemplate[]>;
+}
+
+// ───────────── Calls ─────────────
+export type CallStatus = 'RINGING' | 'IN_PROGRESS' | 'COMPLETED' | 'NO_ANSWER' | 'BUSY' | 'FAILED';
+export interface OutgoingCall {
+  /** The CRM's own ID of the call, returned with every event about it. */
+  reference: string;
+  /** Rings first. */
+  agentNumber: string;
+  customerNumber: string;
+  /** Where the service reports what happens. */
+  webhookUrl: string;
+}
+export interface CallUpdate {
+  id: string;
+  reference: string | null;
+  direction: 'INBOUND' | 'OUTBOUND';
+  from: string | null;
+  to: string | null;
+  /** Null when the event is only about the recording. */
+  status: CallStatus | null;
+  /** The status is about the colleague's side of the call, and counts only if nothing better is known. */
+  isIndirect: boolean;
+  durationSec: number | null;
+  startedAt: Date | null;
+  recordingId: string | null;
+}
+export interface CallOperations<C> {
+  source: string;
+  read(payload: unknown): CallUpdate;
+  start(session: Session<C>, call: OutgoingCall): Promise<{ id: string; status: CallStatus }>;
+  /** Whether a call from an unknown number becomes a lead. */
+  createsLeads(config: C): boolean;
+  /** MP3. */
+  readRecording(session: Session<C>, recordingId: string): Promise<Buffer>;
 }
 
 // ───────────── Conversions ─────────────
@@ -174,7 +277,10 @@ export interface Operations<C = Record<string, unknown>> {
   check(session: Session<C>): Promise<{ account?: string }>;
   email?: EmailOperations<C>;
   webhooks?: WebhookOperations<C>;
+  events?: EventOperations<C>;
   leads?: LeadOperations<C>;
+  messages?: MessageOperations<C>;
+  calls?: CallOperations<C>;
   conversions?: ConversionOperations<C>;
 }
 

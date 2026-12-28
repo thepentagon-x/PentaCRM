@@ -65,11 +65,14 @@ export function authRoutes(app: App, deps: AppDeps): void {
       return { ok: true as const };
     },
   );
-  router(
-    app,
-    deps,
-    'Auth',
-  )('GET /auth/me', {
+  const account = router(app, deps, 'Auth');
+  account('PATCH /auth/me', {
+    summary: 'Change your own details',
+    body: c.profileInput,
+    returns: c.me,
+    run: (ctx, { body }) => s.updateProfile(ctx, body),
+  });
+  account('GET /auth/me', {
     summary: 'The signed-in user, their permissions and the workspace',
     returns: c.me,
     run: (ctx) => s.getMe(ctx),

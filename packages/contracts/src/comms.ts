@@ -79,6 +79,20 @@ export const message = z.object({
   sentAt: isoDate,
 });
 export type Message = z.infer<typeof message>;
+/** `mayWriteFreely` is false when the service only accepts templates at the moment. */
+export const messageHistory = z.object({
+  data: z.array(message),
+  state: z.enum(['CONNECTED', 'DEMO', 'OFF']),
+  mayWriteFreely: z.boolean(),
+});
+export type MessageHistory = z.infer<typeof messageHistory>;
+export const messageTemplate = z.object({
+  name: z.string(),
+  language: z.string(),
+  body: z.string(),
+  variables: z.array(z.string()),
+});
+export type MessageTemplate = z.infer<typeof messageTemplate>;
 export const conversation = z.object({
   lead: ref,
   phone: z.string().nullable(),
@@ -87,8 +101,19 @@ export const conversation = z.object({
 });
 export type Conversation = z.infer<typeof conversation>;
 export const sendMessageInput = z
-  .object({ leadId: id, body: z.string().trim().max(4000).default(''), templateName: z.string().max(200).optional() })
-  .refine((v) => v.body || v.templateName, { path: ['body'], message: 'Write a message first' });
+  .object({
+    leadId: id,
+    body: z.string().trim().max(4000).default(''),
+    template: z
+      .object({
+        name: z.string().min(1).max(512),
+        language: z.string().min(1).max(20),
+        /** One for each gap, in the order of `variables`. */
+        values: z.array(z.string().trim().min(1).max(1000)).max(50).default([]),
+      })
+      .optional(),
+  })
+  .refine((v) => v.body || v.template, { path: ['body'], message: 'Write a message first' });
 
 export const notification = z.object({
   id,

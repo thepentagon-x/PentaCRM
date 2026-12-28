@@ -45,3 +45,7 @@
   with the event. Stored events are personal data: the API lists them without their contents.
 - The website script inserts text, never HTML, and sends no cookies to the CRM.
 - Conversions are sent only with the consent that was recorded. Google's error texts are replaced by our own.
+- Meta signs events with the app secret and Twilio with the auth token. The signature is checked over the exact bytes
+  before anything is read. Events of another page, number or account are not taken.
+- Recordings are fetched through the API, which first checks access to the lead or deal. Notifications never quote a
+  message.
