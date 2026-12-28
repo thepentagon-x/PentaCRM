@@ -13,11 +13,9 @@
 - [x] Phase 7: lead forms, website script, Google lead webhook, conversion uploads
 - [x] Phase 8: Meta lead ads, WhatsApp messages and templates, calls and recordings with Twilio
 - [x] Phase 9: automation engine, scheduled reports, Google Ads funnel report, Excel export of reports
+- [x] Phase 10: images, proxy with load balancing, caching, script policy, metrics and alerts, clean-up, tested backup and restore
 
 ## Next
-
-## Backlog
-- [ ] Phase 10: production infrastructure
 - [ ] Phase 11: final verification
 
 ## Blocked

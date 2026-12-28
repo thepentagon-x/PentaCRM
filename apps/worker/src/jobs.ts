@@ -1,5 +1,6 @@
 import {
   checkConnection,
+  cleanUp,
   closeStaleCalls,
   dueConversions,
   dueExecutions,
@@ -187,6 +188,7 @@ const TIMERS: Record<
       return addDue(queues.automations, 'automation.due', await dueExecutions(deps));
     },
   },
+  'clean-up': { every: 6 * 3_600_000, run: (deps) => cleanUp(deps) },
   reports: { every: 60_000, run: (deps) => sendReports(deps) },
   'check-all': {
     every: 3_600_000,
@@ -292,12 +294,14 @@ export async function startJobs(
     }
   })();
 
-  return async function stop() {
+  const all = [...Object.values(queues), timers];
+  async function stop() {
     stopping = true;
     wake();
     await relay;
     // Waits for running jobs to finish.
     await Promise.all(workers.map((w) => w.close()));
-    await Promise.all([...Object.values(queues), timers].map((q) => q.close()));
-  };
+    await Promise.all(all.map((q) => q.close()));
+  }
+  return { stop, queues: all };
 }

@@ -343,3 +343,26 @@ test('rate limits answer 429, and signing in has its own stricter one', async ()
     await small.stop();
   }
 });
+
+test('menus come from the cache, follow every change, and survive damaged entries', async () => {
+  const names = async () => (await priya('GET', '/lookups')).body.sources.map((s: { name: string }) => s.name);
+  const before = await names();
+  // Changed behind the back of the API, so an answer without it came from the cache.
+  await api.db.leadSource.create({ data: { key: 'hidden', name: 'Hidden' } });
+  expect(await names()).toEqual(before);
+  expect((await admin('POST', '/sources', { name: 'Fair', isActive: true })).status).toBe(201);
+  expect(await names()).toEqual(expect.arrayContaining(['Fair', 'Hidden']));
+  const prefix = api.deps.redis.options.keyPrefix ?? '';
+  const kept = (await api.deps.redis.keys(`${prefix}cache:reference:*`)).filter((key) => !key.endsWith(':version'));
+  expect(kept.length).toBeGreaterThan(0);
+  for (const key of kept) await api.deps.redis.set(key.slice(prefix.length), '{"users":1}');
+  expect(await names()).toContain('Fair');
+});
+
+test('the dashboard is kept for one person only and shows their own changes at once', async () => {
+  const total = async (who: typeof admin) => (await who('GET', '/dashboard')).body.totals.totalLeads as number;
+  const [all, own] = [await total(admin), await total(priya)];
+  expect(own).toBeLessThan(all);
+  expect((await priya('POST', '/leads', { fullName: 'Cache Test' })).status).toBe(201);
+  expect(await total(priya)).toBe(own + 1);
+});

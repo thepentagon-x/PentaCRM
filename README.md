@@ -3,7 +3,8 @@
 An independent CRM for sales teams: leads, deals, contacts, email, lead capture, automations and
 Google Ads conversion tracking. Built with Next.js, Fastify, PostgreSQL and Redis.
 
-> Under construction. [TASKS.md](TASKS.md) lists what works today.
+> Live Google, Meta, WhatsApp and Twilio accounts have not been tried yet: that needs your credentials.
+> In demo mode, pretend versions stand in for them and are labelled Demo. [TASKS.md](TASKS.md) has the details.
 
 ## Prerequisites
 
@@ -45,6 +46,8 @@ With `DEMO_MODE=true` the seed adds six accounts. All use the password in `DEMO_
 For a real workspace, set `DEMO_MODE=false` and run
 `ADMIN_EMAIL=you@company.com ADMIN_PASSWORD='a long password' pnpm db:seed` once.
 
+To run it for real, with HTTPS, several copies and backups, see [Deployment](docs/DEPLOYMENT.md).
+
 ## Commands
 
 | Command                                                      | Does                                                                                                   |
@@ -59,7 +62,7 @@ For a real workspace, set `DEMO_MODE=false` and run
 
 ## Documentation
 
-[Architecture](ARCHITECTURE.md) · [Tasks](TASKS.md) · [Contributor rules](CLAUDE.md) · [API](docs/API.md) · [Lead capture](docs/LEAD_CAPTURE.md) · [Automations](docs/AUTOMATIONS.md) · [Connectors](docs/CONNECTORS.md) · [Security](docs/SECURITY.md) · [Database](docs/DATABASE.md) ·
+[Architecture](ARCHITECTURE.md) · [Tasks](TASKS.md) · [Contributor rules](CLAUDE.md) · [API](docs/API.md) · [Lead capture](docs/LEAD_CAPTURE.md) · [Automations](docs/AUTOMATIONS.md) · [Connectors](docs/CONNECTORS.md) · [Deployment](docs/DEPLOYMENT.md) · [Security](docs/SECURITY.md) · [Database](docs/DATABASE.md) ·
 [Frappe reference](docs/FRAPPE_REFERENCE.md) · [Decisions](docs/decisions)
 
 ## Troubleshooting

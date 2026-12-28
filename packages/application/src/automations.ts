@@ -4,7 +4,7 @@
  */
 import { ProviderError } from '@pentacrm/connector-sdk';
 import * as c from '@pentacrm/contracts';
-import type { Automation, Prisma, Tx } from '@pentacrm/database';
+import type { Automation, AutomationExecution, Prisma, Tx } from '@pentacrm/database';
 import { DomainError, can, conflict, invalid, notFound, requirePermission, type Actor } from '@pentacrm/domain';
 import { z } from 'zod';
 import { actorForUser } from './auth';
@@ -200,7 +200,14 @@ export async function retryExecution(ctx: Ctx, automationId: string, id: string)
   await ctx.db.$transaction(async (tx) => {
     const { count } = await tx.automationExecution.updateMany({
       where: { id, automationId, status: 'FAILED' },
-      data: { status: 'WAITING', resumeAt: new Date(), attempts: 0, error: null, finishedAt: null },
+      data: {
+        status: 'WAITING',
+        resumeAt: new Date(),
+        attempts: 0,
+        error: null,
+        finishedAt: null,
+        authorizedById: ctx.actor.userId,
+      },
     });
     if (count === 0) throw notFound('Failed run');
     await addAudit(tx, ctx, 'automation.retried', automationId, { run: id });
@@ -249,6 +256,7 @@ export async function startAutomations(deps: Deps, event: TriggerEvent, post?: P
           recordType: 'lead',
           recordId: leadId,
           steps: a.steps ?? [],
+          authorizedById: a.savedById,
           depth: event.depth,
           resumeAt: now,
           status: stopped ? 'SKIPPED' : 'WAITING',
@@ -283,6 +291,7 @@ export async function startScheduled(deps: Deps, now = new Date()): Promise<numb
           recordType: 'lead',
           recordId: id,
           steps: a.steps ?? [],
+          authorizedById: a.savedById,
           status: 'WAITING' as const,
           resumeAt: now,
         })),
@@ -557,11 +566,11 @@ async function callWebhook(
   deps: Deps,
   ctx: Ctx,
   { url }: Action<'call_webhook'>,
-  run: { id: string; currentStep: number; startedAt: Date; automation: Automation },
+  run: AutomationExecution & { automation: Automation },
   lead: RunLead,
   post: PostPublic,
 ): Promise<Outcome> {
-  const author = run.automation.savedById ? await actorForUser(deps, run.automation.savedById) : null;
+  const author = run.authorizedById ? await actorForUser(deps, run.authorizedById) : null;
   const needed = ['automations.manage', 'records.read_all', 'records.export'] as const;
   if (!author || !needed.every((p) => can(author, p)))
     throw conflict('Whoever saved this automation may no longer send leads out. Someone who may has to save it again');
@@ -591,9 +600,10 @@ async function callWebhook(
       currency: lead.currency,
     },
   };
+  // First, so that no lead leaves without a line in the audit log.
+  await addAudit(deps.db, ctx, 'automation.lead_sent', lead.id, { host: new URL(url).hostname, run: run.id });
   try {
     const status = await post(url, body, { 'x-pentacrm-delivery': `${run.id}-${run.currentStep}` });
-    await addAudit(deps.db, ctx, 'automation.lead_sent', lead.id, { host: new URL(url).hostname });
     await save({ status: 'delivered', responseStatus: status, deliveredAt: new Date(), error: null });
     return done(`${new URL(url).hostname} answered with status ${status}`);
   } catch (error) {

@@ -1016,25 +1016,27 @@ enum ExecutionStatus {
 }
 
 model AutomationExecution {
-  id           String          @id @default(uuid(7)) @db.Uuid
-  automationId String          @db.Uuid
-  automation   Automation      @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  id             String          @id @default(uuid(7)) @db.Uuid
+  /// Who answers for these steps: whoever saved them, or tried them again. A later author does not.
+  authorizedById String?         @db.Uuid
+  automationId   String          @db.Uuid
+  automation     Automation      @relation(fields: [automationId], references: [id], onDelete: Cascade)
   /// Outbox event or schedule tick. Unique per automation, so a redelivered event runs once.
-  eventKey     String
-  recordType   String?
-  recordId     String?         @db.Uuid
-  status       ExecutionStatus @default(RUNNING)
+  eventKey       String
+  recordType     String?
+  recordId       String?         @db.Uuid
+  status         ExecutionStatus @default(RUNNING)
   /// Steps as they were when the run started, so later edits do not change it.
-  steps        Json
-  currentStep  Int             @default(0)
-  resumeAt     DateTime?
-  log          Json            @default("[]")
-  error        String?
-  attempts     Int             @default(0)
+  steps          Json
+  currentStep    Int             @default(0)
+  resumeAt       DateTime?
+  log            Json            @default("[]")
+  error          String?
+  attempts       Int             @default(0)
   /// Depth of the event that started it.
-  depth        Int             @default(0)
-  startedAt    DateTime        @default(now())
-  finishedAt   DateTime?
+  depth          Int             @default(0)
+  startedAt      DateTime        @default(now())
+  finishedAt     DateTime?
 
   @@unique([automationId, eventKey])
   @@index([automationId, startedAt(sort: Desc)])

@@ -4,14 +4,14 @@ A modular monolith deployed as three independent processes that share code but n
 
 ```mermaid
 flowchart LR
-  Browser --> Proxy[Reverse proxy]
+  Browser --> Proxy[Caddy: HTTPS, routing, balancing]
   Site[Customer website form] --> Proxy
-  Providers[Google, Meta, WhatsApp] -- webhooks --> Proxy
-  Proxy --> Web[web: Next.js]
-  Proxy --> API[api: Fastify]
+  Providers[Google, Meta, WhatsApp, Twilio] -- webhooks --> Proxy
+  Proxy -- everything else --> Web[web x n: Next.js]
+  Proxy -- /api --> API[api x n: Fastify]
   API --> PG[(PostgreSQL)]
   API --> Redis[(Redis)]
-  Worker[worker: BullMQ] --> PG
+  Worker[worker x n: BullMQ] --> PG
   Worker --> Redis
   Worker -- connectors --> Providers
 ```
@@ -42,6 +42,44 @@ ESLint enforces the import rules that matter most (`eslint.config.js`).
 - **Events are reliable.** A change and its outbox event are saved in one transaction; the worker publishes them to queues.
 - **Jobs can run twice.** Each has a database key that makes the second run do nothing.
 - **Services are stateless.** Sessions, rate limits and queues live in PostgreSQL or Redis, so any service can run several copies.
+
+## Routing and scaling
+
+- The proxy sends `/api` to the API and everything else to the web app, to the copy with the fewest open requests. It finds
+  copies through DNS and tries another one when a copy refuses. In development, Next.js passes `/api` on instead.
+- Workers take no requests. They have their own network and can be scaled or stopped without touching web and API.
+- Any copy can answer any request. Uploaded files are on a volume that API and workers share; `FileStore` is the one class
+  to replace for object storage.
+- On SIGTERM a service stops taking work, finishes what it has and closes its connections.
+
+## Background work
+
+1. A change and its `OutboxEvent` are committed together. Workers move events to queues with `SKIP LOCKED`, so several can do it.
+2. The event ID is the job ID, so each queue takes an event once. Jobs try six times, waiting longer each time or as long as the
+   service asked for. A refusal is not repeated.
+3. Repeating work (reminders, syncs, schedules, clean-up) is a BullMQ scheduler, so one worker takes each turn.
+4. Conversions, automation runs, imports and messages keep their state in PostgreSQL. Losing Redis delays them, and the timers
+   pick up what is due.
+
+## Caching
+
+Redis holds answers for a short time (`packages/application/src/cache.ts`). The database always decides.
+
+| What | Kept under | For | Ends when |
+| --- | --- | --- | --- |
+| Menus: people, stages, sources, custom fields | everyone, because it is the same for all | 60 s | one of them is saved |
+| Dashboard | the person and their permissions | 15 s | that person changes something |
+
+- Each scope has a version in its keys. A change commits first and then raises the version. Whoever read the old rows stores them
+  under the old version, which nobody asks for again.
+- Checks, permissions, records and lists are always read from the database. A colleague's change can take 15 seconds to reach the
+  totals on a dashboard, and nothing else.
+- Without Redis, reads go to the database. Sign-in stops, because its attempt counter must not be skipped.
+
+## When it grows
+
+Not built, because nothing needs it yet: a read replica for reports and exports, PgBouncer when copies outgrow the connection
+limit, object storage for files, and partitions for `Activity` and `AuditLog`. Each fits behind code that exists in one place.
 
 ## Decisions
 

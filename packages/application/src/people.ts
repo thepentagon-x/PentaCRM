@@ -15,6 +15,7 @@ import {
 import type { z } from 'zod';
 import { createLink } from './auth';
 import { eraseAccess } from './connections';
+import { changeReference } from './cache';
 import { addAudit, changedFields, iso, isoOrNull, requireUser, type Ctx } from './context';
 
 const userInclude = {
@@ -90,7 +91,7 @@ async function userToManage(tx: Tx, ctx: Ctx, id: string) {
 export async function updateUser(ctx: Ctx, id: string, input: z.output<typeof c.userPatch>): Promise<c.User> {
   requirePermission(ctx.actor, 'users.manage');
   const revoke: (() => Promise<void>)[] = [];
-  const saved = await ctx.db.$transaction(async (tx) => {
+  const saved = await changeReference(ctx, async (tx) => {
     await lockAdmins(tx);
     const user = await userToManage(tx, ctx, id);
     const { teamIds, ...fields } = input;

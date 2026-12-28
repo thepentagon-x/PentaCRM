@@ -1,4 +1,4 @@
-import { FileStore } from '@pentacrm/application';
+import { FileStore, type Deps } from '@pentacrm/application';
 import { SecretBox } from '@pentacrm/auth';
 import { loadConfig } from '@pentacrm/config';
 import { createHttp } from '@pentacrm/connector-sdk';
@@ -9,6 +9,7 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { pino } from 'pino';
 import { startJobs } from './jobs';
+import { createMetrics } from './metrics';
 
 const config = loadConfig();
 const log = pino({ level: config.LOG_LEVEL, name: 'worker' });
@@ -17,22 +18,24 @@ const db = createDb(config.DATABASE_URL, config.DB_POOL_SIZE);
 const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: null });
 redis.on('error', (err) => log.error({ err: err.message }, 'redis error'));
 
-const stop = await startJobs(
-  {
-    db,
-    files: new FileStore(path.resolve(import.meta.dirname, '../../..', config.UPLOAD_DIR)),
-    webOrigin: config.WEB_ORIGIN,
-    demoMode: config.DEMO_MODE,
-    secrets: new SecretBox(config.ENCRYPTION_KEY),
-    connectors,
-    http: createHttp(),
-  },
-  redis,
-  log,
-  { providerCallsPerMinute: config.RATE_LIMIT_PROVIDERS },
-);
+const deps: Deps = {
+  db,
+  files: new FileStore(path.resolve(import.meta.dirname, '../../..', config.UPLOAD_DIR)),
+  webOrigin: config.WEB_ORIGIN,
+  demoMode: config.DEMO_MODE,
+  secrets: new SecretBox(config.ENCRYPTION_KEY),
+  connectors,
+  http: createHttp(),
+};
+const { stop, queues } = await startJobs(deps, redis, log, { providerCallsPerMinute: config.RATE_LIMIT_PROVIDERS });
+const metrics = createMetrics(deps, queues);
 
-const health = createServer(async (_req, res) => {
+const health = createServer(async (req, res) => {
+  if (req.url === '/metrics') {
+    const text = await metrics.metrics().catch(() => null);
+    res.writeHead(text === null ? 503 : 200, { 'content-type': metrics.contentType }).end(text ?? '');
+    return;
+  }
   const ok =
     redis.status === 'ready' &&
     (await db.$queryRaw`SELECT 1`.then(

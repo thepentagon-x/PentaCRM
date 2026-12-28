@@ -168,6 +168,20 @@ test('leads leave through a webhook only while its author may export them', asyn
     await api.db.role.update({ where: { id: role.id }, data: { permissions: role.permissions } });
   }
   expect((await retry()).status).toBe(204);
+
+  // Whoever answers for a waiting run stays the same when someone else saves the automation later.
+  await api.db.automationExecution.update({
+    where: { id: run.id },
+    data: { authorizedById: await api.userId('priya') },
+  });
+  await runExecution(api.deps, run.id, async () => ++sent && 200);
+  expect([sent, (await runs(id))[0].status]).toEqual([0, 'FAILED']);
+  expect((await retry()).status).toBe(204);
+  await runExecution(api.deps, run.id, async () => {
+    expect(await api.db.auditLog.count({ where: { action: 'automation.lead_sent' } })).toBe(1);
+    return ++sent && 200;
+  });
+  expect([sent, (await runs(id))[0].status]).toEqual([1, 'SUCCEEDED']);
 });
 
 test('the same event, twice and at the same time, runs once', async () => {

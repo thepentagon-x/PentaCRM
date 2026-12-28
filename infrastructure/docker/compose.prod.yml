@@ -1,0 +1,200 @@
+# A complete installation on one server. See docs/DEPLOYMENT.md.
+#   docker compose --env-file .env.production -f infrastructure/docker/compose.prod.yml up -d --build --wait
+name: ${PROJECT_NAME:-pentacrm-prod}
+
+x-common: &common
+  restart: unless-stopped
+  init: true
+  security_opt: ['no-new-privileges:true']
+  logging: { driver: json-file, options: { max-size: 20m, max-file: '5' } }
+
+x-app-env: &app-env
+  NODE_ENV: production
+  DATABASE_URL: postgresql://pentacrm:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/pentacrm
+  REDIS_URL: redis://redis:6379
+  WEB_ORIGIN: ${WEB_ORIGIN:?Set WEB_ORIGIN}
+  ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY}
+  # Only the proxy can reach the services, and it replaces what visitors claim about their address.
+  TRUSTED_PROXIES: ${FRONT_SUBNET:-172.30.77.0/24}
+  FORM_ALLOWED_ORIGINS: ${FORM_ALLOWED_ORIGINS:-}
+  SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}
+  SMTP_URL: ${SMTP_URL:-}
+  MAIL_FROM: ${MAIL_FROM:-PentaCRM <no-reply@localhost>}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  DEMO_MODE: ${DEMO_MODE:-false}
+  DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+  RATE_LIMIT_API: ${RATE_LIMIT_API:-600}
+  RATE_LIMIT_AUTH: ${RATE_LIMIT_AUTH:-20}
+  RATE_LIMIT_FORMS: ${RATE_LIMIT_FORMS:-20}
+  RATE_LIMIT_WEBHOOKS: ${RATE_LIMIT_WEBHOOKS:-1200}
+  RATE_LIMIT_CONNECTORS: ${RATE_LIMIT_CONNECTORS:-30}
+  RATE_LIMIT_PROVIDERS: ${RATE_LIMIT_PROVIDERS:-300}
+
+x-build: &build
+  context: ../..
+  dockerfile: infrastructure/docker/Dockerfile
+
+services:
+  proxy:
+    <<: *common
+    image: caddy:2-alpine
+    environment: { SITE_ADDRESS: '${SITE_ADDRESS:?Set SITE_ADDRESS}' }
+    ports: ['${HTTP_PORT:-80}:80', '${HTTPS_PORT:-443}:443']
+    volumes: ['./Caddyfile:/etc/caddy/Caddyfile:ro', 'caddy:/data']
+    networks: [front]
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+
+  web:
+    <<: *common
+    image: ${IMAGE_PREFIX:-pentacrm}-web:${VERSION:-latest}
+    build: { <<: *build, target: web }
+    networks: [front]
+    read_only: true
+    tmpfs: ['/tmp', '/app/apps/web/.next/cache:uid=1000,gid=1000']
+    deploy: { replicas: '${WEB_REPLICAS:-2}' }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/embed.js').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      start_interval: 1s
+      start_period: 30s
+
+  api:
+    <<: *common
+    image: ${IMAGE_PREFIX:-pentacrm}-api:${VERSION:-latest}
+    build: { <<: *build, target: api }
+    environment: *app-env
+    networks: [front, back]
+    read_only: true
+    tmpfs: ['/tmp']
+    volumes: ['uploads:/data/uploads']
+    stop_grace_period: 30s
+    deploy: { replicas: '${API_REPLICAS:-2}' }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4100/health/ready').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      start_interval: 1s
+      start_period: 30s
+
+  worker:
+    <<: *common
+    image: ${IMAGE_PREFIX:-pentacrm}-worker:${VERSION:-latest}
+    build: { <<: *build, target: worker }
+    environment: *app-env
+    # Not on the proxy's network: nothing from outside can reach a worker.
+    networks: [out, back]
+    read_only: true
+    tmpfs: ['/tmp']
+    volumes: ['uploads:/data/uploads']
+    # Running jobs finish first.
+    stop_grace_period: 60s
+    deploy: { replicas: '${WORKER_REPLICAS:-2}' }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4101/').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      start_interval: 1s
+      start_period: 30s
+
+  # Runs once at every start: applies new migrations, then adds what a new installation needs.
+  migrate:
+    image: ${IMAGE_PREFIX:-pentacrm}-tools:${VERSION:-latest}
+    build: { <<: *build, target: tools }
+    environment:
+      <<: *app-env
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+    networks: [back]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  postgres:
+    <<: *common
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: pentacrm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: pentacrm
+    shm_size: 256m
+    networks: [back]
+    volumes: ['pgdata:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U pentacrm']
+      interval: 5s
+      retries: 20
+
+  redis:
+    <<: *common
+    image: redis:8-alpine
+    # Queues live here, so nothing may be thrown away when memory is short.
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    networks: [back]
+    volumes: ['redisdata:/data']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      retries: 20
+
+  # Saves the database and the uploaded files every night.
+  backup:
+    <<: *common
+    image: postgres:17-alpine
+    entrypoint: ['sh', '/backup.sh']
+    command: ['schedule']
+    environment:
+      PGHOST: postgres
+      PGUSER: pentacrm
+      PGDATABASE: pentacrm
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_HOUR: ${BACKUP_HOUR:-2}
+      BACKUP_DAYS: ${BACKUP_DAYS:-14}
+    networks: [back]
+    volumes:
+      - ../scripts/backup.sh:/backup.sh:ro
+      - ${BACKUP_DIR:-../../backups}:/backups
+      - uploads:/uploads
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # Optional: add --profile monitoring. Reachable from the server itself only.
+  prometheus:
+    <<: *common
+    profiles: [monitoring]
+    image: prom/prometheus:v3.5.0
+    ports: ['127.0.0.1:${PROMETHEUS_PORT:-9091}:9090']
+    networks: [front, back]
+    volumes: ['../monitoring:/etc/prometheus:ro', 'metrics:/prometheus']
+
+networks:
+  front:
+    ipam: { config: [{ subnet: '${FRONT_SUBNET:-172.30.77.0/24}' }] }
+  out:
+  # No way out to the internet for the database and Redis.
+  back: { internal: true }
+
+volumes:
+  pgdata:
+  redisdata:
+  uploads:
+  caddy:
+  metrics:

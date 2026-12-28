@@ -24,8 +24,14 @@
 - Logs hold method, path, status, address and request ID. Never bodies, query strings, cookies or tokens.
 - The audit log names changed fields, not their values.
 
-## Settings to check before going live
-`WEB_ORIGIN` (https), `TRUSTED_PROXIES`, `ENCRYPTION_KEY`, `RATE_LIMIT_*`, `DEMO_MODE=false`.
+## Production
+- Only the proxy is reachable from outside. It turns HTTP into HTTPS, sends HSTS and replaces what visitors claim about their
+  address. PostgreSQL and Redis are on a network without internet. Metrics and health checks are not passed on.
+- Pages run only scripts that carry the nonce of that answer, cannot be framed, and connect only to their own site.
+- Services run without root rights on a read-only file system.
+- The dashboard cache in Redis can hold names of leads for up to 15 seconds, under the person they were shown to.
+- Backups hold customer data and are not encrypted. Protect the folder and its copies.
+- Check before going live: `WEB_ORIGIN` (https), `ENCRYPTION_KEY`, `RATE_LIMIT_*`, `DEMO_MODE=false`.
 
 ## Outside services
 

@@ -1,10 +1,12 @@
 /** Dashboard and reports. Everything is counted by PostgreSQL from the records the actor may see. */
 import { REPORTS, type Dashboard, type Report, type ReportBucket, type ReportKey } from '@pentacrm/contracts';
+import * as contracts from '@pentacrm/contracts';
 import type * as c from '@pentacrm/contracts';
 import { Prisma } from '@pentacrm/database';
 import { addDays, can, dayIn, requirePermission, resolveRange, startOfDay, type DateRange } from '@pentacrm/domain';
 import type { z } from 'zod';
-import { iso, ownScope, settingsOf, type Ctx } from './context';
+import { cached } from './cache';
+import { iso, ownScope, requireUser, settingsOf, type Ctx } from './context';
 
 type RangeInput = z.output<typeof c.rangeQuery>;
 const { sql } = Prisma;
@@ -132,7 +134,18 @@ const buckets = (rows: Awaited<ReturnType<typeof named>>, limit = 8): ReportBuck
 
 const CLOSED = ['WON', 'LOST'] as const;
 
-export async function getDashboard(ctx: Ctx, input: RangeInput): Promise<Dashboard> {
+/** Kept for a few seconds under the person and what they may see. Their own changes show at once. */
+export const getDashboard = (ctx: Ctx, input: RangeInput): Promise<Dashboard> =>
+  cached(
+    ctx,
+    `user:${requireUser(ctx)}`,
+    ['dashboard', input, [...ctx.actor.permissions].sort()],
+    15,
+    contracts.dashboard,
+    () => loadDashboard(ctx, input),
+  );
+
+async function loadDashboard(ctx: Ctx, input: RangeInput): Promise<Dashboard> {
   const { defaultCurrency: currency, timezone } = await settingsOf(ctx.db);
   const now = new Date();
   const range = resolveRange(input, now, timezone);

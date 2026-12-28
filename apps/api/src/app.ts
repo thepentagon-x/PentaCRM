@@ -11,6 +11,7 @@ import {
   validatorCompiler,
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
+import { Histogram, Registry, collectDefaultMetrics } from 'prom-client';
 import { addErrorHandling } from './errors';
 import type { App, AppDeps } from './http';
 import { authRoutes } from './routes/auth';
@@ -53,6 +54,29 @@ export async function buildApp(deps: AppDeps): Promise<App> {
     const checks = { database: database.status === 'fulfilled', redis: cache.status === 'fulfilled' };
     const ok = checks.database && checks.redis;
     return reply.code(ok ? 200 : 503).send({ status: ok ? 'ok' : 'unavailable', checks });
+  });
+
+  // The proxy passes on /api only, so this is reachable from the inside network and nowhere else.
+  const registry = new Registry();
+  collectDefaultMetrics({ register: registry });
+  const duration = new Histogram({
+    name: 'http_request_duration_seconds',
+    help: 'Time to answer',
+    labelNames: ['method', 'route', 'status'],
+    buckets: [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10],
+    registers: [registry],
+  });
+  app.get('/metrics', { logLevel: 'silent' }, async (_req, reply) =>
+    reply.type(registry.contentType).send(await registry.metrics()),
+  );
+  app.addHook('onResponse', async (request, reply) => {
+    // The pattern of the address, not the address: that would make a new series for every record.
+    const route = request.routeOptions.url;
+    if (route?.startsWith('/api/'))
+      duration.observe(
+        { method: request.method, route, status: `${Math.floor(reply.statusCode / 100)}xx` },
+        reply.elapsedTime / 1000,
+      );
   });
 
   await app.register(cookie);

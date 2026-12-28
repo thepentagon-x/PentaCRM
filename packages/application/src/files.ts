@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 /**
@@ -28,6 +28,18 @@ export class FileStore {
       () => true,
       () => false,
     );
+  /** Keys of files written before this moment, one folder at a time. */
+  async *olderThan(moment: Date): AsyncGenerator<string[]> {
+    for (const folder of (await readdir(this.dir).catch(() => [])).filter((name) => /^[a-f0-9]{2}$/.test(name))) {
+      const names = await readdir(path.join(this.dir, folder));
+      const keys: string[] = [];
+      for (const key of names.filter((name) => /^[a-f0-9]{48}$/.test(name))) {
+        const found = await stat(this.#path(key)).catch(() => null);
+        if (found && found.mtime < moment) keys.push(key);
+      }
+      if (keys.length > 0) yield keys;
+    }
+  }
   /** A file that is already gone is not an error. */
   async remove(keys: string[]): Promise<void> {
     await Promise.all(keys.map((key) => rm(this.#path(key), { force: true })));

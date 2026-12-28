@@ -62,7 +62,7 @@ test('a requested import runs in the background', async () => {
   await t.db.outboxEvent.create({ data: { type: 'import.requested', entityType: 'import', entityId: job.id } });
   const redis = new Redis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6390', { maxRetriesPerRequest: null });
   const prefix = `test-${crypto.randomUUID()}`;
-  const stop = await startJobs(deps(), redis, pino({ level: 'silent' }), { prefix });
+  const { stop } = await startJobs(deps(), redis, pino({ level: 'silent' }), { prefix });
   try {
     await vi.waitFor(
       async () => expect((await t.db.importJob.findUniqueOrThrow({ where: { id: job.id } })).status).toBe('COMPLETED'),

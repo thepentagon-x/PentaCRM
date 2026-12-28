@@ -12,6 +12,7 @@ import {
   type Actor,
   type Permission,
 } from '@pentacrm/domain';
+import { changeReference } from './cache';
 import { addAudit, changedFields, notify, requireUser, settingsOf, type Ctx, type Deps } from './context';
 
 const HOUR = 3_600_000;
@@ -169,7 +170,7 @@ export async function requestPasswordReset(ctx: Ctx, email: string, canSendMail:
 /** Finishes an invitation or a reset, ends every other session and signs the person in. */
 export async function setPassword(ctx: Ctx, input: { token: string; password: string }, meta: SessionMeta) {
   const passwordHash = await hashPassword(input.password);
-  return ctx.db.$transaction(async (tx) => {
+  return changeReference(ctx, async (tx) => {
     const tokenHash = hashToken(input.token);
     // Claimed with one statement, so a link opened twice at once works only once.
     const claimed = await tx.userToken.updateMany({
