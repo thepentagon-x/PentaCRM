@@ -88,7 +88,11 @@ export async function buildApp(deps: AppDeps): Promise<App> {
 
   await app.register(async (root) => {
     const api = root as App;
-    api.addHook('onRequest', api.rateLimit());
+    const general = api.rateLimit();
+    api.addHook('onRequest', async function (request, reply) {
+      // Only one limiter runs for a request, so routes with a stricter limit must skip this one.
+      if (!request.routeOptions.config.rateLimit) await general.call(this, request, reply);
+    });
     addSecurity(api, deps);
     addIdempotency(api, deps);
     // Behind the same session check, because it describes the whole API.

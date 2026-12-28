@@ -112,15 +112,6 @@ export function requireUser(ctx: Ctx): string {
 export const ownScope = (ctx: Ctx): { ownerId?: string } =>
   can(ctx.actor, 'records.read_all') ? {} : { ownerId: ctx.actor.userId ?? '00000000-0000-0000-0000-000000000000' };
 
-/**
- * For returning a record the actor has just changed. Assigning it to someone else can end the actor's
- * own access, and that must not look like a failed save.
- */
-export const afterSave = (ctx: Ctx): Ctx => ({
-  ...ctx,
-  actor: { ...ctx.actor, permissions: new Set([...ctx.actor.permissions, 'records.read_all' as const]) },
-});
-
 /** The owner a new record gets. Only people who may assign can choose someone else. */
 export function ownerForNew(ctx: Ctx, requested: string | null | undefined): string | null {
   if (can(ctx.actor, 'records.assign')) return requested === undefined ? ctx.actor.userId : requested;

@@ -9,7 +9,7 @@ const QUARTER_HOUR = 900;
 
 export function authRoutes(app: App, deps: AppDeps): void {
   const cookie = sessionCookie(deps);
-  const limited = { rateLimit: { max: deps.config.RATE_LIMIT_AUTH, timeWindow: '1 minute' } };
+  const limited = { rateLimit: { max: deps.config.RATE_LIMIT_AUTH, timeWindow: '1 minute', skipOnError: false } };
   const meta = (request: FastifyRequest): s.SessionMeta => ({
     ip: request.ip,
     userAgent: request.headers['user-agent'],
@@ -59,7 +59,9 @@ export function authRoutes(app: App, deps: AppDeps): void {
     '/auth/change-password',
     { config: limited, schema: { ...schema('Change your own password'), body: c.changePasswordInput } },
     async (request) => {
-      await s.changePassword(contextOf(deps, request), request.body, request.sessionToken ?? '');
+      const ctx = contextOf(deps, request);
+      await limitAttempts(deps, `change:${ctx.actor.userId}`, 10, QUARTER_HOUR);
+      await s.changePassword(ctx, request.body, request.sessionToken ?? '');
       return { ok: true as const };
     },
   );

@@ -22,7 +22,6 @@ import {
   addActivity,
   addAudit,
   addEvent,
-  afterSave,
   assertActiveUser,
   changedFields,
   iso,
@@ -109,9 +108,13 @@ export async function leadBoard(ctx: Ctx, q: z.output<typeof c.boardQuery>): Pro
   return { columns };
 }
 
-export async function getLead(ctx: Ctx, id: string): Promise<c.Lead> {
+/**
+ * `justSaved` returns a record the actor has just changed: giving it to someone else can end their own
+ * access, and that must not look like a failed save. It opens this one record only, never its relations.
+ */
+export async function getLead(ctx: Ctx, id: string, options: { justSaved?: boolean } = {}): Promise<c.Lead> {
   const l = await ctx.db.lead.findFirst({
-    where: { id, ...ownScope(ctx) },
+    where: { id, ...(options.justSaved ? {} : ownScope(ctx)) },
     include: {
       ...leadListInclude(ctx),
       contact: { select: { id: true, fullName: true } },
@@ -454,7 +457,7 @@ export async function updateLeadIn(tx: Tx, ctx: Ctx, id: string, input: UpdateLe
 
 export async function updateLead(ctx: Ctx, id: string, input: UpdateLead): Promise<c.Lead> {
   await ctx.db.$transaction((tx) => updateLeadIn(tx, ctx, id, input));
-  return getLead(afterSave(ctx), id);
+  return getLead(ctx, id, { justSaved: true });
 }
 
 /** A rank between two neighbours in the column, or at its top. Neighbours that moved away are ignored. */
