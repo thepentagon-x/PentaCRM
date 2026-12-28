@@ -3,13 +3,14 @@ import { SecretBox } from '@pentacrm/auth';
 import { createHttp } from '@pentacrm/connector-sdk';
 import { connectors } from '@pentacrm/connectors';
 import { createTestDb, type TestDb } from '@pentacrm/database/testing';
+import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pino } from 'pino';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
-import { relayEvents, startJobs, type EventJob } from './jobs';
+import { recoverLost, relayEvents, startJobs, type EventJob } from './jobs';
 
 let t: TestDb;
 let dir: string;
@@ -73,6 +74,48 @@ test('a requested import runs in the background', async () => {
     await stop();
     const keys = await redis.keys(`${prefix}:*`);
     if (keys.length > 0) await redis.del(...keys);
+    await redis.quit();
+  }
+});
+
+test('work that no queue holds any more is picked up, and nothing is done twice', async () => {
+  await t.db.outboxEvent.updateMany({ data: { publishedAt: new Date() } });
+  const old = new Date(Date.now() - 3_600_000);
+  const hook = { connectorKey: 'x', payload: {}, receivedAt: old };
+  const lost = await t.db.webhookEvent.create({ data: { ...hook, externalId: 'lost' } });
+  const queued = await t.db.webhookEvent.create({ data: { ...hook, externalId: 'queued' } });
+  const waiting = await t.db.webhookEvent.create({ data: { ...hook, externalId: 'waiting' } });
+  await t.db.outboxEvent.create({
+    data: { type: 'webhook.received', entityType: 'webhook', entityId: waiting.id },
+  });
+  const message = await t.db.message.create({
+    data: { direction: 'OUTBOUND', status: 'QUEUED', body: 'Hi', toNumber: '+12025550100', createdAt: old },
+  });
+  const thread = await t.db.emailThread.create({ data: { subject: 'S', lastMessageAt: old } });
+  const email = await t.db.emailMessage.create({
+    data: { threadId: thread.id, direction: 'OUTBOUND', status: 'QUEUED', fromAddress: 'a@example.org', subject: 'S' },
+  });
+
+  const redis = new Redis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6390', { maxRetriesPerRequest: null });
+  const prefix = `test-${crypto.randomUUID()}`;
+  const [outbound, imports, inbound] = ['outbound', 'imports', 'inbound'].map(
+    (name) => new Queue(name, { connection: redis, prefix }),
+  ) as [Queue, Queue, Queue];
+  try {
+    const queues = { outbound, imports, inbound } as unknown as Parameters<typeof recoverLost>[1];
+    await inbound.add('webhook.received', { entityId: queued.id }, { delay: 3_600_000 });
+    const soon = new Date(Date.now() + 1000);
+    expect(await recoverLost(deps(), queues, soon)).toBe(3);
+    // Now they are held, so asking again adds nothing.
+    expect(await recoverLost(deps(), queues, soon)).toBe(0);
+    expect((await inbound.getJobs(['waiting'])).map((j) => j.data.entityId)).toEqual([lost.id]);
+    expect((await outbound.getJobs(['waiting'])).map((j) => [j.name, j.data.entityId])).toEqual([
+      ['email.again', email.id],
+    ]);
+    expect(await t.db.message.findUnique({ where: { id: message.id } })).toMatchObject({ status: 'FAILED' });
+  } finally {
+    await Promise.all([outbound, imports, inbound].map((q) => q.obliterate({ force: true })));
+    await Promise.all([outbound, imports, inbound].map((q) => q.close()));
     await redis.quit();
   }
 });

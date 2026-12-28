@@ -2,6 +2,7 @@ export * from './context';
 export * from './files';
 export { forget, type CacheStore } from './cache';
 export * from './maintenance';
+export * from './recovery';
 export * from './auth';
 export * from './people';
 export * from './leads';

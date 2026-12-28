@@ -1,6 +1,7 @@
 import {
   checkConnection,
   cleanUp,
+  closeLostMessage,
   closeStaleCalls,
   dueConversions,
   dueExecutions,
@@ -17,6 +18,7 @@ import {
   startQueuedCall,
   startScheduled,
   syncConnection,
+  unfinishedWork,
   type Deps,
 } from '@pentacrm/application';
 import { ProviderError } from '@pentacrm/connector-sdk';
@@ -114,11 +116,43 @@ async function conversionJob(deps: Deps, { type, entityId }: EventJob): Promise<
   if (id) await runConversion(deps, id);
 }
 
+/**
+ * Picks up work that no queue knows about, because Redis lost its data or a backup was restored. The database is read
+ * first: work that ends in between is then only asked for once more, and does nothing.
+ */
+export async function recoverLost(deps: Deps, queues: Record<QueueName, Queue>, before: Date): Promise<number> {
+  const work = await unfinishedWork(deps, before);
+  if ([work.emails, work.messages, work.imports, work.webhooks].every((ids) => ids.length === 0)) return 0;
+  const held = new Set(work.waiting);
+  for (const queue of [queues.outbound, queues.imports, queues.inbound])
+    for (const job of await queue.getJobs(['waiting', 'active', 'delayed', 'prioritized']))
+      held.add((job.data as EventJob).entityId);
+  const lost = (ids: string[]) => ids.filter((id) => !held.has(id));
+  const again = async (queue: QueueName, type: string, ids: string[]) => {
+    for (const id of ids)
+      await queues[queue].add(type, { id, type, entityId: id, depth: 0, payload: {} } satisfies EventJob, {
+        jobId: `again-${id}`,
+        removeOnComplete: true,
+        removeOnFail: true,
+      });
+    return ids.length;
+  };
+  const messages = lost(work.messages);
+  for (const id of messages) await closeLostMessage(deps, id);
+  return (
+    messages.length +
+    (await again('outbound', 'email.again', lost(work.emails))) +
+    (await again('imports', 'import.again', lost(work.imports))) +
+    (await again('inbound', 'webhook.again', lost(work.webhooks)))
+  );
+}
+
 /** Everything that leaves for a person. */
 function outboundJob(deps: Deps, { type, entityId }: EventJob, attempt: number, isLast: boolean): Promise<void> {
   if (type === 'message.queued') return sendQueuedMessage(deps, entityId, isLast);
   if (type === 'call.requested') return startQueuedCall(deps, entityId);
-  return sendQueuedEmail(deps, entityId, attempt, isLast);
+  // One that was lost may have left already, so its first attempt here counts as the second.
+  return sendQueuedEmail(deps, entityId, type === 'email.again' ? attempt + 1 : attempt, isLast);
 }
 
 /** Asks for the next step of rows that are due. While one waits in the queue, asking again adds nothing. */
@@ -189,6 +223,10 @@ const TIMERS: Record<
     },
   },
   'clean-up': { every: 6 * 3_600_000, run: (deps) => cleanUp(deps) },
+  recover: {
+    every: 300_000,
+    run: (deps, queues) => recoverLost(deps, queues, new Date(Date.now() - 600_000)),
+  },
   reports: { every: 60_000, run: (deps) => sendReports(deps) },
   'check-all': {
     every: 3_600_000,
@@ -214,8 +252,18 @@ export async function startJobs(
   const queue = (name: string) => new Queue(name, { connection, prefix, defaultJobOptions: RETRY });
   const queues = Object.fromEntries(QUEUES.map((name) => [name, queue(name)])) as Record<QueueName, Queue>;
   const timers = new Queue('timers', { connection, prefix });
-  for (const [name, { every }] of Object.entries(TIMERS))
-    await timers.upsertJobScheduler(name, { every }, { opts: { removeOnComplete: 10, removeOnFail: 50 } });
+  const setTimers = async () => {
+    for (const [name, { every }] of Object.entries(TIMERS))
+      await timers.upsertJobScheduler(name, { every }, { opts: { removeOnComplete: 10, removeOnFail: 50 } });
+  };
+  await setTimers();
+  // The timers live in Redis. If it loses its data while we run, they have to be set again.
+  const timerCheck = setInterval(() => {
+    void timers
+      .getJobSchedulersCount()
+      .then((count) => (count < Object.keys(TIMERS).length ? setTimers() : undefined))
+      .catch(() => undefined);
+  }, 60_000);
 
   const options = { connection, prefix, settings: { backoffStrategy } };
   const limiter = { max: providerCallsPerMinute, duration: 60_000 };
@@ -297,6 +345,7 @@ export async function startJobs(
   const all = [...Object.values(queues), timers];
   async function stop() {
     stopping = true;
+    clearInterval(timerCheck);
     wake();
     await relay;
     // Waits for running jobs to finish.

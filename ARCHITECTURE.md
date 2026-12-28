@@ -99,8 +99,9 @@ Security decisions are in [docs/SECURITY.md](docs/SECURITY.md).
 2. The event ID is the job ID, so each queue takes an event once. Jobs try six times, waiting longer each time or as long as the
    service asked for. A refusal is not repeated.
 3. Repeating work (reminders, syncs, schedules, clean-up) is a BullMQ scheduler, so one worker takes each turn.
-4. Conversions, automation runs, imports and messages keep their state in PostgreSQL. Losing Redis delays them, and the timers
-   pick up what is due.
+4. The state of all work is in PostgreSQL. If Redis loses its data, timers pick up conversions and automation runs that are due,
+   and every five minutes emails, imports and webhook events that no queue holds. A WhatsApp message in that position is marked as
+   failed and its sender decides, because nothing can tell whether it left.
 
 ## Caching
 

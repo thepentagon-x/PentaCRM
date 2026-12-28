@@ -198,6 +198,17 @@ export async function sendQueuedMessage(deps: Deps, id: string, isLast: boolean)
   }
 }
 
+/** For a message that no queue holds any more. It may have left, so a person decides whether to send it again. */
+export async function closeLostMessage(deps: Deps, id: string): Promise<void> {
+  await deps.db.$transaction(async (tx) => {
+    await lockMessage(tx, id);
+    const now = await tx.message.findUnique({ where: { id } });
+    if (now?.status !== 'QUEUED' || now.externalId) return;
+    const error = 'We lost track of this message. Check in WhatsApp whether it arrived before you send it again.';
+    await setStatus(tx, system(deps), now, { status: 'FAILED', error });
+  });
+}
+
 const IDENTITY = 'message_user';
 /** Saves a message from a person, or the news about one of ours. */
 export async function applyMessage(

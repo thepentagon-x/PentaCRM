@@ -14,7 +14,7 @@ crm up -d --build --wait
 ```
 
 This builds the images, applies the migrations, adds roles, stages and sources, creates the administrator from
-`ADMIN_EMAIL` and `ADMIN_PASSWORD`, and gets a certificate. Afterwards empty those two values, sign in and change the
+`ADMIN_EMAIL` and `ADMIN_PASSWORD` (at least 12 characters), and gets a certificate. If it stops, `crm logs migrate` says why. Afterwards empty those two values, sign in and change the
 password. Keep a copy of `ENCRYPTION_KEY` somewhere other than this server.
 
 The project is called `pentacrm-prod` and has its own networks and volumes, so it does not touch development or other
@@ -70,8 +70,9 @@ crm up -d --wait                           # also applies migrations newer than 
 ```
 
 A restore replaces all records in one transaction, so if it fails nothing has changed. Make a backup of the current state
-first. Emails, messages and uploads that were still waiting when the backup was made are sent after the restore. Practise a
-restore now and then, on a second installation with its own `PROJECT_NAME`.
+first. Emails, imports, conversions and automations that were waiting when the backup was made continue after the restore,
+within about 15 minutes. An email is first looked up in the mailbox, so it is not sent twice. A waiting WhatsApp message is
+marked as failed instead, so that a person decides. Practise a restore now and then, on a second installation with its own `PROJECT_NAME`.
 
 ## Monitoring and logs
 
