@@ -20,6 +20,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"   # 
 pnpm infra:up       # PostgreSQL and Redis
 pnpm db:generate
 pnpm db:migrate
+pnpm db:seed         # roles, stages and, with DEMO_MODE=true, sample records
 pnpm dev
 ```
 
@@ -31,6 +32,19 @@ pnpm dev
 | PostgreSQL | 127.0.0.1:5442 |
 | Redis | 127.0.0.1:6390 |
 
+### Demo accounts
+
+With `DEMO_MODE=true` the seed adds six accounts. All use the password in `DEMO_PASSWORD`.
+
+| Email | Role |
+| --- | --- |
+| admin@pentacrm.example.com | Admin |
+| manager@pentacrm.example.com | Manager |
+| priya@, tom@, lena@ and marcus@pentacrm.example.com | Sales Executive |
+
+For a real workspace, set `DEMO_MODE=false` and run
+`ADMIN_EMAIL=you@company.com ADMIN_PASSWORD='a long password' pnpm db:seed` once.
+
 ## Commands
 
 | Command | Does |
@@ -38,6 +52,7 @@ pnpm dev
 | `pnpm dev` | Runs web, API and worker with reload |
 | `pnpm --filter @pentacrm/api dev` | Runs one service (`web`, `api` or `worker`) |
 | `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build` | Checks |
+| `pnpm demo:reset` | Deletes everything in the local database and adds the demo data again. Refuses any other database |
 | `pnpm infra:down` | Stops PostgreSQL and Redis, keeping their data |
 | `pnpm --filter @pentacrm/database migrate:dev --name <name>` | Creates a migration |
 

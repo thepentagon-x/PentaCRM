@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./testing.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -13,7 +14,8 @@
     "migrate": "prisma migrate deploy",
     "migrate:dev": "prisma migrate dev",
     "seed": "tsx prisma/seed.ts",
-    "demo:reset": "tsx prisma/reset-demo.ts"
+    "demo:reset": "tsx prisma/reset-demo.ts",
+    "test:prepare": "tsx prisma/prepare-test.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
