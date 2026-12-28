@@ -342,5 +342,6 @@ export const EMAIL_EXCHANGES = [
 /** Integrations that run on their built-in simulator in the demo. */
 export const DEMO_CONNECTIONS = [
   { key: 'gmail', label: 'Gmail', perUser: true },
+  { key: 'google-ads-lead-forms', label: 'Google Ads lead forms', perUser: false },
   { key: 'google-ads-data-manager', label: 'Google Ads conversions', perUser: false },
 ];

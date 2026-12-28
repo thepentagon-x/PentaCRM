@@ -38,6 +38,8 @@ strangers for these scopes; an internal Google Workspace app needs no review.
 
 The first sync reads the last 30 days. After that the worker looks for new mail every two minutes.
 
+Lead forms, the webhook and conversion uploads are described in [LEAD_CAPTURE.md](LEAD_CAPTURE.md).
+
 ## Writing a connector
 
 1. Create `packages/connectors/<name>` with `package.json` and `tsconfig.json` copied from `gmail`. It may import
@@ -58,6 +60,11 @@ The first sync reads the last 30 days. After that the worker looks for new mail 
 3. Add it to `packages/connectors/registry/src/index.ts`. Nothing else changes.
 
 A second mail provider implements `EmailOperations` (`readPage`, `readAttachment`, `send`) and the inbox works with it.
+
+A connector that receives events implements `webhooks` (`receive` proves who sent the request, `sample` makes a test
+event) and what the events mean, such as `leads.read`. The address is `/api/v1/webhooks/<key>`. The CRM stores each
+event once, answers, and processes it in the worker. An ad platform implements `conversions` (`settings`, `upload`,
+`status`).
 
 ### Rules
 

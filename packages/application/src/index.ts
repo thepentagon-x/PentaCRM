@@ -17,3 +17,6 @@ export * from './reminders';
 export * from './tables';
 export * from './connections';
 export * from './mail-sync';
+export * from './forms';
+export * from './webhooks';
+export * from './conversions';

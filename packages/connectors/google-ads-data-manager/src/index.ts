@@ -1,5 +1,7 @@
 import { ProviderError, defineConnector, googleOAuth, type Session } from '@pentacrm/connector-sdk';
 import { z } from 'zod';
+import { conversions, demoConversions, explain, violations } from './conversions';
+import { INGEST, destination } from './destination';
 
 const digits = (length: number | null, message: string) =>
   z
@@ -21,6 +23,7 @@ export const settings = z
     uploadMode: z.enum(['live', 'validate']).default('validate'),
     schedule: z.enum(['immediately', 'hourly', 'daily']).default('immediately'),
     maxAttempts: z.number().int().min(1).max(10).default(5),
+    retryDelayMinutes: z.number().int().min(1).max(1440).default(5),
   })
   .refine((c) => c.qualifiedActionId || c.wonActionId, {
     path: ['qualifiedActionId'],
@@ -31,14 +34,6 @@ export const settings = z
     message: 'Use a different conversion action for each milestone',
   });
 export type Settings = z.infer<typeof settings>;
-
-const INGEST = 'https://datamanager.googleapis.com/v1/events:ingest';
-
-const destination = (c: Settings, actionId: string) => ({
-  operatingAccount: { accountType: 'GOOGLE_ADS', accountId: c.operatingAccountId },
-  ...(c.loginAccountId ? { loginAccount: { accountType: 'GOOGLE_ADS', accountId: c.loginAccountId } } : {}),
-  productDestinationId: actionId,
-});
 
 /** Sends an invented event with `validateOnly`. Google checks access, accounts and actions, and records nothing. */
 async function check(s: Session<Settings>) {
@@ -63,23 +58,11 @@ async function check(s: Session<Settings>) {
     });
   } catch (error) {
     if (!(error instanceof ProviderError) || error.canRetry) throw error;
-    if (error.details.status === 403)
-      throw new ProviderError(
-        'rejected',
-        'Google refused. Check the customer IDs, and that the Data Manager API is on.',
-      );
     // The click in the test is invented. Being refused only for that means the rest was accepted.
-    const fields = z
-      .object({
-        error: z.object({
-          details: z.array(z.looseObject({ fieldViolations: z.array(z.object({ field: z.string() })).default([]) })),
-        }),
-      })
-      .safeParse(error.details.body)
-      .data?.error.details.flatMap((d) => d.fieldViolations.map((v) => v.field));
-    if (!fields?.length || !fields.every((f) => /ad_?identifiers|gclid/i.test(f)))
-      throw error.kind === 'auth'
-        ? error
+    const fields = violations(error);
+    if (fields.length === 0 || !fields.every((f) => /ad_?identifiers|gclid/i.test(f)))
+      throw error.kind === 'auth' || error.details.status === 403
+        ? explain(error)
         : new ProviderError('rejected', 'Google did not accept these settings. Check the customer and action IDs.');
   }
   return { account: s.config.operatingAccountId.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3') };
@@ -157,10 +140,17 @@ export const googleAdsDataManager = defineConnector<Settings>({
         { value: 'daily', label: 'Once a day' },
       ],
     },
-    { key: 'maxAttempts', label: 'Attempts before giving up', type: 'number', required: false },
+    { key: 'maxAttempts', label: 'Attempts before giving up', type: 'number', required: false, help: '5 when empty.' },
+    {
+      key: 'retryDelayMinutes',
+      label: 'Minutes before the second attempt',
+      type: 'number',
+      required: false,
+      help: '5 when empty. Each further attempt waits twice as long.',
+    },
   ],
   config: settings,
   oauth: googleOAuth(['https://www.googleapis.com/auth/datamanager']),
-  live: { check },
-  demo: { check: async () => ({}) },
+  live: { check, conversions },
+  demo: { check: async () => ({}), conversions: demoConversions },
 });

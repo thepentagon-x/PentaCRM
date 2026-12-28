@@ -39,12 +39,13 @@ const SCREENS = [
   '/settings/forms/:forms',
   '/settings/integrations',
   '/settings/integrations/google-ads-data-manager',
+  '/settings/integrations/google-ads-lead-forms',
   '/settings/conversions',
   '/settings/audit',
 ];
 
 /** Screens whose endpoints arrive with a later phase. */
-const PENDING = /^\/(automations|settings\/(forms|conversions))/;
+const PENDING = /^\/automations/;
 
 async function resolve(path: string, request: APIRequestContext) {
   const list = /:(.+)$/.exec(path)?.[1];

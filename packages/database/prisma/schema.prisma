@@ -1153,6 +1153,8 @@ model ConversionEvent {
   attemptCount       Int                   @default(0)
   lastAttemptAt      DateTime?
   submittedAt        DateTime?
+  /// When to send it, or to try again after a problem.
+  nextAttemptAt      DateTime?
   /// When to ask Google for processing status next.
   nextStatusCheckAt  DateTime?
   statusChecks       Int                   @default(0)
@@ -1166,6 +1168,7 @@ model ConversionEvent {
 
   @@unique([leadId, milestone])
   @@index([status, nextStatusCheckAt])
+  @@index([status, nextAttemptAt])
   @@index([createdAt(sort: Desc)])
 }
 

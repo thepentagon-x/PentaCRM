@@ -108,6 +108,10 @@ export const formSubmission = z.object({
   website_url: z.string().max(500).optional(),
 });
 export type FormSubmission = z.infer<typeof formSubmission>;
+export const publicForm = z.object({ fields: z.array(formField), submitLabel: z.string() });
+export type PublicForm = z.infer<typeof publicForm>;
+export const formResult = z.object({ message: z.string(), redirectUrl: z.string().nullable() });
+export type FormResult = z.infer<typeof formResult>;
 
 // Connectors
 export const connectionStatus = z.enum(['NOT_CONFIGURED', 'DEMO', 'CONNECTED', 'SYNCING', 'ERROR', 'DISCONNECTED']);
@@ -191,6 +195,7 @@ export const conversion = z.object({
   attemptCount: z.number(),
   lastAttemptAt: isoDate.nullable(),
   processedAt: isoDate.nullable(),
+  nextAttemptAt: isoDate.nullable(),
   nextStatusCheckAt: isoDate.nullable(),
   warnings: z.array(z.string()),
   error: z.string().nullable(),

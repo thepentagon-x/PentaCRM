@@ -36,6 +36,13 @@ const STATUS: Record<ConnectionStatus, { tone: Tone; label: string; text: string
   DISCONNECTED: { tone: 'gray', label: 'Disconnected', text: 'No access at the moment. Connect to use it.' },
 };
 const statusOf = (c: Connector) => c.connection?.status ?? 'NOT_CONFIGURED';
+/** A service that only calls us cannot be asked whether it works, so the page does not claim it was. */
+const statusText = (c: Connector) =>
+  statusOf(c) === 'CONNECTED' && c.auth === 'secret' && c.capabilities.includes('webhooks')
+    ? c.connection?.lastSyncAt
+      ? 'Receiving events.'
+      : 'Ready. No event has arrived yet.'
+    : STATUS[statusOf(c)].text;
 export const ConnectionBadge = ({ status }: { status: ConnectionStatus }) => (
   <Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge>
 );
@@ -158,7 +165,7 @@ export function ConnectorPage({ connectorKey }: { connectorKey: string }) {
             [
               'State',
               <span key="s" className="flex flex-wrap items-center gap-2">
-                <ConnectionBadge status={status} /> {STATUS[status].text}
+                <ConnectionBadge status={status} /> {statusText(c)}
               </span>,
             ],
             ...(c.connection?.lastError
@@ -173,7 +180,10 @@ export function ConnectorPage({ connectorKey }: { connectorKey: string }) {
               : []),
             ['Account', c.connection?.accountLabel],
             ['Last checked', c.connection?.lastHealthCheckAt && dateTime(c.connection.lastHealthCheckAt)],
-            ['Last synced', c.connection?.lastSyncAt && dateTime(c.connection.lastSyncAt)],
+            [
+              c.capabilities.includes('webhooks') ? 'Last event' : 'Last synced',
+              c.connection?.lastSyncAt && dateTime(c.connection.lastSyncAt),
+            ],
             ['Access expires', c.connection?.authExpiresAt && dateTime(c.connection.authExpiresAt)],
             ['Version', c.version],
           ]}
@@ -188,7 +198,9 @@ export function ConnectorPage({ connectorKey }: { connectorKey: string }) {
         </Section>
       )}
       {c.configFields.length > 0 && manage && <ConfigForm key={c.connection?.id ?? 'new'} connector={c} />}
-      {c.capabilities.includes('webhooks') && can('connectors.manage') && <Events connectorKey={c.key} />}
+      {c.capabilities.includes('webhooks') && can('connectors.manage') && (
+        <Events connectorKey={c.key} canTest={live} />
+      )}
       <Confirm
         open={confirm}
         onOpenChange={setConfirm}
@@ -313,7 +325,7 @@ const EVENT_TONE = {
   DUPLICATE: 'gray',
   FAILED: 'red',
 } as const;
-function Events({ connectorKey }: { connectorKey: string }) {
+function Events({ connectorKey, canTest }: { connectorKey: string; canTest: boolean }) {
   const [page, setPage] = useState(1);
   const { data, error } = useApi<Paged<WebhookEvent>>(
     `/connectors/${connectorKey}/events`,
@@ -323,8 +335,20 @@ function Events({ connectorKey }: { connectorKey: string }) {
   const replay = useAction((id: string) => api(`/webhook-events/${id}/replay`, { method: 'POST' }), {
     success: 'Queued again',
   });
+  const test = useAction(() => api(`/connectors/${connectorKey}/test-event`, { method: 'POST' }), {
+    success: 'Test event sent. It makes a lead tagged “Test”.',
+  });
   return (
-    <Section title="Received events">
+    <Section
+      title="Received events"
+      action={
+        canTest && (
+          <Button size="sm" disabled={test.isPending} onClick={() => test.mutate()}>
+            Send a test event
+          </Button>
+        )
+      }
+    >
       <DataTable
         label="Received events"
         rows={data?.data}

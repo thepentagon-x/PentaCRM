@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Milestone } from './stages';
+import { addDays, dayIn, startOfDay } from './time';
 
 // Formatting rules: https://developers.google.com/data-manager/api/devguides/concepts/formatting
 
@@ -49,4 +50,26 @@ export function nextStatusCheck(submittedAt: Date, checksDone: number, now: Date
   const delay = Math.min(STATUS_CHECK.firstDelayMs * STATUS_CHECK.factor ** checksDone, STATUS_CHECK.maxDelayMs);
   const next = new Date(now.getTime() + delay);
   return next.getTime() - submittedAt.getTime() > STATUS_CHECK.giveUpMs ? null : next;
+}
+
+/** When a new conversion is sent: now, at the next full hour, or when the next day starts in the workspace. */
+export function nextUpload(schedule: 'immediately' | 'hourly' | 'daily', now: Date, timezone: string): Date {
+  if (schedule === 'hourly') return new Date((Math.floor(now.getTime() / (60 * MINUTE)) + 1) * 60 * MINUTE);
+  if (schedule === 'daily') return startOfDay(addDays(dayIn(now, timezone), 1), timezone);
+  return now;
+}
+
+/** Twice as long after each attempt, up to six hours. */
+export const retryDelay = (attemptsMade: number, firstMinutes: number) =>
+  Math.min(firstMinutes * 2 ** Math.max(0, attemptsMade - 1), 360) * MINUTE;
+
+/** Why the recorded consent stops an upload, or null when it does not. Consent is never assumed. */
+export function consentProblem(
+  policy: 'require' | 'pass_on',
+  adUserData: 'UNSPECIFIED' | 'GRANTED' | 'DENIED',
+): string | null {
+  if (adUserData === 'DENIED') return 'Not sent, because this person did not agree to it';
+  if (adUserData === 'UNSPECIFIED' && policy === 'require')
+    return 'No consent is recorded for this lead. If you have it, record it on the lead, then send again.';
+  return null;
 }
