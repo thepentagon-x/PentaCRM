@@ -16,7 +16,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   await connection();
   return (
     <html lang="en" style={appearanceStyle(await lastLook())}>
-      <body>
+      {/* Browser extensions such as Grammarly add attributes here before React starts. Only this element is excused. */}
+      <body suppressHydrationWarning>
         <Providers>{children}</Providers>
       </body>
     </html>
