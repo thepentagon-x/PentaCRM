@@ -1,0 +1,45 @@
+import { z } from 'zod';
+
+const flag = z
+  .enum(['true', 'false'])
+  .default('false')
+  .transform((v) => v === 'true');
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  DATABASE_URL: z.url(),
+  REDIS_URL: z.url(),
+  API_HOST: z.string().default('127.0.0.1'),
+  API_PORT: z.coerce.number().int().default(4100),
+  WORKER_HEALTH_PORT: z.coerce.number().int().default(4101),
+  WEB_ORIGIN: z.url().default('http://localhost:3100'),
+  FORM_ALLOWED_ORIGINS: z
+    .string()
+    .default('')
+    .transform((v) =>
+      v
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+  ENCRYPTION_KEY: z
+    .string()
+    .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 random bytes encoded as base64'),
+  SESSION_TTL_HOURS: z.coerce.number().positive().default(168),
+  UPLOAD_DIR: z.string().default('./uploads'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  DEMO_MODE: flag,
+  DB_POOL_SIZE: z.coerce.number().int().positive().default(10),
+  /** Proxy addresses or CIDR ranges allowed to set X-Forwarded-For, comma separated. Empty trusts none. */
+  TRUSTED_PROXIES: z.string().default(''),
+});
+
+export type AppConfig = z.infer<typeof schema>;
+
+/** Reads and validates the environment. Error text names the variables but never prints their values. */
+export function loadConfig(env: Record<string, string | undefined> = process.env): AppConfig {
+  const result = schema.safeParse(env);
+  if (result.success) return result.data;
+  const problems = result.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n');
+  throw new Error(`Invalid environment. Check .env against .env.example:\n${problems}`);
+}
