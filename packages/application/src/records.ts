@@ -374,13 +374,20 @@ export const threadScope = (ctx: Ctx): Prisma.EmailThreadWhereInput => ({
   ],
 });
 
+/** Drafts belong to the mailbox owner, even on a thread that others can read through a shared lead. */
+export const visibleMessages = (ctx: Ctx): Prisma.EmailMessageWhereInput => ({
+  OR: [{ status: { not: 'DRAFT' } }, { thread: { ownerId: ctx.actor.userId } }],
+});
+
 async function visibleAttachment(ctx: Ctx, id: string) {
   const row = await ctx.db.attachment.findUnique({ where: { id } });
   if (!row) throw notFound('File');
   const parent = parentOf(row);
   if (Object.values(parent).some(Boolean)) await assertParent(ctx.db, ctx, parent);
   else if (row.emailMessageId) {
-    const seen = await ctx.db.emailMessage.count({ where: { id: row.emailMessageId, thread: threadScope(ctx) } });
+    const seen = await ctx.db.emailMessage.count({
+      where: { AND: [{ id: row.emailMessageId, thread: threadScope(ctx) }, visibleMessages(ctx)] },
+    });
     if (!seen) throw notFound('File');
   } else if (row.uploadedById !== ctx.actor.userId) throw notFound('File');
   return row;
