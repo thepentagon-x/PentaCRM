@@ -232,13 +232,14 @@ const parent = {
   contactId: id.optional(),
   organizationId: id.optional(),
 };
-export const noteInput = z.object({
-  ...parent,
+// Patches come from fields without defaults: a default survives .partial() and would overwrite stored values.
+const noteFields = z.object({
   title: text(160),
   body: z.string().trim().min(1, 'Write something first').max(20_000),
-  isPrivate: z.boolean().default(false),
+  isPrivate: z.boolean(),
 });
-export const notePatch = noteInput.pick({ title: true, body: true, isPrivate: true }).partial();
+export const noteInput = noteFields.extend({ ...parent, isPrivate: z.boolean().default(false) });
+export const notePatch = noteFields.partial();
 export const note = z.object({
   id,
   title: z.string().nullable(),

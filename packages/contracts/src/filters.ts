@@ -50,16 +50,27 @@ export const viewConfig = z.object({
 });
 export type ViewConfig = z.infer<typeof viewConfig>;
 
-export const savedViewInput = z.object({
-  recordType,
+const savedViewFields = z.object({
   name: z.string().trim().min(1).max(80),
-  layout: z.enum(['list', 'kanban', 'group']).default('list'),
+  layout: z.enum(['list', 'kanban', 'group']),
   config: viewConfig,
+  isShared: z.boolean(),
+  isPinned: z.boolean(),
+});
+export const savedViewInput = savedViewFields.extend({
+  recordType,
+  layout: savedViewFields.shape.layout.default('list'),
   isShared: z.boolean().default(false),
   isPinned: z.boolean().default(false),
 });
-export const savedViewPatch = savedViewInput.omit({ recordType: true }).partial();
-export const savedView = savedViewInput.extend({ id, ownerId: id, ownerName: z.string(), canEdit: z.boolean() });
+export const savedViewPatch = savedViewFields.partial();
+export const savedView = savedViewFields.extend({
+  recordType,
+  id,
+  ownerId: id,
+  ownerName: z.string(),
+  canEdit: z.boolean(),
+});
 export type SavedView = z.infer<typeof savedView>;
 export const tag = z.object({ id, name: z.string(), color });
 export type Tag = z.infer<typeof tag>;

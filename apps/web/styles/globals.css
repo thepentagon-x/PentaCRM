@@ -1,1 +1,4 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/hanken-grotesk';
+@import '@pentacrm/ui/styles.css';
+@source '../../../packages/ui/src';

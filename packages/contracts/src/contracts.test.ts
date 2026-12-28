@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import * as contracts from './index';
 import { composeInput, createLeadInput, httpUrl, leadListQuery, rangeQuery } from './index';
 
 it('cleans lead input and refuses script links', () => {
@@ -22,4 +23,12 @@ it('requires a recipient only when sending, and dates only for a custom range', 
   expect(composeInput.safeParse({ to: [], send: false }).success).toBe(true);
   expect(composeInput.safeParse({ to: [], send: true }).success).toBe(false);
   expect(rangeQuery.safeParse({ range: 'custom' }).success).toBe(false);
+});
+
+it('keeps every patch schema free of defaults, so an edit changes only what it names', () => {
+  const patches = Object.entries(contracts).filter(([name]) => /Patch$|^update.*Input$/.test(name));
+  expect(patches.length).toBeGreaterThan(6);
+  for (const [name, schema] of patches) {
+    expect((schema as unknown as { parse: (v: unknown) => unknown }).parse({}), name).toEqual({});
+  }
 });

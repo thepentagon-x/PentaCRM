@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { currency, day, httpUrl, id, isoDate, pageQuery, recordType, ref, text } from './common';
-import { filterGroup } from './filters';
+import { filterGroup, tag } from './filters';
+import { stageSummary } from './leads';
 
 // Settings and custom fields
 export const workspaceSettings = z.object({
@@ -428,3 +429,16 @@ export const auditEntry = z.object({
 });
 export type AuditEntry = z.infer<typeof auditEntry>;
 export const auditQuery = pageQuery.extend({ entityType: z.string().max(60).optional(), actorId: id.optional() });
+
+/** Choices for menus, loaded once. Users are limited to active accounts. */
+export const lookups = z.object({
+  users: z.array(ref),
+  leadStages: z.array(stageSummary),
+  dealStages: z.array(stageSummary),
+  sources: z.array(ref),
+  campaigns: z.array(ref),
+  tags: z.array(tag),
+  organizations: z.array(ref),
+  customFields: z.array(customField),
+});
+export type Lookups = z.infer<typeof lookups>;
