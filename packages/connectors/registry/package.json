@@ -13,6 +13,7 @@
   "dependencies": {
     "@pentacrm/connector-gmail": "workspace:*",
     "@pentacrm/connector-google-ads-data-manager": "workspace:*",
+    "@pentacrm/connector-google-ads-lead-forms": "workspace:*",
     "@pentacrm/connector-sdk": "workspace:*"
   },
   "devDependencies": {}

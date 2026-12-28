@@ -29,6 +29,9 @@ const schema = z.object({
   UPLOAD_DIR: z.string().default('./uploads'),
   /** Requests a minute for each address. */
   RATE_LIMIT_API: z.coerce.number().int().positive().default(600),
+  /** Answers sent through public forms. */
+  RATE_LIMIT_FORMS: z.coerce.number().int().positive().default(20),
+  RATE_LIMIT_WEBHOOKS: z.coerce.number().int().positive().default(1200),
   RATE_LIMIT_CONNECTORS: z.coerce.number().int().positive().default(30),
   /** Calls to outside services a minute, for all workers together. */
   RATE_LIMIT_PROVIDERS: z.coerce.number().int().positive().default(300),

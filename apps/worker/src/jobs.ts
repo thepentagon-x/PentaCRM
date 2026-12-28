@@ -1,8 +1,12 @@
 import {
   checkConnection,
+  dueConversions,
+  processWebhookEvent,
+  runConversion,
   runImport,
   sendQueuedEmail,
   sendReminders,
+  startConversion,
   syncConnection,
   type Deps,
 } from '@pentacrm/application';
@@ -30,13 +34,17 @@ const RETRY: JobsOptions = {
 const backoffStrategy = (attempt: number, _type?: string, error?: Error) =>
   Math.max(5_000 * 2 ** (attempt - 1), (error instanceof ProviderError && error.details.retryAfterMs) || 0);
 
-const QUEUES = ['imports', 'sync', 'outbound'] as const;
+const QUEUES = ['imports', 'sync', 'outbound', 'inbound', 'conversions'] as const;
 type QueueName = (typeof QUEUES)[number];
 /** Which queue an event goes to. Events nobody handles yet are only marked as published. */
 const ROUTES: Record<string, QueueName | undefined> = {
   'import.requested': 'imports',
   'connector.sync': 'sync',
   'email.queued': 'outbound',
+  'webhook.received': 'inbound',
+  'lead.qualified': 'conversions',
+  'lead.won': 'conversions',
+  'conversion.queued': 'conversions',
 };
 /** The event ID is the job ID, so a queue takes each event once. */
 const jobOptions = (event: EventJob): JobsOptions =>
@@ -82,6 +90,17 @@ const ACTIVE_OWNER: Prisma.ConnectorConnectionWhereInput = {
   OR: [{ userId: null }, { user: { status: 'ACTIVE' } }],
 };
 
+/** A lead event first records the conversion. Everything else about it is kept in its own row. */
+async function conversionJob(deps: Deps, { type, entityId }: EventJob): Promise<void> {
+  const id =
+    type === 'lead.qualified'
+      ? await startConversion(deps, entityId, 'QUALIFIED')
+      : type === 'lead.won'
+        ? await startConversion(deps, entityId, 'CLOSED_WON')
+        : entityId;
+  if (id) await runConversion(deps, id);
+}
+
 /** Repeating work. One worker at a time takes each turn, however many are running. */
 const TIMERS: Record<
   string,
@@ -101,6 +120,20 @@ const TIMERS: Record<
         await queues.sync.add(event.type, event, jobOptions(event));
       }
       return rows.length;
+    },
+  },
+  /** Scheduled uploads, later attempts, and asking how accepted uploads ended. */
+  conversions: {
+    every: 30_000,
+    async run(deps, queues) {
+      const ids = await dueConversions(deps);
+      for (const id of ids)
+        await queues.conversions.add(
+          'conversion.due',
+          { id, type: 'conversion.due', entityId: id, depth: 0, payload: {} } satisfies EventJob,
+          { jobId: `conversion-${id}`, attempts: 1, removeOnComplete: true, removeOnFail: true },
+        );
+      return ids.length;
     },
   },
   'check-all': {
@@ -144,6 +177,16 @@ export async function startJobs(
       (job) => givingUp(() => sendQueuedEmail(deps, job.data.entityId, job.attemptsMade + 1, isLast(job))),
       { ...options, concurrency: 5, limiter },
     ),
+    new Worker<EventJob>('inbound', (job) => processWebhookEvent(deps, job.data.entityId, isLast(job)), {
+      ...options,
+      concurrency: 5,
+      limiter,
+    }),
+    new Worker<EventJob>('conversions', (job) => conversionJob(deps, job.data), {
+      ...options,
+      concurrency: 5,
+      limiter,
+    }),
     new Worker(
       'timers',
       async (job) => {

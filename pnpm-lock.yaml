@@ -535,6 +535,9 @@ importers:
       '@pentacrm/connector-google-ads-data-manager':
         specifier: workspace:*
         version: link:../google-ads-data-manager
+      '@pentacrm/connector-google-ads-lead-forms':
+        specifier: workspace:*
+        version: link:../google-ads-lead-forms
       '@pentacrm/connector-sdk':
         specifier: workspace:*
         version: link:../../connector-sdk

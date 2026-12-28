@@ -36,3 +36,12 @@
 - A mailbox is private to its owner. Email about a lead can also be read by people who can open that lead.
 - Provider errors are stored as our own wording. The provider's answer, which may quote personal data, is not.
 - Uploaded spreadsheets are read as a stream with limits on size, rows, columns and cell length.
+
+## Public endpoints
+
+- A form answers browsers only from the websites on its list, checks every value against the form as saved, ignores
+  fields that are not in it, and limits answers for each address. A hidden field catches simple robots.
+- A webhook is accepted only after its connector verified it. The key is compared in constant time and never stored
+  with the event. Stored events are personal data: the API lists them without their contents.
+- The website script inserts text, never HTML, and sends no cookies to the CRM.
+- Conversions are sent only with the consent that was recorded. Google's error texts are replaced by our own.

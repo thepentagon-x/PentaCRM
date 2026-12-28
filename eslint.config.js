@@ -25,6 +25,12 @@ export default ts.config(
       'no-console': 'error',
     },
   },
+  {
+    // Runs on other people's websites, where the console is the only place to explain a mistake.
+    files: ['apps/web/public/*.js'],
+    languageOptions: { globals: globals.browser, sourceType: 'script' },
+    rules: { 'no-console': 'off' },
+  },
   { files: ['**/prisma/*.ts', 'infrastructure/**', 'e2e/**'], rules: { 'no-console': 'off' } },
   {
     files: ['apps/web/**/*.{ts,tsx}', 'packages/ui/**/*.{ts,tsx}'],

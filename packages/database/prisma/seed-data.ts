@@ -244,6 +244,8 @@ export async function seedDemo(db: Db, password: string, now = new Date()): Prom
           expectedCloseDate: p.expectedCloseDate,
           followUpAt: p.followUpAt,
           description: p.need,
+          // Invented people, so their consent is invented too. Real leads only have what was recorded.
+          adUserDataConsent: p.gclid ? 'GRANTED' : 'UNSPECIFIED',
           lostReason: p.lostReason,
           contactedAt: reached('contacted'),
           qualifiedAt: reached('qualified'),
@@ -491,7 +493,7 @@ export async function seedDemo(db: Db, password: string, now = new Date()): Prom
             });
             rows.conversionLogs.push({
               conversionId,
-              kind: 'submit',
+              kind: 'upload',
               outcome: 'accepted',
               requestId: `demo-${conversionId.slice(0, 8)}`,
               createdAt: at,

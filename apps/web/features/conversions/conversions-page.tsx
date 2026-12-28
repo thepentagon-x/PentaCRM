@@ -148,6 +148,7 @@ function ConversionDrawer({ id, onClose }: { id: string; onClose: () => void }) 
               ['Request ID', c.requestId],
               ['Reached', dateTime(c.occurredAt)],
               ['Last attempt', c.lastAttemptAt && dateTime(c.lastAttemptAt)],
+              ['Next attempt', c.nextAttemptAt && dateTime(c.nextAttemptAt)],
               ['Next status check', c.nextStatusCheckAt && dateTime(c.nextStatusCheckAt)],
               ['Confirmed', c.processedAt && dateTime(c.processedAt)],
             ]}

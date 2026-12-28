@@ -153,3 +153,22 @@ describe('permissions', () => {
     expect(() => d.requirePermission(sales, 'users.manage')).toThrow(/permission/);
   });
 });
+
+describe('when and whether a conversion is sent', () => {
+  const now = new Date('2026-03-08T04:20:00Z');
+  it('follows the schedule in the workspace time zone', () => {
+    expect(d.nextUpload('immediately', now, 'UTC')).toEqual(now);
+    expect(d.nextUpload('hourly', now, 'UTC')).toEqual(new Date('2026-03-08T05:00:00Z'));
+    // Still 7 March in New York. The clocks change on the 8th.
+    expect(d.nextUpload('daily', now, 'America/New_York')).toEqual(new Date('2026-03-08T05:00:00Z'));
+  });
+  it('waits longer after each attempt, up to six hours', () => {
+    expect([1, 2, 3, 20].map((n) => d.retryDelay(n, 5) / 60_000)).toEqual([5, 10, 20, 360]);
+  });
+  it('never sends after a refusal, and by default needs a recorded yes', () => {
+    expect(d.consentProblem('pass_on', 'DENIED')).toBeTruthy();
+    expect(d.consentProblem('require', 'UNSPECIFIED')).toBeTruthy();
+    expect(d.consentProblem('pass_on', 'UNSPECIFIED')).toBeNull();
+    expect(d.consentProblem('require', 'GRANTED')).toBeNull();
+  });
+});

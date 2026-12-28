@@ -80,11 +80,102 @@ export interface EmailOperations<C> {
   send(session: Session<C>, email: OutgoingEmail): Promise<{ id: string; threadId: string }>;
 }
 
+// ───────────── Webhooks ─────────────
+export interface IncomingRequest {
+  /** Exactly as received, because signatures cover the bytes. */
+  body: Buffer;
+  headers: Record<string, string | undefined>;
+}
+export interface IncomingEvent {
+  /** The service's own ID. The same event delivered twice is stored once. */
+  externalId: string;
+  isTest: boolean;
+  /** What is needed to process it, now or again later. Never include the verification key. */
+  payload: Record<string, unknown>;
+}
+export interface WebhookOperations<C> {
+  /** Proves the request came from the service and splits it into events. Throws an `auth` error if it did not. */
+  receive(session: Session<C>, request: IncomingRequest): IncomingEvent[];
+  /** An invented event, for trying the whole path without the service. */
+  sample(): IncomingEvent;
+}
+
+// ───────────── Leads ─────────────
+export interface IncomingLead {
+  fullName: string | null;
+  email: string | null;
+  phone: string | null;
+  company: string | null;
+  jobTitle: string | null;
+  /** Answers without a field of their own. */
+  answers: { question: string; answer: string }[];
+  submittedAt: Date | null;
+  /** The key of the lead source in the CRM. */
+  source: string;
+  adPlatform: string | null;
+  campaign: { externalId: string; name: string | null } | null;
+  adGroup: string | null;
+  touch: { gclid?: string | null; googleLeadId?: string | null };
+}
+export interface LeadOperations<C> {
+  /** Turns a stored event into a lead. May ask the service for the details. */
+  read(session: Session<C>, payload: unknown): Promise<IncomingLead>;
+}
+
+// ───────────── Conversions ─────────────
+export type Milestone = 'QUALIFIED' | 'CLOSED_WON';
+export interface ConversionSettings {
+  /** Null for a milestone that is not reported. */
+  actionIds: Record<Milestone, string | null>;
+  currency: string | null;
+  consentPolicy: 'require' | 'pass_on';
+  schedule: 'immediately' | 'hourly' | 'daily';
+  maxAttempts: number;
+  retryDelayMinutes: number;
+}
+export type Consent = 'UNSPECIFIED' | 'GRANTED' | 'DENIED';
+export interface OutgoingConversion {
+  actionId: string;
+  /** Stays the same for every attempt. */
+  transactionId: string;
+  occurredAt: Date;
+  value: number | null;
+  currency: string | null;
+  origin: 'web' | 'phone' | 'message' | 'other';
+  adIdentifiers: { gclid?: string; gbraid?: string; wbraid?: string; leadId?: string } | null;
+  /** SHA-256, already formatted the way the service asks. Never the address or number itself. */
+  emailHash: string | null;
+  phoneHash: string | null;
+  /** As recorded. Never assumed. */
+  consent: { adUserData: Consent; adPersonalization: Consent };
+}
+export interface ConversionOperations<C> {
+  settings(config: C): ConversionSettings;
+  /** `requestId` is null when the service only checked the conversion and recorded nothing. */
+  upload(
+    session: Session<C>,
+    conversion: OutgoingConversion,
+  ): Promise<{ requestId: string | null; warnings: string[] }>;
+  /** An accepted upload is processed later. Only this says how it ended. */
+  status(
+    session: Session<C>,
+    requestId: string,
+  ): Promise<{
+    /** `try_again`: it failed for a reason that passes with time. */
+    state: 'processing' | 'succeeded' | 'failed' | 'try_again';
+    reasons: string[];
+    warnings: string[];
+  }>;
+}
+
 // ───────────── The connector ─────────────
 export interface Operations<C = Record<string, unknown>> {
   /** Asks the service whether the saved access works. Throws a ProviderError when it does not. */
   check(session: Session<C>): Promise<{ account?: string }>;
   email?: EmailOperations<C>;
+  webhooks?: WebhookOperations<C>;
+  leads?: LeadOperations<C>;
+  conversions?: ConversionOperations<C>;
 }
 
 export interface Connector<C = Record<string, unknown>> {

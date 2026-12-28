@@ -52,6 +52,7 @@ function assertManage(ctx: Ctx, connector: Connector): void {
   else requirePermission(ctx.actor, 'connectors.manage');
 }
 
+const webhookUrl = (deps: Deps, key: string) => `${deps.webOrigin}/api/v1/webhooks/${key}`;
 export const oauthRedirectUri = (deps: Deps) => `${deps.webOrigin}/api/v1/connectors/oauth/callback`;
 
 // ───────────── Reading ─────────────
@@ -80,7 +81,7 @@ async function connectorOut(ctx: Ctx, connector: Connector): Promise<c.Connector
             : f,
         )
       : [],
-    webhookUrl: null,
+    webhookUrl: manage && connector.live.webhooks ? webhookUrl(ctx, connector.key) : null,
     connection: row && {
       id: row.id,
       status,

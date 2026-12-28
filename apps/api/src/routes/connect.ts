@@ -64,6 +64,24 @@ export function connectRoutes(app: App, deps: AppDeps): void {
     config,
     run: (ctx, { params: { key } }) => s.requestSync(ctx, key),
   });
+  add('GET /connectors/:key/events', {
+    summary: 'Events the service sent, without their contents',
+    params,
+    query: c.pageQuery,
+    returns: c.paged(c.webhookEvent),
+    run: (ctx, { params: { key }, query }) => s.listWebhookEvents(ctx, key, query),
+  });
+  add('POST /connectors/:key/test-event', {
+    summary: 'Send an invented event down the same path as a real one',
+    params,
+    config,
+    run: (ctx, { params: { key } }) => s.sendSampleEvent(ctx, key),
+  });
+  add('POST /webhook-events/:id/replay', {
+    summary: 'Process a failed event again',
+    params: c.idParams,
+    run: (ctx, { params: { id } }) => s.replayWebhookEvent(ctx, id),
+  });
   add('POST /connectors/:key/disconnect', {
     summary: 'Erase the stored access',
     params,
