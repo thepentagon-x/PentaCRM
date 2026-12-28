@@ -1,0 +1,32 @@
+{
+  "name": "@pentacrm/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "dev": "tsx watch --env-file=../../.env src/worker.ts",
+    "start": "node --env-file-if-exists=../../.env dist/worker.js",
+    "build": "node ../../infrastructure/scripts/build-service.mjs worker"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "2.2.2",
+    "@pentacrm/application": "workspace:*",
+    "@pentacrm/config": "workspace:*",
+    "@pentacrm/connector-gmail": "workspace:*",
+    "@pentacrm/connector-google-ads-data-manager": "workspace:*",
+    "@pentacrm/connector-google-ads-lead-forms": "workspace:*",
+    "@pentacrm/connector-meta-lead-ads": "workspace:*",
+    "@pentacrm/connector-sdk": "workspace:*",
+    "@pentacrm/connector-telephony": "workspace:*",
+    "@pentacrm/connector-whatsapp-business": "workspace:*",
+    "@pentacrm/contracts": "workspace:*",
+    "@pentacrm/database": "workspace:*",
+    "@pentacrm/domain": "workspace:*",
+    "bullmq": "6.9.3",
+    "ioredis": "6.2.0",
+    "pino": "10.4.0"
+  },
+  "devDependencies": {}
+}

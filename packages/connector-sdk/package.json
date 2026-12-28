@@ -1,0 +1,18 @@
+{
+  "name": "@pentacrm/connector-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@pentacrm/domain": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {}
+}
