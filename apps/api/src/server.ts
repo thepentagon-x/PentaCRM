@@ -1,6 +1,6 @@
 import { FileStore, type Mail } from '@pentacrm/application';
 import { SecretBox } from '@pentacrm/auth';
-import { loadConfig } from '@pentacrm/config';
+import { loadConfig, oauthAppsOf } from '@pentacrm/config';
 import { createHttp } from '@pentacrm/connector-sdk';
 import { connectors } from '@pentacrm/connectors';
 import { createDb } from '@pentacrm/database';
@@ -26,6 +26,7 @@ const app = await buildApp({
   demoMode: config.DEMO_MODE,
   secrets: new SecretBox(config.ENCRYPTION_KEY),
   connectors,
+  oauthApps: oauthAppsOf(config),
   http: createHttp(),
   sendMail:
     transport &&

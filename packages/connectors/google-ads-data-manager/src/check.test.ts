@@ -3,7 +3,6 @@ import { expect, test } from 'vitest';
 import { googleAdsDataManager, settings } from './index';
 
 const valid = {
-  clientId: 'client-id-123',
   operatingAccountId: '123-456-7890',
   qualifiedActionId: '11',
   currency: 'USD',

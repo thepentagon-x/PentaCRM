@@ -12,7 +12,6 @@ const account = digits(10, 'Enter the 10-digit customer ID, for example 123-456-
 
 export const settings = z
   .strictObject({
-    clientId: z.string().trim().min(10, 'Enter the client ID'),
     /** The account that owns the conversion actions. */
     operatingAccountId: account,
     loginAccountId: account.nullable().default(null),
@@ -77,14 +76,6 @@ export const googleAdsDataManager = defineConnector<Settings>({
   scope: 'workspace',
   capabilities: ['conversions'],
   configFields: [
-    {
-      key: 'clientId',
-      label: 'Google client ID',
-      type: 'text',
-      required: true,
-      help: 'From a web application client in Google Cloud, with the Data Manager API turned on.',
-    },
-    { key: 'clientSecret', label: 'Google client secret', type: 'secret', required: true },
     {
       key: 'operatingAccountId',
       label: 'Conversion customer ID',

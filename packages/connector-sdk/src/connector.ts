@@ -11,6 +11,8 @@ export interface ConfigField {
   options?: { value: string; label: string }[];
   /** For secrets that somebody makes up. A shorter one is refused before it is saved. */
   minLength?: number;
+  /** The page offers to make up the secret. */
+  canCreate?: boolean;
 }
 
 export type Capability = 'sync' | 'webhooks' | 'email' | 'conversions' | 'messages' | 'leads' | 'calls';

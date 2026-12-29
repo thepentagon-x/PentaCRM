@@ -89,6 +89,7 @@ export const metaSecrets = [
     type: 'secret',
     required: true,
     minLength: 16,
-    help: 'A long random text you choose. Enter the same one next to the webhook address in the Meta app.',
+    canCreate: true,
+    help: 'Enter the same one next to the webhook address in the Meta app.',
   },
 ] as const;

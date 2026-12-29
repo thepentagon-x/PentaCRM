@@ -1,4 +1,4 @@
-import { sendQueuedEmail, syncConnection } from '@pentacrm/application';
+import { openConnection, sendQueuedEmail, syncConnection } from '@pentacrm/application';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { startApi, type Api, type Client } from './harness';
 
@@ -69,7 +69,8 @@ const fakeGoogle: typeof fetch = async (input, init) => {
 };
 
 const SECRET = 'very-secret-client-value';
-const config = { config: { clientId: 'client-id-12345' }, secrets: { clientSecret: SECRET } };
+const ADS = '/connectors/google-ads-data-manager';
+const config = { config: { operatingAccountId: '1234567890', qualifiedActionId: '1', currency: 'USD' } };
 const mailbox = async () =>
   api.db.connectorConnection.findFirstOrThrow({
     where: { connectorKey: 'gmail', userId: await api.userId('priya') },
@@ -101,21 +102,26 @@ test('the demo is labelled, and contacts nobody', async () => {
 });
 
 test('only admins see and change settings, and secrets are never returned', async () => {
-  expect((await priya('PUT', '/connectors/gmail/config', config)).status).toBe(403);
-  const bad = await admin('PUT', '/connectors/gmail/config', { config: {}, secrets: {} });
-  expect(bad.body.error.details.fields).toHaveProperty('clientId');
-  expect(bad.body.error.details.fields).toHaveProperty('clientSecret');
-  const saved = await admin('PUT', '/connectors/gmail/config', config);
+  expect((await priya('PUT', `${ADS}/config`, config)).status).toBe(403);
+  const bad = await admin('PUT', `${ADS}/config`, { config: {} });
+  expect(bad.body.error.details.fields).toHaveProperty('operatingAccountId');
+  const saved = await admin('PUT', `${ADS}/config`, config);
   expect(saved.status).toBe(200);
-  expect(saved.body.connection.secretsSet).toEqual(['clientSecret']);
+  // Gmail needs nothing but the sign-in.
+  expect((await admin('PUT', '/connectors/gmail/config', { config: {} })).status).toBe(400);
+  const form = '/connectors/google-ads-lead-forms';
+  const key = await admin('PUT', `${form}/config`, { config: {}, secrets: { googleKey: SECRET } });
+  expect(key.body.connection.secretsSet).toEqual(['googleKey']);
   const seen = JSON.stringify([
     saved.body,
+    key.body,
+    (await admin('GET', '/connectors')).body,
     (await priya('GET', '/connectors')).body,
     await api.db.connectorConnection.findMany(),
     await api.db.auditLog.findMany({ where: { action: { startsWith: 'connector' } } }),
   ]);
   expect(seen).not.toContain(SECRET);
-  const mine = (await priya('GET', '/connectors/gmail')).body;
+  const mine = (await priya('GET', ADS)).body;
   expect([mine.configFields, mine.connection.config, mine.connection.secretsSet]).toEqual([[], {}, []]);
   for (const action of ['connect', 'check', 'sync', 'disconnect'])
     expect((await priya('POST', `/connectors/google-ads-data-manager/${action}`)).status, action).toBe(403);
@@ -127,6 +133,41 @@ const connect = async (client: Client) => {
 };
 const callback = (client: Client, query: Record<string, string>) =>
   client('GET', `/connectors/oauth/callback?${new URLSearchParams(query)}`);
+
+test('without demo mode, connecting needs only the Google app on the server', async () => {
+  const lena = await api.as('lena');
+  const userId = await api.userId('lena');
+  await api.db.connectorConnection.deleteMany({ where: { connectorKey: 'gmail', userId } });
+  const { oauthApps } = api.deps;
+  api.deps.demoMode = false;
+  try {
+    // Nobody has saved any settings, and the page still knows that Lena can connect.
+    expect((await lena('GET', '/connectors/gmail')).body).toMatchObject({ signIn: 'ready', connection: null });
+    const state = await connect(lena);
+    expect(state).toBeTruthy();
+
+    api.deps.oauthApps = {};
+    expect((await lena('GET', '/connectors/gmail')).body.signIn).toBe('needs_app');
+    expect((await lena('POST', '/connectors/gmail/connect')).status).toBe(400);
+    expect((await callback(lena, { state, code: 'c' })).res.headers.location).toMatch(/error=1$/);
+    expect(google.calls).toEqual([]);
+
+    api.deps.oauthApps = oauthApps;
+    await callback(lena, { state, code: 'c' });
+    const row = await api.db.connectorConnection.findFirstOrThrow({ where: { connectorKey: 'gmail', userId } });
+    expect(row.status).toBe('CONNECTED');
+    expect(await api.db.connectorConnection.count({ where: { connectorKey: 'gmail', userId: null } })).toBe(0);
+    // Google got the secret. Neither the row nor the connector did.
+    expect(google.calls[0]?.form.get('client_secret')).toBe(SECRET);
+    expect(Object.values((await openConnection(api.deps, row.id)).session.secrets)).not.toContain(SECRET);
+    api.deps.oauthApps = {};
+    await api.db.connectorConnection.update({ where: { id: row.id }, data: { authExpiresAt: new Date() } });
+    await expect(syncConnection(api.deps, row.id)).rejects.toThrow();
+  } finally {
+    api.deps.oauthApps = oauthApps;
+    api.deps.demoMode = true;
+  }
+});
 
 test('signing in belongs to the person who started it', async () => {
   const state = await connect(priya);
@@ -142,7 +183,8 @@ test('signing in belongs to the person who started it', async () => {
   expect([row.status, row.accountLabel]).toEqual(['CONNECTED', 'priya@gmail.example']);
   expect(row.secretsEncrypted).not.toContain('refresh-1');
   expect(await api.db.outboxEvent.count({ where: { type: 'connector.sync', entityId: row.id } })).toBeGreaterThan(0);
-  expect((await tom('GET', '/connectors/gmail')).body.connection.status).toBe('DISCONNECTED');
+  // Tom still has his own demo mailbox.
+  expect((await tom('GET', '/connectors/gmail')).body.connection).toMatchObject({ status: 'DEMO' });
 });
 
 test('incoming mail finds its lead, once, and only new mail makes a lead', async () => {
@@ -247,7 +289,8 @@ test('disconnecting erases the access and tells Google', async () => {
   expect((await priya('POST', '/emails', { to: ['a@example.org'], subject: 'x', body: 'y', send: true })).status).toBe(
     400,
   );
-  expect((await admin('GET', '/connectors/gmail')).body.connection.secretsSet).toEqual(['clientSecret']);
+  // The person can connect again without an admin.
+  expect((await priya('GET', '/connectors/gmail')).body.signIn).toBe('ready');
 });
 
 test('mail with only a contact stays off the timeline others see', async () => {

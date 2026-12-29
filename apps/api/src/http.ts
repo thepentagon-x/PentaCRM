@@ -114,6 +114,7 @@ export function contextOf(deps: AppDeps, request: FastifyRequest): Ctx {
     demoMode: deps.demoMode,
     secrets: deps.secrets,
     connectors: deps.connectors,
+    oauthApps: deps.oauthApps,
     http: deps.http,
     cache: deps.redis,
     actor: request.actor,
