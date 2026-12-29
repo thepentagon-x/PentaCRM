@@ -17,6 +17,7 @@
 - [x] Phase 11: clean install from the README, first start from the deployment guide, every check, dependency audit
 - [x] Notion-like look, colors and dark mode for each person, search for settings and help, user guide, service logos
 - [x] Nginx instead of Caddy as the proxy, with automatic certificates
+- [x] New logo and tab icon, a start animation, a home page and a 404 page
 
 ## In Progress
 Nothing.

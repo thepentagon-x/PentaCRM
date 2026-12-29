@@ -1,19 +1,19 @@
 import { cn } from '@pentacrm/ui';
 
-/** A pentagon made of five strokes, one per stage from new to won. */
-export const Logo = ({ className }: { className?: string }) => (
-  <svg
-    viewBox="0 0 24 24"
-    className={cn('text-accent', className)}
-    aria-hidden
-    fill="none"
-    strokeWidth="3"
-    strokeLinecap="round"
-  >
-    <path d="M12 2.8 20.6 9" stroke="currentColor" />
-    <path d="M21.2 11.2 18 20.4" stroke="currentColor" />
-    <path d="M15.8 21.2H8.2" stroke="currentColor" opacity=".75" />
-    <path d="M6 20.4 2.8 11.2" stroke="currentColor" opacity=".5" />
-    <path d="M3.4 9 12 2.8" stroke="currentColor" opacity=".28" />
+const CURVE =
+  'M14.9 43.5C66.5 43 89 53 89 67.1C89 89.1 52.8 113.1 0 144C45.2 117.5 76.5 87.8 76.5 72.3C76.5 53.2 54.3 46.9 14.9 43.5Z';
+
+/**
+ * Two curves that meet. The right one is the left one turned by half, and takes the color of the text around it,
+ * so it shows on light and dark pages. The outline keeps the thin ends visible at small sizes.
+ */
+export const Logo = ({ className, outline = 0 }: { className?: string; outline?: number }) => (
+  <svg viewBox="-3 -3 176 150" className={cn('overflow-visible', className)} aria-hidden strokeWidth={outline}>
+    <g className="logo-right">
+      <path d={CURVE} transform="rotate(180 85 72)" fill="currentColor" stroke="currentColor" />
+    </g>
+    <g className="logo-left">
+      <path d={CURVE} className="fill-brand stroke-brand" />
+    </g>
   </svg>
 );
