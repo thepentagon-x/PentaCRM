@@ -184,6 +184,10 @@ test('blank, null, missing and unusable values never cost the lead', async () =>
     expect(odd.description).toContain(line);
   const long = await added({ name: 'Long', message: 'm'.repeat(30_000), last: 'the end' });
   expect(long.description).toHaveLength(5000);
+  // The notes have no author, and the lead page can still show them.
+  const shown = await admin('GET', `/notes?leadId=${long.id}`);
+  expect(shown.status, JSON.stringify(shown.body)).toBe(200);
+  expect(shown.body.data).toHaveLength(long.notes.length);
   expect(long.notes.map((n) => n.body).join('')).toBe(`${'m'.repeat(30_000)}\nLast: the end`);
 });
 
@@ -262,4 +266,10 @@ test('the test button makes a lead that is marked as a test', async () => {
   await processWebhookEvent(api.deps, event.id, false);
   const { body } = await list('?formType=Test%20form');
   expect(await leadOf(body.data[0].leadId)).toMatchObject({ fullName: 'Sample Person', isDemo: true });
+});
+
+test('the API description names both requests and their key', async () => {
+  const { body } = await api.send({ method: 'GET', url: '/api/docs/json', headers: { cookie: admin.cookie } });
+  const path = body.paths['/api/v1/submissions'] ?? body.paths['/api/v1/submissions/'];
+  for (const method of ['get', 'post']) expect(path[method].security).toEqual([{ apiKey: [] }]);
 });
