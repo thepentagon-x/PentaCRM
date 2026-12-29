@@ -172,7 +172,8 @@ export function ConnectorPage({ connectorKey }: { connectorKey: string }) {
       />
       {failed && (
         <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-danger">
-          The connection was not completed. Try again, and accept the requested access.
+          The connection was not completed. Try again, and accept the requested access. If it keeps failing, ask your
+          administrator to check the app on the server.
         </p>
       )}
       <Section title="Status" hint="Whether the CRM could reach the service the last time it tried.">
