@@ -13,7 +13,7 @@ export const customOut = (rows: { value: Prisma.JsonValue; definition: { key: st
   Object.fromEntries(rows.map((r) => [r.definition.key, r.value as string | number | boolean | null]));
 
 /** The stored value, null when cleared, or an error message. */
-function check(
+export function check(
   d: CustomFieldDefinition,
   raw: CustomValues[string],
 ): { value: string | number | boolean | null } | string {

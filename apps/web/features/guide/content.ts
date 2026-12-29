@@ -822,6 +822,18 @@ export const TOPICS: Topic[] = [
         text: 'Show a message or go to another page, and choose who new leads are assigned to.',
         permission: 'forms.manage',
       },
+      {
+        id: 'forms-api',
+        title: 'Connect forms you already have',
+        steps: [
+          'Open **Website forms API**, press **Create a key**, copy it and save.',
+          'Give the key and the API address on that page to whoever runs the server behind your forms.',
+          'Press **Send a test event** to see a lead arrive.',
+        ],
+        tip: 'One key serves every form. A custom field fills by itself when the form uses the same name, and answers without a field are kept in the description.',
+        permission: 'connectors.manage',
+        open: { href: '/settings/integrations/website-forms', label: 'Open website forms API' },
+      },
     ],
   },
   {
@@ -834,6 +846,7 @@ export const TOPICS: Topic[] = [
         id: 'which-services',
         title: 'What each one does',
         points: [
+          '**Website forms API**: turn every submission of your own website forms into a lead.',
           '**Gmail**: send and receive email from your own mailbox.',
           '**Google Ads lead forms**: receive answers from lead form ads at once.',
           '**Google Ads conversions**: tell Google which leads qualified or were won.',

@@ -85,6 +85,67 @@ Repeat a request with the same `submissionKey` when you are not sure it arrived:
 A refused answer lists the reasons by field in `error.details.fields`. Each address may send `RATE_LIMIT_FORMS`
 answers a minute.
 
+## Website forms API
+
+For forms you already have, with a server of their own such as Pentaform. One address and one key serve every form, now
+and later. Nothing is set up per form.
+
+1. In Settings, Integrations, Website forms API, press **Create a key**, copy it and save.
+2. Let the server behind the forms send each submission to `/api/v1/submissions` with the key in `x-api-key`
+   (or `Authorization: Bearer`). Never put the key in a web page: visitors could read it. The API answers no other
+   website's scripts.
+
+### POST: add a submission
+
+```bash
+curl -X POST http://localhost:3100/api/v1/submissions \
+  -H 'content-type: application/json' -H 'x-api-key: YOUR-API-KEY' \
+  -d '{
+    "submissionId": "a-1001", "formType": "contact_us", "source": "Referral",
+    "name": "Ana Silva", "email": "ana@example.org", "phone": "", "message": "Please call me.",
+    "utm_source": "google", "utm_medium": "cpc", "utm_campaign": "Spring", "gclid": "Cj0KCQ",
+    "budget": 5000, "services": ["SEO", "Design"]
+  }'
+```
+
+Send any JSON object, or `application/x-www-form-urlencoded`, up to 100 KB and 500 fields. Nothing is required. A blank,
+null or missing value counts as not given, and an unusable one is kept as text instead of being refused.
+
+| Sent as (upper case, spaces, `_` and `-` do not matter) | Goes to |
+| --- | --- |
+| `name`, `fullName`, or `firstName` and `lastName` | Name. Without one: the email, the phone or "Unknown" |
+| `email`, `phone` or `mobile`, `company`, `jobTitle` | The same field. An email address that cannot work goes in the description |
+| `message`, `comments`, `enquiry`, `description` | Description |
+| `source` | The source with that name in Settings, Sources. Otherwise "Website form", with the name in the description |
+| `formType`, `formName`, `formId` | The description and the timeline |
+| `utm_*`, `gclid`, `gbraid`, `wbraid`, `landingPage`, `referrer` | The visit under Attribution |
+| `campaign`, `campaignId`, `adGroup`, `adPlatform` | Campaign. A new one is added only when the ad platform is known |
+| `submittedAt` as `2026-05-01T10:00:00Z` or milliseconds | Enquiry date |
+| `consent.adUserData`, `consent.adPersonalization`: `true` or `false` | Consent. Left out means not specified |
+| The key or label of a lead custom field | That custom field, if the value fits its type |
+| Anything else | The description, as "Budget: 5000". A text over 5,000 characters is also kept whole in a note |
+
+Objects such as `data`, `extraData` or `fields` are opened, and so are lists of `{ "name", "value" }`.
+
+| Answer | Meaning |
+| --- | --- |
+| 201 | The lead was added. `leadId` is its ID |
+| 200 | This `submissionId` was already added for this form. Nothing changed |
+| 202 | Stored. `status` is `waiting` (the lead follows) or `failed` (an admin can process it again on the page) |
+| 400 | Not one JSON object, or too many fields |
+| 401, 404 | The key is wrong, or the integration is not connected |
+| 413, 429 | Too large, or more than `RATE_LIMIT_WEBHOOKS` requests a minute |
+
+Send a `submissionId` (or an `Idempotency-Key` header, or MongoDB's `_id`) and repeat the request when you are not sure it
+arrived. Without one, every request is a new submission. Submissions are remembered for 30 days.
+
+### GET: what arrived
+
+`GET /api/v1/submissions` lists the submissions of the last 30 days, newest first: the form, the source, the names of the
+filled fields, the status and the lead ID. It does not return what people wrote, so a lost key exposes no personal data.
+Filter with `formType`, `source` and `submissionId`, and page with `page` and `pageSize` (at most 100). Blank or unusable
+values are ignored.
+
 ## Google Ads lead forms
 
 1. In Settings, Integrations, Google Ads lead forms, press **Create a key**, copy it and save.

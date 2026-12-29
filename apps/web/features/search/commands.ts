@@ -108,6 +108,7 @@ const SINGLE_SETTINGS: Command[] = [
   setting('Deal stages', '/settings/pipelines', 'pipeline status column probability'),
   setting('Campaigns', '/settings/sources', 'advertising budget'),
   setting('Gmail', '/settings/integrations/gmail', 'connect email mailbox google integration'),
+  setting('Website forms API', '/settings/integrations/website-forms', 'connect api key webhook integration'),
   setting('Google Ads lead forms', '/settings/integrations/google-ads-lead-forms', 'connect webhook integration'),
   setting('Google Ads conversions', '/settings/integrations/google-ads-data-manager', 'connect upload integration'),
   setting('Meta lead ads', '/settings/integrations/meta-lead-ads', 'connect facebook instagram integration'),

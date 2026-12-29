@@ -31,7 +31,12 @@ export async function buildApp(deps: AppDeps): Promise<App> {
   const app: App = Fastify({
     logger: {
       level: config.LOG_LEVEL,
-      redact: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
+      redact: [
+        'req.headers.authorization',
+        'req.headers["x-api-key"]',
+        'req.headers.cookie',
+        'res.headers["set-cookie"]',
+      ],
       serializers: {
         // Paths only: query strings carry search text such as names and email addresses.
         req: (r) => ({ method: r.method, path: r.url?.split('?')[0], ip: r.ip }),
@@ -110,7 +115,12 @@ export async function buildApp(deps: AppDeps): Promise<App> {
         description:
           'Sign in with POST /api/v1/auth/login, then send the session cookie. Every change needs the header `x-pentacrm: 1`.',
       },
-      components: { securitySchemes: { session: { type: 'apiKey', in: 'cookie', name: 'pentacrm' } } },
+      components: {
+        securitySchemes: {
+          session: { type: 'apiKey', in: 'cookie', name: 'pentacrm' },
+          apiKey: { type: 'apiKey', in: 'header', name: 'x-api-key' },
+        },
+      },
       security: [{ session: [] }],
     },
     transform: jsonSchemaTransform,

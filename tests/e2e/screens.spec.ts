@@ -45,6 +45,7 @@ const SCREENS = [
   '/settings/integrations/meta-lead-ads',
   '/settings/integrations/whatsapp-business',
   '/settings/integrations/telephony',
+  '/settings/integrations/website-forms',
   '/settings/conversions',
   '/settings/audit',
 ];

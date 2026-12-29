@@ -23,6 +23,7 @@ export * from './connections';
 export * from './mail-sync';
 export * from './forms';
 export * from './webhooks';
+export * from './submissions';
 export * from './conversions';
 export * from './automations';
 export * from './schedule';

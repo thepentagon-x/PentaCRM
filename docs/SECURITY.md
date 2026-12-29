@@ -50,6 +50,8 @@
   fields that are not in it, and limits answers for each address. A hidden field catches simple robots.
 - A webhook is accepted only after its connector verified it. The key is compared in constant time and never stored
   with the event. Stored events are personal data: the API lists them without their contents.
+- The website forms API works the same way, with its key in a header. It names the fields that arrived, never their
+  values, and sends no CORS headers, because the key belongs on a server and not in a web page.
 - The website script inserts text, never HTML, and sends no cookies to the CRM.
 - Conversions are sent only with the consent that was recorded. Google's error texts are replaced by our own.
 - Meta signs events with the app secret and Twilio with the auth token. The signature is checked over the exact bytes
