@@ -1,5 +1,5 @@
 /** Makes sense of whatever a form sends. It knows usual names of fields, and no particular form. */
-import type { IncomingLead } from '@pentacrm/connector-sdk';
+import { ProviderError, type IncomingLead } from '@pentacrm/connector-sdk';
 
 type Entry = { key: string; label: string; value: string };
 
@@ -34,11 +34,16 @@ const WRAPPERS = new Set(
 );
 const UTM_GROUP = /^utm(s|params|parameters|data|tags)?$/;
 const MAX_DEPTH = 6;
+const MAX_FIELDS = 500;
+/** The name of an object is repeated for each of its fields, so a long one is shortened there. */
+const MAX_PREFIX = 200;
 
 /** Every filled value with its name. `utm: { source }` becomes `utm source`, and blanks disappear. */
 function entriesOf(input: Record<string, unknown>): Entry[] {
   const found: (Entry & { depth: number })[] = [];
   const add = (key: string, label: string, value: unknown, depth: number): void => {
+    if (found.length > MAX_FIELDS)
+      throw new ProviderError('rejected', `Send at most ${MAX_FIELDS} filled fields at once`);
     if (value === null || value === undefined) return;
     if (Array.isArray(value)) {
       // Some form builders send a list of { name, value }.
@@ -72,7 +77,7 @@ function entriesOf(input: Record<string, unknown>): Entry[] {
         const within =
           !key || WRAPPERS.has(name) || (UTM_GROUP.test(name) && plain(child).startsWith('utm'))
             ? child
-            : `${UTM_GROUP.test(name) ? 'utm' : key} ${child}`;
+            : `${UTM_GROUP.test(name) ? 'utm' : key.slice(0, MAX_PREFIX)} ${child}`;
         add(within, titled(within), inner, depth + 1);
       }
     } else {

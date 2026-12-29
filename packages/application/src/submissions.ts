@@ -9,7 +9,7 @@ import { processWebhookEvent, storeEvents, withWebhook } from './webhooks';
 
 const KEY = 'website-forms';
 const OPTIONS = {
-  name: 'The website forms integration',
+  name: 'A connected website forms integration was',
   refuse: (message: string) => new DomainError('UNAUTHENTICATED', message),
 };
 const stored = z.object({

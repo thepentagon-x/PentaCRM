@@ -108,7 +108,7 @@ curl -X POST http://localhost:3100/api/v1/submissions \
   }'
 ```
 
-Send any JSON object, or `application/x-www-form-urlencoded`, up to 100 KB and 500 fields. Nothing is required. A blank,
+Send any JSON object, or `application/x-www-form-urlencoded`, up to 100 KB and 500 filled fields. Nothing is required. A blank,
 null or missing value counts as not given, and an unusable one is kept as text instead of being refused.
 
 | Sent as (upper case, spaces, `_` and `-` do not matter) | Goes to |

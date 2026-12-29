@@ -57,8 +57,9 @@ export async function withWebhook<T>(
 
 /** A request from the service itself. The connector decides whether it is genuine. */
 export const receiveWebhook = (deps: Deps, key: string, request: IncomingRequest): Promise<void> =>
-  withWebhook(deps, key, async ({ operations, session, row }) => {
-    if (!operations.webhooks) throw notFound('Webhook');
+  withWebhook(deps, key, async ({ connector, operations, session, row }) => {
+    // One with its own address has its own limits there.
+    if (!operations.webhooks || connector.path) throw notFound('Webhook');
     const events = operations.webhooks.receive(session, request);
     if (events.length > 0) await storeEvents({ ...deps, actor: SYSTEM_ACTOR }, row, events);
   });

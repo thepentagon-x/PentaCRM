@@ -41,6 +41,14 @@ test('only one object of fields is accepted', () => {
   ).toEqual({ name: 'Ana', service: ['SEO', 'Design'], phone: '' });
 });
 
+test('the number of fields is limited wherever they are', () => {
+  const many = Object.fromEntries(Array.from({ length: 600 }, (_, i) => [`f${i}`, 'x']));
+  for (const body of [many, { data: many }, { a: { b: many } }])
+    expect(kindOf(() => receive(JSON.stringify(body)))).toBe('rejected');
+  const name = 'n'.repeat(50_000);
+  expect(Object.keys(answersOf({ [name]: { a: 1, b: 2 } })).join('').length).toBeLessThan(500);
+});
+
 test('an ID repeats within its own form only, and a blank one is no ID', () => {
   const idOf = (body: object, headers = {}) => receive(JSON.stringify(body), headers)?.externalId;
   expect(idOf({ submissionId: 1, formType: 'a' })).toBe(idOf({ submissionId: '1', formType: 'a' }));

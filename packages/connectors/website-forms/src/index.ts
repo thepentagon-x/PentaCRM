@@ -11,7 +11,6 @@ import { cleaned, labelsOf, toLead } from './read';
 export { toLead } from './read';
 
 const MIN_KEY = 32;
-const MAX_FIELDS = 500;
 const payload = z.object({ values: z.record(z.string(), z.unknown()) });
 
 /** The key travels in a header, so it is never part of what is stored. */
@@ -24,14 +23,14 @@ function verify(s: Session<unknown>, headers: Record<string, string | undefined>
 
 function parseBody(body: Buffer, contentType: string): Record<string, unknown> {
   if (/^application\/x-www-form-urlencoded/i.test(contentType)) {
-    const form = new URLSearchParams(body.toString('utf8'));
+    const form = new Map<string, string | string[]>();
     // A name that is sent more than once is a group of checkboxes.
-    return Object.fromEntries(
-      [...new Set(form.keys())].map((key) => {
-        const all = form.getAll(key);
-        return [key, all.length > 1 ? all : all[0]];
-      }),
-    );
+    for (const [key, value] of new URLSearchParams(body.toString('utf8'))) {
+      const earlier = form.get(key);
+      if (Array.isArray(earlier)) earlier.push(value);
+      else form.set(key, earlier === undefined ? value : [earlier, value]);
+    }
+    return Object.fromEntries(form);
   }
   if (contentType && !/^(application\/([\w.-]+\+)?json|text\/plain)\b/i.test(contentType))
     throw new ProviderError('rejected', 'Send the form as application/json or application/x-www-form-urlencoded');
@@ -60,8 +59,6 @@ function idOf(values: Record<string, unknown>, headers: Record<string, string | 
 }
 
 function event(raw: Record<string, unknown>, headers: Record<string, string | undefined>): IncomingEvent {
-  if (Object.keys(raw).length > MAX_FIELDS)
-    throw new ProviderError('rejected', `Send at most ${MAX_FIELDS} fields at once`);
   const values = cleaned(raw) as Record<string, unknown>;
   const submissionId = idOf(values, headers);
   const labels = labelsOf(values);

@@ -60,6 +60,9 @@ test('nothing is taken before it is connected, and then only with the key', asyn
     expect((await call('GET', undefined, { 'x-api-key': key })).status).toBe(401);
   }
   expect(await api.db.lead.count()).toBe(before);
+  // Only its own address takes submissions.
+  const shared = { method: 'POST' as const, url: '/api/v1/webhooks/website-forms', payload: { name: 'x' } };
+  expect((await api.send({ ...shared, headers: { 'x-pentacrm': '', 'x-api-key': KEY } })).status).toBe(404);
   // The key must never work from a web page.
   const browser = await post({}, { origin: 'https://shop.example', 'x-api-key': '' });
   expect(browser.res.headers).not.toHaveProperty('access-control-allow-origin');
@@ -251,4 +254,12 @@ test('GET lists what arrived, and never what people wrote', async () => {
   for (const query of ['?formType=&source=&page=&pageSize=', '?page=-1&pageSize=abc', '?page=1&page=2&other=x'])
     expect(await list(query)).toMatchObject({ status: 200, body: { total: all, page: 1, pageSize: 25 } });
   expect((await list('?page=2&pageSize=1&formType=listing')).body.data).toHaveLength(1);
+});
+
+test('the test button makes a lead that is marked as a test', async () => {
+  expect((await admin('POST', `${PAGE}/test-event`)).status).toBe(204);
+  const event = await api.db.webhookEvent.findFirstOrThrow({ where: { isTest: true } });
+  await processWebhookEvent(api.deps, event.id, false);
+  const { body } = await list('?formType=Test%20form');
+  expect(await leadOf(body.data[0].leadId)).toMatchObject({ fullName: 'Sample Person', isDemo: true });
 });
