@@ -4,7 +4,6 @@ import { conversions } from './conversions';
 import { settings, type Settings } from './index';
 
 const config = settings.parse({
-  clientId: 'client-id-123',
   operatingAccountId: '1234567890',
   loginAccountId: '9999999999',
   qualifiedActionId: '11',

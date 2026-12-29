@@ -123,6 +123,8 @@ export const configField = z.object({
   required: z.boolean(),
   help: z.string().optional(),
   options: z.array(z.object({ value: z.string(), label: z.string() })).optional(),
+  /** The page offers to make up this secret. */
+  canCreate: z.boolean().optional(),
 });
 export type ConfigField = z.infer<typeof configField>;
 export const connector = z.object({
@@ -133,6 +135,8 @@ export const connector = z.object({
   category: z.enum(['email', 'advertising', 'messaging', 'telephony']),
   capabilities: z.array(z.string()),
   auth: z.enum(['oauth2', 'secret']),
+  /** Whether people can sign in now, or what is missing first. Null for services without a sign-in. */
+  signIn: z.enum(['ready', 'needs_app', 'needs_settings']).nullable(),
   scope: z.enum(['workspace', 'user']),
   configFields: z.array(configField),
   webhookUrl: z.string().nullable(),

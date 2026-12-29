@@ -87,7 +87,7 @@ answers a minute.
 
 ## Google Ads lead forms
 
-1. In Settings, Integrations, Google Ads lead forms, enter a long random key and save.
+1. In Settings, Integrations, Google Ads lead forms, press **Create a key**, copy it and save.
 2. In Google Ads, open the lead form's **Webhook integration**. Paste the webhook address shown in the CRM and the
    same key, then press **Send test data**. The CRM saves it as a lead tagged Test, which is never reported to Google.
 

@@ -35,7 +35,8 @@
 
 ## Outside services
 
-- Client secrets and access are encrypted with AES-256-GCM (`ENCRYPTION_KEY`), each tied to its own row. The API
+- The secret of the Google app comes from the environment. It is not stored, returned or given to a connector.
+- Secrets typed into the CRM and access to accounts are encrypted with AES-256-GCM (`ENCRYPTION_KEY`), each tied to its own row. The API
   names which secrets are stored and never returns them. Losing the key means connecting again.
 - OAuth uses PKCE and an encrypted state that belongs to one person and lasts ten minutes.
 - Disconnecting erases the access first, then asks the provider to revoke it.

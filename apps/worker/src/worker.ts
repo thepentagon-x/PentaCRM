@@ -1,6 +1,6 @@
 import { FileStore, type Deps } from '@pentacrm/application';
 import { SecretBox } from '@pentacrm/auth';
-import { loadConfig } from '@pentacrm/config';
+import { loadConfig, oauthAppsOf } from '@pentacrm/config';
 import { createHttp } from '@pentacrm/connector-sdk';
 import { connectors } from '@pentacrm/connectors';
 import { createDb } from '@pentacrm/database';
@@ -25,6 +25,7 @@ const deps: Deps = {
   demoMode: config.DEMO_MODE,
   secrets: new SecretBox(config.ENCRYPTION_KEY),
   connectors,
+  oauthApps: oauthAppsOf(config),
   http: createHttp(),
 };
 const { stop, queues } = await startJobs(deps, redis, log, { providerCallsPerMinute: config.RATE_LIMIT_PROVIDERS });

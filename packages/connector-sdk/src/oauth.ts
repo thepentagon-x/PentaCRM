@@ -2,8 +2,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { ProviderError, type Http } from './http';
 
-/** OAuth 2.0 with PKCE. The client ID is the setting `clientId`, its secret is `clientSecret`. */
+/** OAuth 2.0 with PKCE. */
 export interface OAuthSettings {
+  /** Whose app signs people in. The CRM reads its ID and secret from the server's settings. */
+  provider: 'google';
   authorizeUrl: string;
   tokenUrl: string;
   revokeUrl?: string;
@@ -20,9 +22,11 @@ export interface OAuthClient {
   clientId: string;
   clientSecret: string;
 }
+export type OAuthApps = Partial<Record<OAuthSettings['provider'], OAuthClient>>;
 
 /** Used by every Google connector. `consent` makes Google send a refresh token each time. */
 export const googleOAuth = (scopes: string[]): OAuthSettings => ({
+  provider: 'google',
   authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
   tokenUrl: 'https://oauth2.googleapis.com/token',
   revokeUrl: 'https://oauth2.googleapis.com/revoke',
@@ -70,7 +74,8 @@ async function requestTokens(http: Http, oauth: OAuthSettings, form: Record<stri
   } catch (error) {
     if (error instanceof ProviderError && error.kind === 'rejected') {
       const reason = z.object({ error: z.string() }).safeParse(error.details.body).data?.error;
-      if (reason === 'invalid_client') throw new ProviderError('auth', 'The client ID or client secret is wrong');
+      if (reason === 'invalid_client')
+        throw new ProviderError('auth', 'The Google client ID or secret on the server is wrong');
       throw new ProviderError('auth', 'Access expired or was removed. Connect again.');
     }
     throw error;

@@ -35,6 +35,8 @@ const service = {
   LOG_LEVEL: 'warn',
   DEMO_MODE: 'true',
   SMTP_URL: '',
+  GOOGLE_CLIENT_ID: '',
+  GOOGLE_CLIENT_SECRET: '',
   RATE_LIMIT_API: '100000',
   RATE_LIMIT_AUTH: '1000',
   REDIS_URL: redisUrl.href,

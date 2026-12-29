@@ -7,6 +7,7 @@ import {
   refreshTokens,
   revokeToken,
   type Connector,
+  type OAuthClient,
   type Operations,
   type Session,
 } from '@pentacrm/connector-sdk';
@@ -37,8 +38,17 @@ function connectorOf(deps: Deps, key: string): Connector {
   return connector;
 }
 
+/** The server's own app for signing in. It is used for the sign-in only: connectors and rows never get it. */
+const oauthAppOf = (deps: Deps, connector: Connector): OAuthClient | undefined =>
+  connector.oauth && deps.oauthApps[connector.oauth.provider];
+function signInState(deps: Deps, connector: Connector, settings: ConnectorConnection | null): c.Connector['signIn'] {
+  if (!connector.oauth) return null;
+  if (!oauthAppOf(deps, connector)) return 'needs_app';
+  return connector.config.safeParse(settings?.config ?? {}).success ? 'ready' : 'needs_settings';
+}
+
 /**
- * Personal connectors have two kinds of rows: one without a user that holds the app's own settings,
+ * Personal connectors can have two kinds of rows: one without a user that holds shared settings,
  * and one for each person that holds their access.
  */
 const settingsRow = (deps: Deps, key: string) =>
@@ -63,8 +73,7 @@ async function connectorOut(ctx: Ctx, connector: Connector): Promise<c.Connector
   const settings = await settingsRow(ctx, connector.key);
   const access = connector.scope === 'user' ? await accessRow(ctx, connector) : settings;
   const row = access ?? settings;
-  // The app is set up, but this person has not connected their own account.
-  const status = access ? access.status : settings ? 'DISCONNECTED' : 'NOT_CONFIGURED';
+  const status = access?.status ?? 'DISCONNECTED';
   const own = connector.scope === 'user' || manage;
   return {
     key: connector.key,
@@ -74,14 +83,9 @@ async function connectorOut(ctx: Ctx, connector: Connector): Promise<c.Connector
     category: connector.category,
     capabilities: connector.capabilities,
     auth: connector.oauth ? 'oauth2' : 'secret',
+    signIn: signInState(ctx, connector, settings),
     scope: connector.scope,
-    configFields: manage
-      ? connector.configFields.map((f) =>
-          f.key === 'clientId' && connector.oauth
-            ? { ...f, help: `${f.help ?? ''} Allow this redirect address: ${oauthRedirectUri(ctx)}`.trim() }
-            : f,
-        )
-      : [],
+    configFields: manage ? connector.configFields : [],
     webhookUrl: manage && connector.live.webhooks ? webhookUrl(ctx, connector.key) : null,
     connection: row && {
       id: row.id,
@@ -115,6 +119,7 @@ export async function saveConnectorConfig(
 ): Promise<c.Connector> {
   requirePermission(ctx.actor, 'connectors.manage');
   const connector = connectorOf(ctx, key);
+  if (connector.configFields.length === 0) throw invalid('This integration has no settings');
   const parsed = connector.config.safeParse(
     // Empty optional settings are left out, so the connector's own defaults apply.
     Object.fromEntries(Object.entries(input.config).filter(([, v]) => v !== null && v !== '')),
@@ -135,28 +140,19 @@ export async function saveConnectorConfig(
   if (!parsed.success || Object.keys(fields).length > 0) throw invalid('Check the settings', { fields });
 
   const config = parsed.data as Prisma.InputJsonObject;
-  const before = (existing?.config ?? {}) as Record<string, unknown>;
-  // Access that Google gave to one app does not work for another.
-  const newApp = connector.oauth && (config.clientId !== before.clientId || !!typed.clientSecret);
-  const keepAccess = !!connector.oauth && !newApp && existing && existing.status !== 'DEMO';
+  const keepAccess = !!connector.oauth && existing && existing.status !== 'DEMO';
   await ctx.db.$transaction(async (tx) => {
     const row =
       existing ?? (await tx.connectorConnection.create({ data: { connectorKey: key, label: connector.name } }));
-    const secrets = { ...(newApp ? withoutTokens(stored) : stored), ...typed };
     await tx.connectorConnection.update({
       where: { id: row.id },
       data: {
         config,
-        secretsEncrypted: sealSecrets(ctx, row.id, secrets),
+        secretsEncrypted: sealSecrets(ctx, row.id, { ...stored, ...typed }),
         lastError: null,
         ...(keepAccess ? {} : { status: 'DISCONNECTED', accountLabel: null, syncCursor: null, authExpiresAt: null }),
       },
     });
-    if (newApp && connector.scope === 'user')
-      await tx.connectorConnection.updateMany({
-        where: { connectorKey: key, userId: { not: null } },
-        data: { status: 'DISCONNECTED', secretsEncrypted: null, authExpiresAt: null },
-      });
     // Names of the settings only. Their values can identify accounts, and secrets never leave the box.
     await addAudit(tx, ctx, 'connector.configured', row.id, {
       connector: key,
@@ -183,17 +179,18 @@ export async function startConnecting(ctx: Ctx, key: string): Promise<{ url: str
   assertManage(ctx, connector);
   const userId = requireUser(ctx);
   const settings = await settingsRow(ctx, key);
-  const clientId = (settings?.config as Record<string, unknown> | undefined)?.clientId;
-  if (!connector.oauth || !settings || typeof clientId !== 'string') {
+  const app = oauthAppOf(ctx, connector);
+  if (!connector.oauth || !app) {
     // Nothing real is set up. In demo mode the simulator takes its place, and says so everywhere.
-    if (!ctx.demoMode) throw invalid('An admin has to fill in the settings first');
+    if (!ctx.demoMode) throw invalid('An admin has to set up the Google app on the server first');
     await connectDemo(ctx, connector);
     return { url: `/settings/integrations/${key}` };
   }
+  if (signInState(ctx, connector, settings) !== 'ready') throw invalid('Fill in the settings first, then connect');
   const verifier = newVerifier();
   return {
     url: authorizeUrl(connector.oauth, {
-      clientId,
+      clientId: app.clientId,
       redirectUri: oauthRedirectUri(ctx),
       verifier,
       // Encrypted, so it cannot be forged and does not show the verifier.
@@ -236,21 +233,21 @@ export async function finishConnecting(
   const connector = connectorOf(ctx, state.key);
   assertManage(ctx, connector);
   const settings = await settingsRow(ctx, state.key);
-  if (!connector.oauth || !settings) return `${page}?error=1`;
+  const app = oauthAppOf(ctx, connector);
+  if (!connector.oauth || !app || signInState(ctx, connector, settings) !== 'ready') return `${page}?error=1`;
 
-  const app = openSecrets(ctx, settings);
-  const config = settings.config as Record<string, unknown>;
+  const shared = settings ? openSecrets(ctx, settings) : {};
+  const config = (settings?.config ?? {}) as Record<string, unknown>;
   try {
     const tokens = await exchangeCode(ctx.http, connector.oauth, {
-      clientId: String(config.clientId),
-      clientSecret: app.clientSecret ?? '',
+      ...app,
       code: query.code,
       verifier: state.verifier,
       redirectUri: oauthRedirectUri(ctx),
     });
     if (!tokens.refreshToken) throw new ProviderError('auth', 'No lasting access was given');
     const access = { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken };
-    const session: Session = { config, secrets: { ...app, ...access }, account: null, http: ctx.http };
+    const session: Session = { config, secrets: { ...shared, ...access }, account: null, http: ctx.http };
     let account: string | undefined;
     let problem: string | null = null;
     try {
@@ -266,8 +263,14 @@ export async function finishConnecting(
       });
       const row =
         existing ??
-        (await tx.connectorConnection.create({ data: { connectorKey: connector.key, label: connector.name, userId } }));
-      const secrets = connector.scope === 'user' ? access : { ...app, ...access };
+        (await tx.connectorConnection.create({
+          data: {
+            connectorKey: connector.key,
+            label: connector.name,
+            userId: connector.scope === 'user' ? userId : null,
+          },
+        }));
+      const secrets = connector.scope === 'user' ? access : { ...shared, ...access };
       await tx.connectorConnection.update({
         where: { id: row.id },
         data: {
@@ -317,17 +320,18 @@ export async function openConnection(deps: Deps, id: string): Promise<OpenConnec
     };
   }
   const settings = row.userId ? await settingsRow(deps, connector.key) : row;
-  if (!settings || row.status === 'DISCONNECTED' || row.status === 'NOT_CONFIGURED')
+  if (row.status === 'DISCONNECTED' || row.status === 'NOT_CONFIGURED')
     throw new ProviderError('auth', 'This integration is not connected');
-  const config = settings.config as Record<string, unknown>;
-  const app = openSecrets(deps, settings);
+  const config = (settings?.config ?? {}) as Record<string, unknown>;
+  const shared = settings ? openSecrets(deps, settings) : {};
   let own = openSecrets(deps, row);
   if (connector.oauth) {
+    const app = oauthAppOf(deps, connector);
+    if (!app) throw new ProviderError('auth', 'The Google app is not set up on the server');
     if (!own.refreshToken) throw new ProviderError('auth', 'Connect again to continue');
     if (!own.accessToken || (row.authExpiresAt && row.authExpiresAt.getTime() < Date.now() + 60_000)) {
       const fresh = await refreshTokens(deps.http, connector.oauth, {
-        clientId: String(config.clientId),
-        clientSecret: app.clientSecret ?? '',
+        ...app,
         refreshToken: own.refreshToken,
       });
       own = { ...own, accessToken: fresh.accessToken, refreshToken: fresh.refreshToken ?? own.refreshToken };
@@ -342,7 +346,7 @@ export async function openConnection(deps: Deps, id: string): Promise<OpenConnec
     row,
     connector,
     operations: connector.live,
-    session: { config, secrets: { ...app, ...own }, account: row.accountLabel, http: deps.http },
+    session: { config, secrets: { ...shared, ...own }, account: row.accountLabel, http: deps.http },
   };
 }
 const refuseToConnect: Session['http'] = () => Promise.reject(new ProviderError('rejected', 'Demo mode sends nothing'));
@@ -453,7 +457,7 @@ export async function eraseAccess(tx: Tx, ctx: Ctx, row: ConnectorConnection): P
     // The encryption key changed or the row is damaged. Erasing must work all the same.
   }
   const token = secrets.refreshToken ?? secrets.accessToken;
-  // The app's own settings stay, so it can be connected again. Everything that gives access goes.
+  // Shared settings stay, so it can be connected again. Everything that gives access goes.
   const kept = connector?.oauth ? withoutTokens(secrets) : {};
   await tx.connectorConnection.update({
     where: { id: row.id },

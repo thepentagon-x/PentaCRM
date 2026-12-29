@@ -1,5 +1,5 @@
 import type { SecretBox } from '@pentacrm/auth';
-import type { ConnectorRegistry, Http } from '@pentacrm/connector-sdk';
+import type { ConnectorRegistry, Http, OAuthApps } from '@pentacrm/connector-sdk';
 import type { Db, Prisma, Tx } from '@pentacrm/database';
 import { can, forbidden, invalid, type Actor } from '@pentacrm/domain';
 import type { CacheStore } from './cache';
@@ -13,6 +13,7 @@ export interface Deps {
   demoMode: boolean;
   secrets: SecretBox;
   connectors: ConnectorRegistry;
+  oauthApps: OAuthApps;
   /** The only way out to other services. Tests replace it. */
   http: Http;
   /** Speeds up reading. Without it everything is read from the database. */

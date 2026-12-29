@@ -276,7 +276,6 @@ beforeEach(() => {
 });
 const adsConfig = (over: object = {}) => ({
   config: {
-    clientId: 'client-id-12345',
     operatingAccountId: '123-456-7890',
     qualifiedActionId: '11',
     wonActionId: '22',
@@ -328,10 +327,9 @@ test('demo conversions are simulated, labelled, and contact nobody', async () =>
 });
 
 test('a real upload is only a success once Google has processed it', async () => {
-  await admin('PUT', '/connectors/google-ads-data-manager/config', {
-    ...adsConfig(),
-    secrets: { clientSecret: 'ads-client-secret' },
-  });
+  const early = await admin('POST', '/connectors/google-ads-data-manager/connect');
+  expect([early.status, early.body.error.message]).toEqual([400, expect.stringMatching(/settings first/)]);
+  await admin('PUT', '/connectors/google-ads-data-manager/config', adsConfig());
   const { url } = (await admin('POST', '/connectors/google-ads-data-manager/connect')).body;
   const state = new URL(url).searchParams.get('state') ?? '';
   await admin('GET', `/connectors/oauth/callback?${new URLSearchParams({ state, code: 'c' })}`);

@@ -27,14 +27,25 @@ The worker checks every connection hourly, so an error clears by itself once the
 
 ## Connecting Gmail and Google Ads
 
-1. In Google Cloud, create a project and turn on the **Gmail API** and, for conversions, the **Data Manager API**.
-2. Create an OAuth client of type *Web application*. Add the redirect address shown under the client ID field:
-   `<WEB_ORIGIN>/api/v1/connectors/oauth/callback`.
-3. In Settings, Integrations, save the client ID and secret. For Gmail this is done once by an admin.
-4. Press **Connect**. For Gmail each person does this for their own mailbox.
+One Google app serves both. Someone with access to the company's Google Cloud registers it once:
+
+1. In Google Cloud, create a project in the company's organization. Turn on the **Gmail API** and, for conversions, the
+   **Data Manager API**.
+2. Under **Google Auth Platform**, set the audience to **Internal**. Only people in your Google Workspace can then sign
+   in, and Google does not have to review the app.
+3. Create an OAuth client of type *Web application*. Add the redirect address `<WEB_ORIGIN>/api/v1/connectors/oauth/callback`.
+   On your own computer that is `http://localhost:3100/api/v1/connectors/oauth/callback`. One client can have several.
+4. Put the client ID and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (`.env.production` on a
+   server), and start the API and the worker again.
+
+After that, nobody needs IDs or secrets:
+
+- **Gmail**: each person opens Settings, Integrations, Gmail and presses **Connect**.
+- **Google Ads conversions**: an admin saves the account and conversion action IDs, then presses **Connect**.
 
 Gmail access is limited to reading and sending (`gmail.readonly`, `gmail.send`). Google reviews apps that ask
-strangers for these scopes; an internal Google Workspace app needs no review.
+strangers for these scopes. Without Google Workspace the app cannot be Internal; add each person as a test user instead,
+and expect to connect again every week. Another Google app later means that everyone connects again.
 
 The first sync reads the last 30 days. After that the worker looks for new mail every two minutes.
 
@@ -47,7 +58,7 @@ expire and does not depend on one employee.
 
 1. Give the system user access to the page (lead ads) or the WhatsApp account, and create a token for the app with
    the permissions named under **Access token** on the integration's page.
-2. Fill in the settings. Choose a long random **verify token** yourself. Saving checks the access and asks Meta to
+2. Fill in the settings. Press **Create a key** for the verify token and copy it. Saving checks the access and asks Meta to
    send this page's or account's events to the app.
 3. In the Meta app, open Webhooks. Choose *Page* and the field `leadgen`, or *WhatsApp Business Account* and the field
    `messages`. Paste the webhook address and the verify token from the CRM.

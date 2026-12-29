@@ -9,7 +9,7 @@ const UPLOAD = 'https://gmail.googleapis.com/upload/gmail/v1/users/me';
 const BACKFILL = 'newer_than:30d';
 const SKIPPED = ['DRAFT', 'SPAM', 'TRASH', 'CHAT'];
 
-const config = z.strictObject({ clientId: z.string().trim().min(10) });
+const config = z.object({});
 type Gmail = Session<z.infer<typeof config>>;
 
 const get = <T extends z.ZodType>(s: Gmail, path: string, schema: T, query: Record<string, string> = {}) =>
@@ -123,16 +123,7 @@ export const gmail = defineConnector<z.infer<typeof config>>({
   category: 'email',
   scope: 'user',
   capabilities: ['email', 'sync'],
-  configFields: [
-    {
-      key: 'clientId',
-      label: 'Google client ID',
-      type: 'text',
-      required: true,
-      help: 'From a web application client in Google Cloud. Set once for the whole team.',
-    },
-    { key: 'clientSecret', label: 'Google client secret', type: 'secret', required: true },
-  ],
+  configFields: [],
   config,
   // The smallest access that can read and send. Nothing in the mailbox is changed or deleted.
   oauth: googleOAuth(['https://www.googleapis.com/auth/gmail.readonly', 'https://www.googleapis.com/auth/gmail.send']),

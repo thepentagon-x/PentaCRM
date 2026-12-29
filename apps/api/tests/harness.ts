@@ -1,6 +1,6 @@
 import { FileStore, type Mail } from '@pentacrm/application';
 import { SecretBox } from '@pentacrm/auth';
-import { loadConfig } from '@pentacrm/config';
+import { loadConfig, oauthAppsOf } from '@pentacrm/config';
 import { createHttp } from '@pentacrm/connector-sdk';
 import { connectors } from '@pentacrm/connectors';
 import { createTestDb, seedDemo } from '@pentacrm/database/testing';
@@ -26,6 +26,8 @@ export async function startApi(env: Record<string, string> = {}) {
     ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
     WEB_ORIGIN: 'http://localhost:3100',
     LOG_LEVEL: 'silent',
+    GOOGLE_CLIENT_ID: 'client-id-12345',
+    GOOGLE_CLIENT_SECRET: 'very-secret-client-value',
     RATE_LIMIT_API: '100000',
     RATE_LIMIT_AUTH: '1000',
     ...env,
@@ -47,6 +49,7 @@ export async function startApi(env: Record<string, string> = {}) {
     demoMode: true,
     secrets: new SecretBox(config.ENCRYPTION_KEY),
     connectors,
+    oauthApps: oauthAppsOf(config),
     http: createHttp((...args) => outside.fetch(...args)),
     get sendMail() {
       return mail.enabled ? async (m: Mail) => void mails.push(m) : null;

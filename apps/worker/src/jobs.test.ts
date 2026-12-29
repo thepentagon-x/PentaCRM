@@ -29,6 +29,7 @@ const deps = () => ({
   demoMode: true,
   secrets: new SecretBox(Buffer.alloc(32, 7).toString('base64')),
   connectors,
+  oauthApps: {},
   http: createHttp(() => Promise.reject(new Error('No outside calls in tests'))),
 });
 const event = () =>

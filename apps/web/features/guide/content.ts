@@ -470,7 +470,7 @@ export const TOPICS: Topic[] = [
         ],
         points: [
           'The CRM never sees your Google password.',
-          'An admin has to set up the Google app once before anyone can connect.',
+          'If there is no **Connect** button, the Google app is not set up on the server yet. Ask your administrator.',
         ],
         open: { href: '/settings/integrations/gmail', label: 'Open Gmail settings' },
       },

@@ -29,6 +29,7 @@ test('cleaning up removes old leftovers and nothing that is in use', async () =>
     demoMode: false,
     secrets: new SecretBox(Buffer.alloc(32, 7).toString('base64')),
     connectors: new ConnectorRegistry([]),
+    oauthApps: {},
     http: createHttp(() => Promise.reject(new Error('No outside calls in tests'))),
   };
   const old = new Date(Date.now() - 100 * 86_400_000);

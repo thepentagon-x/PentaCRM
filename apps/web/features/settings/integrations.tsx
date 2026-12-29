@@ -36,14 +36,16 @@ const STATUS: Record<ConnectionStatus, { tone: Tone; label: string; text: string
   ERROR: { tone: 'red', label: 'Error', text: 'The last check or sync failed.' },
   DISCONNECTED: { tone: 'gray', label: 'Disconnected', text: 'No access at the moment. Connect to use it.' },
 };
-const statusOf = (c: Connector) => c.connection?.status ?? 'NOT_CONFIGURED';
+const statusOf = (c: Connector) => c.connection?.status ?? (c.signIn === 'ready' ? 'DISCONNECTED' : 'NOT_CONFIGURED');
 /** A service that only calls us cannot be asked whether it works, so the page does not claim it was. */
 const statusText = (c: Connector) =>
-  statusOf(c) === 'CONNECTED' && c.capabilities.includes('leads') && !c.capabilities.includes('sync')
-    ? c.connection?.lastSyncAt
-      ? 'Receiving events.'
-      : 'Ready. No event has arrived yet.'
-    : STATUS[statusOf(c)].text;
+  statusOf(c) !== 'DEMO' && c.signIn === 'needs_app'
+    ? 'The Google app has to be set up on the server first.'
+    : statusOf(c) === 'CONNECTED' && c.capabilities.includes('leads') && !c.capabilities.includes('sync')
+      ? c.connection?.lastSyncAt
+        ? 'Receiving events.'
+        : 'Ready. No event has arrived yet.'
+      : STATUS[statusOf(c)].text;
 export const ConnectionBadge = ({ status }: { status: ConnectionStatus }) => (
   <Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge>
 );
@@ -154,7 +156,7 @@ export function ConnectorPage({ connectorKey }: { connectorKey: string }) {
                   Sync now
                 </Button>
               )}
-              {c.auth === 'oauth2' && (status !== 'NOT_CONFIGURED' || demoMode) && (
+              {(c.signIn === 'ready' || (c.signIn === 'needs_app' && demoMode)) && (
                 <Button variant="primary" disabled={connect.isPending} onClick={() => connect.mutate()}>
                   {live && status !== 'DEMO' ? 'Connect again' : 'Connect'}
                 </Button>
@@ -245,6 +247,10 @@ export function CopyLine({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** 128 random bits. */
+const randomKey = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+
 function ConfigForm({ connector: c }: { connector: Connector }) {
   const [config, setConfig] = useState<Record<string, string | number | boolean | null>>(() =>
     Object.fromEntries(
@@ -254,6 +260,8 @@ function ConfigForm({ connector: c }: { connector: Connector }) {
     ),
   );
   const [secrets, setSecrets] = useState<Record<string, string>>({});
+  /** Made up here and shown once, so it can be copied into the service before it is saved. */
+  const [created, setCreated] = useState<string[]>([]);
   const save = useAction(
     () =>
       api(`/connectors/${c.key}/config`, {
@@ -262,7 +270,10 @@ function ConfigForm({ connector: c }: { connector: Connector }) {
       }),
     {
       success: 'Settings saved',
-      onSuccess: () => setSecrets({}),
+      onSuccess: () => {
+        setSecrets({});
+        setCreated([]);
+      },
     },
   );
   const errors = fieldErrors(save.error);
@@ -293,41 +304,69 @@ function ConfigForm({ connector: c }: { connector: Connector }) {
               </label>
             );
           return (
-            <Field key={f.key} label={f.label} required={f.required && !stored} error={errors[f.key]} hint={f.help}>
-              {f.type === 'select' ? (
-                <Select
-                  value={String(value ?? '')}
-                  onChange={(e) => setConfig({ ...config, [f.key]: e.target.value || null })}
-                >
-                  <option value="">Choose…</option>
-                  {f.options?.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </Select>
-              ) : f.type === 'secret' ? (
-                <Input
-                  type="password"
-                  autoComplete="off"
-                  placeholder={stored ? 'Saved. Type to replace it.' : ''}
-                  value={secrets[f.key] ?? ''}
-                  onChange={(e) => setSecrets({ ...secrets, [f.key]: e.target.value })}
-                />
-              ) : (
-                <Input
-                  type={f.type}
-                  value={String(value ?? '')}
-                  onChange={(e) =>
-                    setConfig({
-                      ...config,
-                      [f.key]:
-                        e.target.value === '' ? null : f.type === 'number' ? e.target.valueAsNumber : e.target.value,
-                    })
-                  }
-                />
+            <div key={f.key} className="grid gap-2">
+              <Field label={f.label} required={f.required && !stored} error={errors[f.key]} hint={f.help}>
+                {f.type === 'select' ? (
+                  <Select
+                    value={String(value ?? '')}
+                    onChange={(e) => setConfig({ ...config, [f.key]: e.target.value || null })}
+                  >
+                    <option value="">Choose…</option>
+                    {f.options?.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </Select>
+                ) : f.type === 'secret' ? (
+                  <Input
+                    type={created.includes(f.key) ? 'text' : 'password'}
+                    autoComplete="off"
+                    placeholder={stored ? 'Saved. Type to replace it.' : ''}
+                    value={secrets[f.key] ?? ''}
+                    onChange={(e) => setSecrets({ ...secrets, [f.key]: e.target.value })}
+                  />
+                ) : (
+                  <Input
+                    type={f.type}
+                    value={String(value ?? '')}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        [f.key]:
+                          e.target.value === '' ? null : f.type === 'number' ? e.target.valueAsNumber : e.target.value,
+                      })
+                    }
+                  />
+                )}
+              </Field>
+              {f.canCreate && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setSecrets({ ...secrets, [f.key]: randomKey() });
+                      setCreated([...created, f.key]);
+                    }}
+                  >
+                    {stored ? 'Create a new key' : 'Create a key'}
+                  </Button>
+                  {created.includes(f.key) && (
+                    <>
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          void navigator.clipboard.writeText(secrets[f.key] ?? '').then(() => toast.success('Copied'))
+                        }
+                      >
+                        <Copy /> Copy
+                      </Button>
+                      <span className="text-xs text-muted">Copy it now, then save. It is not shown again.</span>
+                    </>
+                  )}
+                </div>
               )}
-            </Field>
+            </div>
           );
         })}
         <Button type="submit" variant="primary" className="justify-self-start" disabled={save.isPending}>

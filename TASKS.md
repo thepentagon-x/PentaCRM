@@ -29,18 +29,19 @@ Nothing.
 ## Easy integrations (planned)
 Goal: people click **Connect** and sign in, instead of pasting IDs. Each service still needs our app registered once.
 
-**Decide first**
-- [ ] Who will use PentaCRM: only our company, or other companies too? With Google Workspace, our company alone can use an
-      "Internal" Google app without review. Others need Google's verification and a yearly security assessment.
+**Decided**
+- [x] Who will use PentaCRM: only our company (2026-12-29). With Google Workspace it can use an "Internal" Google app,
+      which needs no review.
 
 **Step 1: Google and Twilio**
 - [ ] Register one Google app, with the Gmail API and the Data Manager API turned on (done by a person in Google Cloud)
-- [ ] Read the Google client ID and secret from the server's settings, once for Gmail and Google Ads
-- [ ] Gmail: only a Connect button, no ID fields
-- [ ] Google Ads conversions: Connect, then only the account and conversion IDs
-- [ ] Google Ads lead forms: the CRM makes the key; copy it and the address into Google Ads
+- [x] Read the Google client ID and secret from the server's settings, once for Gmail and Google Ads
+- [x] Gmail: only a Connect button, no ID fields
+- [x] Google Ads conversions: only the account and conversion IDs, then Connect
+- [x] Google Ads lead forms: the CRM makes the key; copy it and the address into Google Ads
 - [ ] Twilio: enter the account SID and token, choose the number from a list, and set its webhook address automatically
-- [ ] Tests, user guide and `docs/CONNECTORS.md`
+- [x] Google: tests, user guide and `docs/CONNECTORS.md`
+- [ ] Twilio: tests, user guide and `docs/CONNECTORS.md`
 
 **Step 2: Meta**
 - [ ] Register one Meta app; verify the business and pass Meta's app review where they are required
