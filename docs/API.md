@@ -11,6 +11,7 @@ Request and response shapes live in `packages/contracts` and are shared with the
 - **Filters** are JSON in `filter`, with one level of nesting:
   `{"match":"all","conditions":[{"field":"stageId","operator":"equals","value":"..."}]}`. Unknown fields are refused.
 - **Repeating safely:** creating records accepts an `Idempotency-Key` header. The same key and body give the first answer again.
+- **The assistant** answers `/ai/chat` with one JSON event on each line while it works, not with one JSON document.
 - **Concurrent edits:** send the record's `version` with a change to get 409 instead of overwriting someone else's work.
 
 ```bash
@@ -32,6 +33,7 @@ curl -b jar 'http://localhost:3100/api/v1/leads?pageSize=5&sort=-createdAt'
 | 404 | `NOT_FOUND` | Missing, or not yours to see. The two look the same on purpose |
 | 409 | `CONFLICT`, `DUPLICATE` | Changed meanwhile, not allowed now, or a possible duplicate (`details.candidates`) |
 | 429 | `RATE_LIMITED` | Too many requests |
+| 502 | `UPSTREAM` | An outside service refused or did not answer. For the AI, `details` has a `title` and `message` |
 | 500 | `INTERNAL` | Quote the `requestId`; the log has the rest |
 
 ## Adding an endpoint

@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { PageHeader } from '@/components/page';
 import { RangePicker, useRange } from '@/components/range-picker';
+import { BriefingCard } from '@/features/ai/briefing';
 import { useApi, useCan } from '@/hooks/use-api';
 import { date, money, number, percent, relative } from '@/lib/format';
 
@@ -35,6 +36,7 @@ export function DashboardPage() {
         )
       ) : (
         <div className="grid gap-4 p-4 md:px-6">
+          <BriefingCard />
           <p className="text-muted">
             {date(d.range.from)} to {date(d.range.to)}
             {d.otherCurrencies.length > 0 &&

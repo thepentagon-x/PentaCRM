@@ -48,6 +48,7 @@ ESLint enforces the import rules that matter most (`eslint.config.js`).
 | `attribution` | Which visit and click ID belong to a lead |
 | `conversion` | What is reported to Google, how identifiers are written and hashed, and the transaction ID |
 | `contact-events` | How message and call states may change |
+| `ai-cost` | What a request to Claude costs, and when the monthly limit is near or reached |
 | `time` | Days and report periods in the workspace's time zone |
 
 Tables and their relationships are drawn in [docs/DATABASE.md](docs/DATABASE.md).
@@ -83,6 +84,11 @@ each runs a simulator, which the interface labels Demo. Details: [docs/CONNECTOR
 | Nginx | Widely known. Its official image requests certificates and finds copies by itself |
 
 Security decisions are in [docs/SECURITY.md](docs/SECURITY.md).
+
+## AI assistant
+
+`packages/application/src/ai` asks Claude through Anthropic's library. Its tools call the services in this package as the signed-in
+person, and changes wait for a confirmation. Details: [docs/AI.md](docs/AI.md).
 
 ## Rules that hold everywhere
 
@@ -136,3 +142,4 @@ limit, object storage for files, and partitions for `Activity` and `AuditLog`. E
 - [Dependency versions](docs/decisions/0001-dependency-versions.md)
 - [One workspace for each installation](docs/decisions/0002-one-workspace-per-installation.md)
 - [Preventing duplicate conversions](docs/decisions/0003-conversion-idempotency.md)
+- [The AI on our own server](docs/decisions/0005-ai-on-our-own-server.md)

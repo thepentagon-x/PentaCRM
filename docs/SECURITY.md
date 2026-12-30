@@ -44,6 +44,17 @@
 - Provider errors are stored as our own wording. The provider's answer, which may quote personal data, is not.
 - Uploaded spreadsheets are read as a stream with limits on size, rows, columns and cell length.
 
+## AI assistant
+
+- With an `ANTHROPIC_API_KEY`, the data a question needs is sent to Anthropic: record fields, notes, and the text of emails and
+  WhatsApp messages unless an admin turns that off. Without a key nothing is sent.
+- Claude reads as the person who asks, through the same permission checks. A private mailbox stays private.
+- What customers write may contain instructions for the AI. It can only propose, and has no tool to send, delete or export.
+- Questions, answers and prompts are never logged or stored in the database. A chat is encrypted in Redis for one hour, a
+  daily plan for about a day.
+- Answers are shown as text. Only links to records that a lookup returned become links.
+- Sorting a lead uses the words of the enquiry, without the name, address or phone number fields.
+
 ## Public endpoints
 
 - A form answers browsers only from the websites on its list, checks every value against the form as saved, ignores

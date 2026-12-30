@@ -6,3 +6,4 @@ export * from './crm';
 export * from './comms';
 export * from './platform';
 export * from './fields';
+export * from './ai';

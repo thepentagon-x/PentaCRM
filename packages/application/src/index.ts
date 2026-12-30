@@ -28,3 +28,4 @@ export * from './conversions';
 export * from './automations';
 export * from './schedule';
 export type { PostPublic } from './public-https';
+export * from './ai';

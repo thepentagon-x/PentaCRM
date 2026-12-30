@@ -94,7 +94,43 @@ test('the guide has its own search, and pages link to their part of it', async (
 
 test('a question mark explains a figure, with a mouse and with a finger', async ({ page }, info) => {
   await page.goto('/dashboard');
+  // The daily plan above the figures moves them when it arrives.
+  await expect(page.getByText('Nothing is urgent today.')).toBeVisible();
   const hint = page.getByRole('button', { name: 'About Won revenue' });
   await (info.project.name === 'phone' ? hint.tap() : hint.hover());
   await expect(page.getByRole('tooltip')).toContainText('Nothing is counted twice');
+});
+
+test('the menu shrinks to icons, stays so, and keeps its names for screen readers', async ({ page }, info) => {
+  const menu = page.getByRole('complementary');
+  const leads = menu.getByRole('link', { name: 'Leads', exact: true });
+  const button = page.getByRole('button', { name: 'Wide menu' });
+  const width = async () => Math.round((await menu.boundingBox())?.width ?? 0);
+  await page.goto('/leads');
+  await expect(page.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible();
+  if (info.project.name === 'phone') {
+    // Chosen on a wide window. The menu of a phone opens over the page, so it has room for the names.
+    await expect(button).toBeHidden();
+    await page.evaluate(() => localStorage.setItem('pentacrm-slim-menu', '1'));
+    await page.reload();
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+    await expect.poll(width).toBe(240);
+    return;
+  }
+  await expect.poll(width).toBe(240);
+  await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await expect.poll(width).toBe(57);
+  await page.reload();
+  await expect.poll(width).toBe(57);
+  await leads.hover();
+  await expect(page.getByRole('tooltip')).toContainText('Leads');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/slim-menu.png` });
+  const box = await menu.getByRole('navigation').evaluate((e) => [e.scrollWidth, e.clientWidth]);
+  expect(box[0], 'nothing sticks out').toBe(box[1]);
+  await menu.getByRole('link', { name: 'Deals', exact: true }).click();
+  await expect(page).toHaveURL(/deals/);
+  await button.click();
+  await expect.poll(width).toBe(240);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/full-menu.png` });
 });

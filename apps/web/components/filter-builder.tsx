@@ -11,6 +11,7 @@ const OPERATORS: Record<FieldInfo['type'], FilterOperator[]> = {
   date: ['greater_than', 'less_than', 'is_empty', 'is_not_empty'],
   select: ['equals', 'not_equals', 'is_empty', 'is_not_empty'],
 };
+const operatorsOf = (field: FieldInfo) => OPERATORS[field.choices ? 'select' : field.type];
 const LABELS: Record<FilterOperator, string> = {
   equals: 'is',
   not_equals: 'is not',
@@ -41,7 +42,7 @@ export function ConditionEditor({ group, fields, onChange, nested }: GroupProps)
   if (!first) return null;
   const fresh = (field: FieldInfo): FilterRule => ({
     field: field.key,
-    operator: OPERATORS[field.type][0] as FilterOperator,
+    operator: operatorsOf(field)[0] as FilterOperator,
     value: '',
   });
   const replace = (index: number, node: FilterGroup['conditions'][number]) =>
@@ -105,19 +106,24 @@ export function ConditionEditor({ group, fields, onChange, nested }: GroupProps)
               value={node.operator}
               onChange={(e) => replace(i, { ...node, operator: e.target.value as FilterOperator })}
             >
-              {OPERATORS[field.type].map((op) => (
+              {operatorsOf(field).map((op) => (
                 <option key={op} value={op}>
                   {operatorLabel(op, field.type)}
                 </option>
               ))}
             </Select>
             {needsValue &&
-              (field.options ? (
+              (field.options || field.choices ? (
                 <Select aria-label="Value" className="sm:w-40" value={value} onChange={(e) => setValue(e.target.value)}>
                   <option value="">Choose…</option>
-                  {lookups[field.options].map((o) => (
+                  {(field.options ? lookups[field.options] : []).map((o) => (
                     <option key={o.id} value={o.id}>
                       {o.name}
+                    </option>
+                  ))}
+                  {Object.entries(field.choices ?? {}).map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
                     </option>
                   ))}
                 </Select>

@@ -16,11 +16,16 @@ export function sessionCookie(deps: AppDeps) {
 }
 
 /** Counts attempts in Redis, so the limit holds across every API instance. */
-export async function limitAttempts(deps: AppDeps, key: string, max: number, windowSec: number): Promise<void> {
+export async function limitAttempts(
+  deps: AppDeps,
+  key: string,
+  max: number,
+  windowSec: number,
+  message = 'Too many attempts. Wait a few minutes and try again.',
+): Promise<void> {
   const name = `attempts:${createHash('sha256').update(key).digest('hex')}`;
   const [[, count] = []] = (await deps.redis.multi().incr(name).expire(name, windowSec, 'NX').exec()) ?? [];
-  if (Number(count) > max)
-    throw new DomainError('RATE_LIMITED', 'Too many attempts. Wait a few minutes and try again.');
+  if (Number(count) > max) throw new DomainError('RATE_LIMITED', message);
 }
 
 /** Session and cross-site checks for every route under /api. */

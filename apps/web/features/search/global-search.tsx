@@ -3,6 +3,7 @@ import type { SearchResult } from '@pentacrm/contracts';
 import { Avatar, Command as Palette } from '@pentacrm/ui';
 import { useRouter } from 'next/navigation';
 import { useDeferredValue, useState, type ReactNode } from 'react';
+import { OPEN_ASSISTANT } from '@/features/ai/use-ai';
 import { useApi, useCan } from '@/hooks/use-api';
 import { useAppearance } from '@/hooks/use-appearance';
 import { logOut } from '@/lib/api';
@@ -41,6 +42,7 @@ export function GlobalSearch({ open, onOpenChange }: { open: boolean; onOpenChan
     close();
     if (c.look) change(c.look(look));
     else if (c.isLogout) logOut();
+    else if (c.isAssistant) window.dispatchEvent(new Event(OPEN_ASSISTANT));
     else if (c.isExternal) window.open(c.href, '_blank', 'noreferrer');
     else if (c.href) router.push(c.href);
   };

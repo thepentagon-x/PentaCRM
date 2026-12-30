@@ -26,6 +26,7 @@ import { useState } from 'react';
 import { Details, RecordLayout } from '@/components/details';
 import { PageHeader } from '@/components/page';
 import { showCustomValue, useCustomFields } from '@/features/crm/custom-fields';
+import { RecordAi } from '@/features/ai/record-ai';
 import { RecordTabs } from '@/features/records/tabs';
 import { useAction, useApi, useCan, useLookups } from '@/hooks/use-api';
 import { api, type ApiError } from '@/lib/api';
@@ -149,6 +150,7 @@ export function LeadDetail({ id }: { id: string }) {
       <RecordLayout
         side={
           <>
+            <RecordAi record={lead} type="lead" lead={lead} />
             <Section title="Details">
               <Details
                 rows={[

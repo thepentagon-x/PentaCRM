@@ -13,6 +13,7 @@ import {
   sendQueuedMessage,
   sendReminders,
   sendReports,
+  sortNewLead,
   startAutomations,
   startConversion,
   startQueuedCall,
@@ -46,7 +47,7 @@ const RETRY: JobsOptions = {
 const backoffStrategy = (attempt: number, _type?: string, error?: Error) =>
   Math.max(5_000 * 2 ** (attempt - 1), (error instanceof ProviderError && error.details.retryAfterMs) || 0);
 
-const QUEUES = ['imports', 'sync', 'outbound', 'inbound', 'conversions', 'automations'] as const;
+const QUEUES = ['imports', 'sync', 'outbound', 'inbound', 'conversions', 'automations', 'ai'] as const;
 type QueueName = (typeof QUEUES)[number];
 /** Which queue an event goes to. Anything an automation can wait for goes to that queue as well. */
 const ROUTES: Record<string, QueueName | undefined> = {
@@ -59,6 +60,7 @@ const ROUTES: Record<string, QueueName | undefined> = {
   'lead.qualified': 'conversions',
   'lead.won': 'conversions',
   'conversion.queued': 'conversions',
+  'lead.created': 'ai',
 };
 /** The event ID is the job ID, so a queue takes each event once. */
 const jobOptions = (event: EventJob): JobsOptions =>
@@ -295,6 +297,7 @@ export async function startJobs(
       ({ data }) => (data.type === 'automation.due' ? runExecution(deps, data.entityId) : startAutomations(deps, data)),
       { ...options, concurrency: 5 },
     ),
+    new Worker<EventJob>('ai', ({ data }) => sortNewLead(deps, data.entityId), { ...options, concurrency: 2 }),
     new Worker(
       'timers',
       async (job) => {

@@ -14,7 +14,7 @@ export const customOut = (rows: { value: Prisma.JsonValue; definition: { key: st
 
 /** The stored value, null when cleared, or an error message. */
 export function check(
-  d: CustomFieldDefinition,
+  d: Pick<CustomFieldDefinition, 'type' | 'options'>,
   raw: CustomValues[string],
 ): { value: string | number | boolean | null } | string {
   const value = typeof raw === 'string' ? raw.trim() : raw;

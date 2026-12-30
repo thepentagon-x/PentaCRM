@@ -43,6 +43,10 @@ export const leadStageInput = z.object({
 });
 export const reorderInput = z.object({ ids: z.array(id).min(1).max(100) });
 
+/** What the AI makes of an enquiry. Only a label: nothing is hidden or deleted because of it. */
+export const aiLabel = z.enum(['HOT', 'NORMAL', 'LOW', 'SPAM']);
+export type AiLabel = z.infer<typeof aiLabel>;
+
 const clickId = z.string().trim().max(500).nullable().optional();
 export const attributionInput = z.object({
   gclid: clickId,
@@ -142,6 +146,8 @@ export const leadListItem = z.object({
   followUpAt: isoDate.nullable(),
   enquiredAt: isoDate,
   tags: z.array(tag),
+  aiLabel: aiLabel.nullable(),
+  aiReason: z.string().nullable(),
   openTasks: z.number(),
   notesCount: z.number(),
   version: z.number(),

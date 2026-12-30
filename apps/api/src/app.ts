@@ -14,6 +14,7 @@ import {
 import { Histogram, Registry, collectDefaultMetrics } from 'prom-client';
 import { addErrorHandling } from './errors';
 import type { App, AppDeps } from './http';
+import { aiRoutes } from './routes/ai';
 import { authRoutes } from './routes/auth';
 import { automationRoutes } from './routes/automate';
 import { captureRoutes } from './routes/capture';
@@ -151,6 +152,7 @@ export async function buildApp(deps: AppDeps): Promise<App> {
         connectRoutes(v1, deps);
         captureRoutes(v1, deps);
         automationRoutes(v1, deps);
+        await v1.register(async (ai) => aiRoutes(ai as App, deps));
       },
       { prefix: '/api/v1' },
     );

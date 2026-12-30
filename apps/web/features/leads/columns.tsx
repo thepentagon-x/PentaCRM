@@ -1,6 +1,7 @@
 import type { CustomField, LeadListItem, StageSummary } from '@pentacrm/contracts';
 import { Avatar, Badge, StageBadge, StageRail, asTone } from '@pentacrm/ui';
 import type { Column } from '@/components/data-table';
+import { AiLabelBadge } from '@/features/ai/label';
 import { showCustomValue } from '@/features/crm/custom-fields';
 import { date, dateTime, money, relative } from '@/lib/format';
 
@@ -49,6 +50,7 @@ export function leadColumns(stages: StageSummary[], customFields: CustomField[])
     { key: 'followUpAt', label: 'Follow-up', sort: 'followUpAt', cell: (l) => <FollowUp at={l.followUpAt} /> },
     { key: 'createdAt', label: 'Created', sort: 'createdAt', cell: (l) => relative(l.createdAt) },
     { key: 'number', label: 'ID', optional: true, cell: (l) => `L-${String(l.number).padStart(4, '0')}` },
+    { key: 'aiLabel', label: 'AI label', optional: true, cell: (l) => <AiLabelBadge label={l.aiLabel} /> },
     { key: 'email', label: 'Email', optional: true, cell: (l) => l.email ?? '–' },
     { key: 'phone', label: 'Phone', optional: true, cell: (l) => l.phone ?? '–' },
     { key: 'campaign', label: 'Campaign', optional: true, cell: (l) => l.campaign?.name ?? '–' },

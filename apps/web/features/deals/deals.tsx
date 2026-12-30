@@ -46,6 +46,7 @@ import { CustomFieldInputs, showCustomValue, useCustomFields, type CustomValues 
 import { ContactPicker, OrganizationPicker } from '@/features/crm/pickers';
 import { Person } from '@/features/leads/columns';
 import { LostReasonDialog } from '@/features/leads/leads-page';
+import { RecordAi } from '@/features/ai/record-ai';
 import { RecordTabs } from '@/features/records/tabs';
 import { useAction, useApi, useCan, useLookups, useMe } from '@/hooks/use-api';
 import { useListState, useNew } from '@/hooks/use-list-state';
@@ -435,39 +436,42 @@ export function DealDetail({ id }: { id: string }) {
       </PageHeader>
       <RecordLayout
         side={
-          <Section title="Details">
-            <Details
-              rows={[
-                ['Value', money(deal.value, deal.currency)],
-                ['Probability', `${deal.probability}%`],
-                ['Expected close', date(deal.expectedCloseDate)],
-                ['Owner', <Person key="o" name={deal.owner?.name} />],
-                [
-                  'Organization',
-                  deal.organization && link(`/organizations/${deal.organization.id}`, deal.organization.name),
-                ],
-                ['Contact', deal.contact && link(`/contacts/${deal.contact.id}`, deal.contact.name)],
-                ['From lead', deal.lead && link(`/leads/${deal.lead.id}`, deal.lead.name)],
-                ...(deal.convertedAt
-                  ? [
-                      ['Created by', `${deal.convertedBy?.name ?? 'System'}, ${dateTime(deal.convertedAt)}`] as [
-                        string,
-                        string,
-                      ],
-                    ]
-                  : []),
-                ...(deal.closedAt ? [['Closed', dateTime(deal.closedAt)] as [string, string]] : []),
-                ...(deal.lostReason ? [['Lost reason', deal.lostReason] as [string, string]] : []),
-                ...customFields.map((f): [string, React.ReactNode] => [
-                  f.label,
-                  showCustomValue(f, deal.customFields[f.key]),
-                ]),
-              ]}
-            />
-            {deal.description && (
-              <p className="border-t px-4 py-3 break-words whitespace-pre-wrap">{deal.description}</p>
-            )}
-          </Section>
+          <>
+            <RecordAi record={deal} type="deal" />
+            <Section title="Details">
+              <Details
+                rows={[
+                  ['Value', money(deal.value, deal.currency)],
+                  ['Probability', `${deal.probability}%`],
+                  ['Expected close', date(deal.expectedCloseDate)],
+                  ['Owner', <Person key="o" name={deal.owner?.name} />],
+                  [
+                    'Organization',
+                    deal.organization && link(`/organizations/${deal.organization.id}`, deal.organization.name),
+                  ],
+                  ['Contact', deal.contact && link(`/contacts/${deal.contact.id}`, deal.contact.name)],
+                  ['From lead', deal.lead && link(`/leads/${deal.lead.id}`, deal.lead.name)],
+                  ...(deal.convertedAt
+                    ? [
+                        ['Created by', `${deal.convertedBy?.name ?? 'System'}, ${dateTime(deal.convertedAt)}`] as [
+                          string,
+                          string,
+                        ],
+                      ]
+                    : []),
+                  ...(deal.closedAt ? [['Closed', dateTime(deal.closedAt)] as [string, string]] : []),
+                  ...(deal.lostReason ? [['Lost reason', deal.lostReason] as [string, string]] : []),
+                  ...customFields.map((f): [string, React.ReactNode] => [
+                    f.label,
+                    showCustomValue(f, deal.customFields[f.key]),
+                  ]),
+                ]}
+              />
+              {deal.description && (
+                <p className="border-t px-4 py-3 break-words whitespace-pre-wrap">{deal.description}</p>
+              )}
+            </Section>
+          </>
         }
       >
         <RecordTabs

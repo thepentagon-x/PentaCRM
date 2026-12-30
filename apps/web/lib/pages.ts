@@ -21,6 +21,7 @@ import {
   ScrollText,
   Settings,
   SlidersHorizontal,
+  Sparkles,
   Tags,
   Target,
   UserRound,
@@ -258,6 +259,15 @@ export const SETTINGS: PageInfo[] = [
     intro: 'Connect Gmail, Google Ads, Meta, WhatsApp and Twilio.',
     guide: 'integrations',
     words: 'connect connectors services',
+  },
+  {
+    href: '/settings/ai',
+    label: 'AI assistant',
+    icon: Sparkles,
+    intro: 'What the AI may do, and what it costs.',
+    guide: 'ai',
+    permission: 'settings.manage',
+    words: 'claude anthropic chat summary draft briefing limit cost usage credit',
   },
   {
     href: '/settings/conversions',

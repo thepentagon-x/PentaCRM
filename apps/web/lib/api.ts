@@ -35,7 +35,7 @@ interface Options {
  */
 const PLAIN_PATH = /^(\/[A-Za-z0-9_-]+)+$/;
 
-export async function api<T>(path: string, { method = 'GET', body, query, signal }: Options = {}): Promise<T> {
+async function send(path: string, { method = 'GET', body, query, signal }: Options): Promise<Response> {
   if (!PLAIN_PATH.test(path)) throw new ApiError(404, 'NOT_FOUND', 'This page does not exist. Check the link.');
   const isForm = body instanceof FormData;
   const response = await fetch(`/api/v1${path}${toQueryString(query)}`, {
@@ -48,10 +48,8 @@ export async function api<T>(path: string, { method = 'GET', body, query, signal
     if (signal?.aborted) throw error;
     throw new ApiError(0, 'NETWORK', 'The server could not be reached. Check your connection and try again.');
   });
-  if (response.status === 204) return undefined as T;
-  const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    const error = (payload as ErrorResponse | null)?.error;
+    const error = ((await response.json().catch(() => null)) as ErrorResponse | null)?.error;
     if (response.status === 401 && !path.startsWith('/auth/')) {
       window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     }
@@ -62,7 +60,26 @@ export async function api<T>(path: string, { method = 'GET', body, query, signal
       error?.details,
     );
   }
-  return payload as T;
+  return response;
+}
+
+export async function api<T>(path: string, options: Options = {}): Promise<T> {
+  const response = await send(path, options);
+  if (response.status === 204) return undefined as T;
+  return (await response.json().catch(() => null)) as T;
+}
+
+/** An answer that arrives as lines of JSON while it is made. */
+export async function* apiLines<T>(path: string, options: Options): AsyncGenerator<T> {
+  const reader = (await send(path, options)).body?.pipeThrough(new TextDecoderStream()).getReader();
+  let rest = '';
+  while (reader) {
+    const { done, value = '' } = await reader.read();
+    const lines = (rest + value).split('\n');
+    rest = lines.pop() ?? '';
+    for (const line of lines) if (line) yield JSON.parse(line) as T;
+    if (done) return;
+  }
 }
 
 export const logOut = () =>

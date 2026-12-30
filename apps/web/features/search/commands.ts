@@ -13,6 +13,7 @@ import {
   Palette,
   Plug,
   Plus,
+  Sparkles,
   Sun,
   type LucideIcon,
 } from 'lucide-react';
@@ -33,6 +34,7 @@ export interface Command {
   isExternal?: boolean;
   look?: (look: Appearance) => Partial<Appearance>;
   isLogout?: boolean;
+  isAssistant?: boolean;
 }
 
 const mono = (isMono: boolean) => (look: Appearance) => ({
@@ -75,6 +77,13 @@ const ACTION_LIST: Omit<Command, 'note'>[] = [
   },
   { title: 'Show colors in black and white', look: mono(true), text: 'appearance theme mono gray', icon: Palette },
   { title: 'Show my own colors', look: mono(false), text: 'appearance theme black and white off', icon: Palette },
+  {
+    title: 'Ask the assistant',
+    isAssistant: true,
+    text: 'ai claude chat question help',
+    icon: Sparkles,
+    permission: 'ai.use',
+  },
   { title: 'Log out', isLogout: true, text: 'sign out leave', icon: LogOut },
 ];
 export const ACTIONS: Command[] = ACTION_LIST.map((c) => ({ ...c, note: 'Action' }));
@@ -107,6 +116,8 @@ const SINGLE_SETTINGS: Command[] = [
   setting('Lead stages', '/settings/pipelines', 'pipeline status column'),
   setting('Deal stages', '/settings/pipelines', 'pipeline status column probability'),
   setting('Campaigns', '/settings/sources', 'advertising budget'),
+  setting('Monthly AI limit', '/settings/ai', 'claude cost budget spend'),
+  setting('Sort new leads with AI', '/settings/ai', 'claude hot spam label automatic'),
   setting('Gmail', '/settings/integrations/gmail', 'connect email mailbox google integration'),
   setting('Website forms API', '/settings/integrations/website-forms', 'connect api key webhook integration'),
   setting('Google Ads lead forms', '/settings/integrations/google-ads-lead-forms', 'connect webhook integration'),

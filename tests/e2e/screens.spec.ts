@@ -39,6 +39,7 @@ const SCREENS = [
   '/settings/sources',
   '/settings/forms',
   '/settings/forms/:forms',
+  '/settings/ai',
   '/settings/integrations',
   '/settings/integrations/google-ads-data-manager',
   '/settings/integrations/google-ads-lead-forms',

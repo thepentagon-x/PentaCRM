@@ -243,6 +243,56 @@ test('reminders are sent once, to the right person', async () => {
   expect(await sendReminders(api.deps)).toBe(0);
 });
 
+test('managers and admins hear once about a new lead that nobody has', async () => {
+  const ids = {
+    admin: await api.userId('admin'),
+    manager: await api.userId('manager'),
+    priya: await api.userId('priya'),
+  };
+  const { id: stageId } = await api.db.leadStage.findFirstOrThrow({ where: { isDefault: true } });
+  const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000);
+  const lead = (fullName: string, data: object) =>
+    api.db.lead.create({ data: { fullName, stageId, createdAt: minutesAgo(5), ...data } });
+  const arrived = await lead('Nobody Has Me', {});
+  await lead('Has Someone', { ownerId: ids.priya });
+  await lead('Added By Hand', { createdById: ids.manager });
+  await lead('Only Just Arrived', { createdAt: new Date() });
+  await lead('Two Days Old', { createdAt: minutesAgo(2 * 1440) });
+  await lead('In The Archive', { archivedAt: new Date() });
+
+  await Promise.all([sendReminders(api.deps), sendReminders(api.deps)]);
+  const told = () =>
+    api.db.notification.findMany({ where: { type: 'lead.unassigned', createdAt: { gte: minutesAgo(1) } } });
+  const about = (await told()).filter((n) =>
+    /Nobody Has Me|Has Someone|Added By Hand|Only Just Arrived|Two Days Old|In The Archive/.test(n.title),
+  );
+  expect(about.map((n) => n.userId).sort()).toEqual([ids.admin, ids.manager].sort());
+  expect(about[0]).toMatchObject({
+    title: 'New lead, nobody assigned: Nobody Has Me',
+    link: `/leads/${arrived.id}`,
+  });
+  // Not again, also after someone had it for a while.
+  const count = (await told()).length;
+  await api.db.lead.update({ where: { id: arrived.id }, data: { ownerId: ids.priya } });
+  await sendReminders(api.deps);
+  await api.db.lead.update({ where: { id: arrived.id }, data: { ownerId: null } });
+  expect(await sendReminders(api.deps)).toBe(0);
+  expect(await told()).toHaveLength(count);
+
+  // A manager who may no longer see every lead is not told its name.
+  const role = await api.db.role.findFirstOrThrow({ where: { key: 'manager' } });
+  const permissions = role.permissions.filter((p) => p !== 'records.read_all');
+  await api.db.role.update({ where: { id: role.id }, data: { permissions } });
+  try {
+    await lead('Not For Managers', {});
+    await sendReminders(api.deps);
+    const hidden = (await told()).filter((n) => n.title.endsWith('Not For Managers'));
+    expect(hidden.map((n) => n.userId)).toEqual([ids.admin]);
+  } finally {
+    await api.db.role.update({ where: { id: role.id }, data: { permissions: role.permissions } });
+  }
+});
+
 test('a thread does not reveal a lead that moved to a colleague, nor a draft attachment', async () => {
   const [priyaId, tomId] = await Promise.all([api.userId('priya'), api.userId('tom')]);
   const lead = await api.db.lead.findFirstOrThrow({ where: { ownerId: priyaId, archivedAt: null } });

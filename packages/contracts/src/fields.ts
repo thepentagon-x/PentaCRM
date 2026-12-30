@@ -1,3 +1,5 @@
+import type { AiLabel } from './leads';
+
 /** Filterable and displayable fields. The web app builds its filter menus from this and the API accepts nothing else. */
 export type FieldType = 'text' | 'number' | 'date' | 'select';
 export interface FieldInfo {
@@ -6,7 +8,10 @@ export interface FieldInfo {
   type: FieldType;
   /** Where the web app finds the choices for a select. */
   options?: 'leadStages' | 'dealStages' | 'sources' | 'campaigns' | 'users' | 'tags' | 'organizations';
+  /** Fixed choices for a text field. */
+  choices?: Record<string, string>;
 }
+export const AI_LABELS: Record<AiLabel, string> = { HOT: 'Hot', NORMAL: 'Normal', LOW: 'Low', SPAM: 'Spam' };
 export const LEAD_FIELDS: FieldInfo[] = [
   { key: 'fullName', label: 'Name', type: 'text' },
   { key: 'email', label: 'Email', type: 'text' },
@@ -18,6 +23,7 @@ export const LEAD_FIELDS: FieldInfo[] = [
   { key: 'campaignId', label: 'Campaign', type: 'select', options: 'campaigns' },
   { key: 'adPlatform', label: 'Ad platform', type: 'text' },
   { key: 'tagId', label: 'Tag', type: 'select', options: 'tags' },
+  { key: 'aiLabel', label: 'AI label', type: 'text', choices: AI_LABELS },
   { key: 'dealValue', label: 'Deal value', type: 'number' },
   { key: 'enquiredAt', label: 'Enquiry date', type: 'date' },
   { key: 'followUpAt', label: 'Follow-up date', type: 'date' },

@@ -26,7 +26,7 @@ const logList = c.execution.shape.log;
 // ───────────── Managing ─────────────
 
 /** An automation works on every lead, so whoever builds one must be allowed to do the same by hand. */
-function assertManage(ctx: Ctx, steps: Step[] = []): void {
+export function assertManage(ctx: Ctx, steps: Step[] = []): void {
   requirePermission(ctx.actor, 'automations.manage');
   requirePermission(ctx.actor, 'records.read_all');
   if (steps.length === 0) return;
@@ -39,7 +39,7 @@ const flat = (steps: Step[]): Step[] => steps.flatMap((s) => (s.type === 'if' ? 
 const problem = (message: string) => invalid(message, { fields: { steps: message } });
 
 /** What can be checked now should not fail later, at night, for every lead. */
-async function check(ctx: Ctx, input: Input): Promise<void> {
+export async function checkAutomation(ctx: Ctx, input: Input): Promise<void> {
   assertManage(ctx, input.steps);
   leadFilter(input.conditions);
   if (input.trigger === 'schedule') checkCron(input.schedule ?? '');
@@ -106,7 +106,7 @@ const nextRun = async (tx: Tx, a: { isEnabled: boolean; trigger: string; schedul
     : null;
 
 export async function saveAutomation(ctx: Ctx, id: string | null, input: Input): Promise<c.Automation> {
-  await check(ctx, input);
+  await checkAutomation(ctx, input);
   const saved = await ctx.db.$transaction(async (tx) => {
     const data = {
       ...input,
@@ -130,7 +130,7 @@ export async function saveAutomation(ctx: Ctx, id: string | null, input: Input):
 export async function switchAutomation(ctx: Ctx, id: string, isEnabled: boolean): Promise<void> {
   const row = await getAutomation(ctx, id);
   // Turning it on is as much as saving it. Turning it off must always work.
-  if (isEnabled) await check(ctx, c.automationInput.parse(row));
+  if (isEnabled) await checkAutomation(ctx, c.automationInput.parse(row));
   await ctx.db.$transaction(async (tx) => {
     await tx.automation.update({
       where: { id },
@@ -412,7 +412,7 @@ export async function runExecution(deps: Deps, id: string, post: PostPublic = po
   }
 }
 
-const FILL: Record<string, (lead: RunLead) => string | null | undefined> = {
+export const FILL: Record<string, (lead: RunLead) => string | null | undefined> = {
   'lead.fullName': (l) => l.fullName,
   'lead.company': (l) => l.company,
   'lead.email': (l) => l.email,

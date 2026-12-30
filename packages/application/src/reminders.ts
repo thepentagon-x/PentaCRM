@@ -1,9 +1,13 @@
-/** Due-date reminders. Run every minute by one worker at a time; safe to repeat. */
+/** Due-date reminders, and new leads that nobody has. Run every minute by one worker at a time; safe to repeat. */
 import { SYSTEM_ACTOR } from '@pentacrm/domain';
 import { addEvent, notify, type Ctx, type Deps } from './context';
 import { OPEN_TASK } from './mappers';
 
 const BATCH = 500;
+/** Time for an automation to assign a new lead before anyone is told that nobody has it. */
+const TO_ASSIGN_MS = 60_000;
+/** Older leads are not reported, for example after the first update to this version. */
+const STILL_NEW_MS = 24 * 3_600_000;
 
 export async function sendReminders(deps: Deps, now = new Date()): Promise<number> {
   const ctx: Ctx = { ...deps, actor: SYSTEM_ACTOR };
@@ -78,6 +82,40 @@ export async function sendReminders(deps: Deps, now = new Date()): Promise<numbe
         link: `/leads/${lead.id}`,
         dedupeKey: `follow-up:${lead.id}:${lead.followUpAt?.toISOString()}`,
       });
+    });
+
+  // Leads that came in by themselves. Whoever adds or imports a lead without a person already knows.
+  const unassigned = await deps.db.$queryRaw<{ id: string; userId: string }[]>`
+    SELECT l.id, u.id AS "userId"
+    FROM "Lead" l
+    JOIN "User" u ON u.status = 'ACTIVE'
+    JOIN "Role" r ON r.id = u."roleId" AND r.key IN ('admin', 'manager')
+      -- Roles can be changed. Only who may open the lead reads the name of it.
+      AND 'records.read_all' = ANY(r.permissions)
+    WHERE l."ownerId" IS NULL AND l."createdById" IS NULL AND l."archivedAt" IS NULL
+      AND l."createdAt" <= ${new Date(now.getTime() - TO_ASSIGN_MS)}
+      AND l."createdAt" > ${new Date(now.getTime() - STILL_NEW_MS)}
+      AND NOT EXISTS (
+        SELECT 1 FROM "Notification" n WHERE n."dedupeKey" = 'lead-unassigned:' || l.id || ':' || u.id
+      )
+    ORDER BY l."createdAt" LIMIT ${BATCH}`;
+  for (const [id, people] of Map.groupBy(unassigned, (row) => row.id))
+    await deps.db.$transaction(async (tx) => {
+      const lead = await tx.lead.findFirst({ where: { id, ownerId: null, archivedAt: null } });
+      if (!lead) return;
+      sent++;
+      await notify(
+        tx,
+        ctx,
+        people.map((row) => row.userId),
+        {
+          type: 'lead.unassigned',
+          title: `New lead, nobody assigned: ${lead.fullName}`,
+          body: lead.company,
+          link: `/leads/${id}`,
+          dedupeKey: `lead-unassigned:${id}`,
+        },
+      );
     });
   return sent;
 }
