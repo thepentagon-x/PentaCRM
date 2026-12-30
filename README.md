@@ -17,6 +17,8 @@ Google Ads conversion tracking. Built with Next.js, Fastify, PostgreSQL and Redi
   status and retries.
 - **Email, WhatsApp and calls** beside the lead, through Gmail, WhatsApp Business and Twilio.
 - **Automations**, reminders, a dashboard, reports and scheduled report notices.
+- **AI assistant** (optional, Claude): ask questions, summaries, drafts for a person to send, sorted leads, and changes that
+  wait for a confirmation.
 - **User guide** at `/guide`, and one search (Ctrl K) for records, settings, actions and help.
 - **Appearance:** light or dark, three colors and black and white, for each person.
 - **Access:** admin, manager and sales roles, private notes and mailboxes, audit log.
@@ -83,7 +85,7 @@ To run it for real, with HTTPS, several copies and backups, see [Deployment](doc
 
 ## Documentation
 
-[Architecture](ARCHITECTURE.md) · [Tasks](TASKS.md) · [Contributor rules](CLAUDE.md) · [API](docs/API.md) · [Lead capture](docs/LEAD_CAPTURE.md) · [Automations](docs/AUTOMATIONS.md) · [Connectors](docs/CONNECTORS.md) · [Deployment](docs/DEPLOYMENT.md) · [Security](docs/SECURITY.md) · [Database](docs/DATABASE.md) ·
+[Architecture](ARCHITECTURE.md) · [Tasks](TASKS.md) · [Contributor rules](CLAUDE.md) · [API](docs/API.md) · [Lead capture](docs/LEAD_CAPTURE.md) · [Automations](docs/AUTOMATIONS.md) · [AI assistant](docs/AI.md) · [Connectors](docs/CONNECTORS.md) · [Deployment](docs/DEPLOYMENT.md) · [Security](docs/SECURITY.md) · [Database](docs/DATABASE.md) ·
 [Frappe reference](docs/FRAPPE_REFERENCE.md) · [Decisions](docs/decisions)
 
 ## Troubleshooting

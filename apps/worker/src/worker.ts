@@ -1,4 +1,4 @@
-import { FileStore, type Deps } from '@pentacrm/application';
+import { FileStore, createClaude, type Deps } from '@pentacrm/application';
 import { SecretBox } from '@pentacrm/auth';
 import { loadConfig, oauthAppsOf } from '@pentacrm/config';
 import { createHttp } from '@pentacrm/connector-sdk';
@@ -27,6 +27,7 @@ const deps: Deps = {
   connectors,
   oauthApps: oauthAppsOf(config),
   http: createHttp(),
+  claude: createClaude(config.ANTHROPIC_API_KEY),
 };
 const { stop, queues } = await startJobs(deps, redis, log, { providerCallsPerMinute: config.RATE_LIMIT_PROVIDERS });
 const metrics = createMetrics(deps, queues);

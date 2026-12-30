@@ -11,6 +11,7 @@ export const PERMISSIONS = {
   'records.import': 'Import leads from files',
   'reports.team': 'See team-wide reports and performance',
   'views.share': 'Share saved views with everyone',
+  'ai.use': 'Use the AI assistant',
   'forms.manage': 'Build and publish lead forms',
   'automations.manage': 'Create and edit automations',
   'conversions.view': 'See conversion uploads',
@@ -43,13 +44,14 @@ export const DEFAULT_ROLES: { key: string; name: string; description: string; pe
       'forms.manage',
       'automations.manage',
       'conversions.view',
+      'ai.use',
     ],
   },
   {
     key: 'sales',
     name: 'Sales Executive',
     description: 'Works on the leads and deals assigned to them',
-    permissions: ['records.write', 'records.export'],
+    permissions: ['records.write', 'records.export', 'ai.use'],
   },
 ];
 

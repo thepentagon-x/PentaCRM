@@ -50,6 +50,10 @@ const schema = z
     /** One Google app for Gmail and Google Ads. Without it, nobody can connect them. */
     GOOGLE_CLIENT_ID: optional,
     GOOGLE_CLIENT_SECRET: optional,
+    /** Turns on the AI features. Without it they are not shown. */
+    ANTHROPIC_API_KEY: optional,
+    /** Questions to the AI a minute, for each person. */
+    RATE_LIMIT_AI: z.coerce.number().int().positive().default(20),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
     DEMO_MODE: flag,
     DB_POOL_SIZE: z.coerce.number().int().positive().default(10),

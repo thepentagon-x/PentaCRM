@@ -3,6 +3,7 @@ import type { Attachment, ComposeInput } from '@pentacrm/contracts';
 import { Button, Dialog, Field, Input, Textarea } from '@pentacrm/ui';
 import { Paperclip, X } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { DraftWithAi } from '@/features/ai/draft';
 import { useAction } from '@/hooks/use-api';
 import { api, type ApiError } from '@/lib/api';
 import { fileSize } from '@/lib/format';
@@ -121,6 +122,17 @@ export function Composer({
         <Field label="Message" error={errorFor('body')}>
           <Textarea autoFocus={!!to} className="min-h-52" value={body} onChange={(e) => setBody(e.target.value)} />
         </Field>
+        <DraftWithAi
+          target={{
+            channel: 'email',
+            threadId: draft.threadId,
+            leadId: draft.leadId,
+            dealId: draft.dealId,
+            contactId: draft.contactId,
+          }}
+          text={body}
+          onText={setBody}
+        />
         {files.map((f) => (
           <div key={f.id} className="flex items-center gap-2 text-[13px]">
             <Paperclip className="size-3.5 text-muted" />

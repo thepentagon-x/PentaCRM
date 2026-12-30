@@ -11,10 +11,13 @@ import {
   ErrorState,
   cn,
 } from '@pentacrm/ui';
-import { BookOpen, ChevronsUpDown, LogOut, Palette, Search, UserRound, X } from 'lucide-react';
+import { BookOpen, ChevronsUpDown, LogOut, Palette, Search, Sparkles, UserRound, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
+import { Assistant } from '@/features/ai/assistant';
+import { AiAlertBar } from '@/features/ai/alert-bar';
+import { OPEN_ASSISTANT, useAi } from '@/features/ai/use-ai';
 import { GlobalSearch } from '@/features/search/global-search';
 import { useApi, useCan, useMe } from '@/hooks/use-api';
 import { showAppearance } from '@/hooks/use-appearance';
@@ -31,6 +34,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const { data: me, error, refetch } = useMe();
   const [navOpen, setNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
+  const ai = useAi();
   const unread = useApi<Paged<Notification>>(
     '/notifications',
     { unread: true, pageSize: 1 },
@@ -46,10 +51,13 @@ export function Shell({ children }: { children: ReactNode }) {
     };
     const onOpen = () => setNavOpen(true);
     window.addEventListener('keydown', onKey);
+    const onAsk = () => setAskOpen(true);
     window.addEventListener(OPEN_NAV, onOpen);
+    window.addEventListener(OPEN_ASSISTANT, onAsk);
     return () => {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener(OPEN_NAV, onOpen);
+      window.removeEventListener(OPEN_ASSISTANT, onAsk);
     };
   }, []);
 
@@ -106,6 +114,18 @@ export function Shell({ children }: { children: ReactNode }) {
           >
             <Search className="size-4" /> Search <kbd className="ml-auto font-sans text-xs">Ctrl K</kbd>
           </button>
+          {ai.isOn && (
+            <button
+              type="button"
+              onClick={() => {
+                setNavOpen(false);
+                setAskOpen(true);
+              }}
+              className="flex h-7.5 w-full items-center gap-2.5 rounded-md px-2 font-medium text-muted hover:bg-hover"
+            >
+              <Sparkles className="size-4" /> Ask the assistant
+            </button>
+          )}
         </div>
         <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pb-3">
           {MENU.map((group, i) => (
@@ -165,8 +185,10 @@ export function Shell({ children }: { children: ReactNode }) {
         </DropdownMenu>
       </aside>
       <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col overflow-y-auto focus:outline-none">
+        <AiAlertBar />
         {children}
       </main>
+      <Assistant open={askOpen} onOpenChange={setAskOpen} />
       <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} />
     </div>
   );

@@ -135,6 +135,7 @@ erDiagram
   User |o--o{ ImportJob : "createdBy"
   User |o--o{ AuditLog : "actor"
   User ||--o{ Notification : "user"
+  User |o--o{ AiUsage : "user"
 ```
 
 Standalone tables: `Workspace`, `WebhookDelivery`, `OutboxEvent`, `IdempotencyKey`.

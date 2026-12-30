@@ -1,3 +1,4 @@
+import type Anthropic from '@anthropic-ai/sdk';
 import type { SecretBox } from '@pentacrm/auth';
 import type { ConnectorRegistry, Http, OAuthApps } from '@pentacrm/connector-sdk';
 import type { Db, Prisma, Tx } from '@pentacrm/database';
@@ -18,6 +19,8 @@ export interface Deps {
   http: Http;
   /** Speeds up reading. Without it everything is read from the database. */
   cache?: CacheStore;
+  /** Made by createClaude. Without it the AI features are not there. */
+  claude?: Anthropic;
 }
 
 /** Passed to every service. The actor decides what may be read or changed. */

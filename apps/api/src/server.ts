@@ -1,4 +1,4 @@
-import { FileStore, type Mail } from '@pentacrm/application';
+import { FileStore, createClaude, type Mail } from '@pentacrm/application';
 import { SecretBox } from '@pentacrm/auth';
 import { loadConfig, oauthAppsOf } from '@pentacrm/config';
 import { createHttp } from '@pentacrm/connector-sdk';
@@ -28,6 +28,7 @@ const app = await buildApp({
   connectors,
   oauthApps: oauthAppsOf(config),
   http: createHttp(),
+  claude: createClaude(config.ANTHROPIC_API_KEY),
   sendMail:
     transport &&
     (async (mail: Mail) => {

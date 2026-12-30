@@ -107,6 +107,100 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    id: 'ai',
+    title: 'AI assistant',
+    group: 'Getting started',
+    intro:
+      'Ask questions instead of looking through pages, and let the AI prepare texts and changes. It is there when an admin has set it up.',
+    articles: [
+      {
+        id: 'ai-ask',
+        title: 'Ask a question',
+        permission: 'ai.use',
+        steps: [
+          'Press **Ask the assistant** below **Search**.',
+          'Ask in your own words, such as "Which of my leads have had no contact for a week?"',
+          'Click a name in the answer to open that record.',
+        ],
+        points: [
+          'On the page of a lead, deal, contact or organization you can say "this lead" or "them".',
+          'It sees only the records that you may see.',
+          'A chat is forgotten one hour after your last question.',
+        ],
+        tip: 'The AI can be wrong. Check what matters on the record itself.',
+      },
+      {
+        id: 'ai-changes',
+        title: 'Let it prepare a change',
+        permission: 'ai.use',
+        text: 'Ask it to add a task or note, change a field, assign a record or move a stage. It shows exactly what will change. Nothing happens until you press **Confirm**, within 10 minutes.',
+        points: ['It cannot send messages, delete, merge, export, or change settings and users.'],
+      },
+      {
+        id: 'ai-draft',
+        title: 'Draft an email or WhatsApp message',
+        permission: 'ai.use',
+        steps: [
+          'Start a new email or a reply, or open **Messages** on a lead.',
+          'Press **Draft with AI**. If you like, say what the message should do.',
+          'Press **Write draft**. The text appears in the normal message box.',
+          'Read it and change what you want. Fill in anything between [brackets].',
+          'Press **Send email** or **Send** yourself. The AI never sends anything.',
+        ],
+      },
+      {
+        id: 'ai-record',
+        title: 'On a lead or deal',
+        permission: 'ai.use',
+        points: [
+          '**Summarise**: where things stand and what to do next.',
+          '**Judge enquiry**: labels a lead as hot, normal, low or spam and says why. Nothing is moved or hidden. You can filter leads by **AI label**.',
+          '**Find details**: looks in their messages for the company, job title, deal value and your custom fields. You choose what is saved.',
+        ],
+      },
+      {
+        id: 'ai-day',
+        title: 'Your day',
+        permission: 'ai.use',
+        text: 'The dashboard starts with a short plan from your follow-ups, tasks, hot leads and deals. It is made once a day. Press the round arrow for a new one.',
+        open: { href: '/dashboard', label: 'Open the dashboard' },
+      },
+      {
+        id: 'ai-automation',
+        title: 'Automations in your own words',
+        permission: 'automations.manage',
+        text: 'On a new automation, write what should happen under **Describe it** and press **Fill in the form**. Check the result, save it and turn it on yourself.',
+        open: { href: '/automations/new', label: 'New automation' },
+      },
+      {
+        id: 'ai-problems',
+        title: 'When the AI does not work',
+        points: [
+          'A red bar at the top says what is wrong, for example that the key expired or the credit ran out. Everything else in the CRM works as usual.',
+          'If it says to tell an admin, only an admin can solve it.',
+          '"Very busy" or "could not be reached" passes by itself. Try again in a few minutes.',
+        ],
+      },
+      {
+        id: 'ai-settings',
+        title: 'Set up the AI, its limit and its costs',
+        permission: 'settings.manage',
+        steps: [
+          'Check that your company agrees to send customer data to Anthropic, the company behind Claude.',
+          'Create an API key in the Anthropic Console and add credit there.',
+          'Put the key in the server settings as ANTHROPIC_API_KEY and restart the CRM. Never send it by email or chat.',
+          'Open **AI assistant** in Settings and press **Check connection**.',
+        ],
+        points: [
+          '**Monthly limit**: the AI stops for everyone when it is reached. Admins are told at 80%.',
+          '**Read emails and WhatsApp messages**: turn it off to keep the text of conversations inside the CRM. Drafts and summaries are then less exact.',
+          '**Label new leads by itself**: off at first. Try **Judge enquiry** on some real leads before you turn it on.',
+        ],
+        open: { href: '/settings/ai', label: 'Open AI settings' },
+      },
+    ],
+  },
+  {
     id: 'appearance',
     title: 'Colors and dark mode',
     group: 'Getting started',

@@ -40,6 +40,7 @@ import { FilterButton } from '@/components/filter-builder';
 import { PageHeader } from '@/components/page';
 import { ColumnsButton, SearchBox, ViewsButton } from '@/components/view-tools';
 import { useCustomFields } from '@/features/crm/custom-fields';
+import { AiLabelBadge } from '@/features/ai/label';
 import { useAction, useApi, useCan, useLookups, useMe } from '@/hooks/use-api';
 import { useListState, useNew } from '@/hooks/use-list-state';
 import { api, toQueryString, type ApiError } from '@/lib/api';
@@ -267,8 +268,9 @@ function LeadCard({ lead: l }: { lead: LeadListItem }) {
         {l.fullName}
       </Link>
       {l.company && <p className="truncate text-[13px] text-muted">{l.company}</p>}
-      {l.tags.length > 0 && (
+      {(l.tags.length > 0 || l.aiLabel) && (
         <div className="flex flex-wrap gap-1">
+          <AiLabelBadge label={l.aiLabel} />
           {l.tags.map((t) => (
             <Badge key={t.id} tone={asTone(t.color)}>
               {t.name}

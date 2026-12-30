@@ -24,13 +24,20 @@ function offsetAt(at: number, timezone: string): number {
 export const dayIn = (at: Date, timezone: string): string =>
   new Date(at.getTime() + offsetAt(at.getTime(), timezone)).toISOString().slice(0, 10);
 
-/** The instant a calendar day starts in a zone. */
-export function startOfDay(day: string, timezone: string): Date {
-  const wall = Date.parse(`${day}T00:00:00Z`);
+/** The instant of a time on the clock in a zone, written as YYYY-MM-DDTHH:mm. */
+export function instantOf(local: string, timezone: string): Date {
+  const wall = Date.parse(`${local}:00Z`);
   const first = wall - offsetAt(wall, timezone);
   // Asked again at the result, because the clocks may change between the two instants.
   return new Date(wall - offsetAt(first, timezone));
 }
+
+/** The instant a calendar day starts in a zone. */
+export const startOfDay = (day: string, timezone: string): Date => instantOf(`${day}T00:00`, timezone);
+
+/** The time on the clock in a zone, as YYYY-MM-DDTHH:mm. */
+export const localTime = (at: Date, timezone: string): string =>
+  new Date(at.getTime() + offsetAt(at.getTime(), timezone)).toISOString().slice(0, 16);
 
 export const addDays = (day: string, days: number): string =>
   new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);

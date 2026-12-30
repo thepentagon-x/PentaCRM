@@ -168,7 +168,11 @@ export function Timeline({ items, showRecord }: { items: Activity[]; showRecord?
             <div className="min-w-0 pt-0.5">
               <p className="break-words">
                 <span className="font-medium">{a.actor?.name ?? 'System'}</span> {a.summary}
-                {typeof a.data.via === 'string' && <span className="text-muted"> (automation: {a.data.via})</span>}
+                {typeof a.data.via === 'string' && (
+                  <span className="text-muted">
+                    {a.data.via === 'AI' ? ' (with the AI assistant)' : ` (automation: ${a.data.via})`}
+                  </span>
+                )}
                 {showRecord && a.record && (
                   <>
                     {' on '}

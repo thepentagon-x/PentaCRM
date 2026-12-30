@@ -3,6 +3,7 @@ import type { MessageHistory, MessageTemplate } from '@pentacrm/contracts';
 import { Button, EmptyState, ErrorState, Field, Input, Select, SkeletonRows, Textarea, cn } from '@pentacrm/ui';
 import { MessageCircle } from 'lucide-react';
 import { useState } from 'react';
+import { DraftWithAi } from '@/features/ai/draft';
 import { useAction, useApi } from '@/hooks/use-api';
 import { api } from '@/lib/api';
 import { dateTime, titleCase } from '@/lib/format';
@@ -78,7 +79,7 @@ function TextForm({ leadId, onTemplate }: { leadId: string; onTemplate: () => vo
         aria-label="Message"
         placeholder="Write a message"
         className="min-h-9 flex-1 basis-40"
-        rows={1}
+        rows={Math.min(8, Math.max(1, Math.ceil(body.length / 60), body.split('\n').length))}
         value={body}
         onChange={(e) => setBody(e.target.value)}
       />
@@ -86,6 +87,9 @@ function TextForm({ leadId, onTemplate }: { leadId: string; onTemplate: () => vo
       <Button type="submit" variant="primary" disabled={!body.trim() || send.isPending}>
         Send
       </Button>
+      <div className="w-full empty:hidden">
+        <DraftWithAi target={{ channel: 'whatsapp', leadId }} text={body} onText={setBody} />
+      </div>
     </form>
   );
 }

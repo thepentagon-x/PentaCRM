@@ -19,12 +19,15 @@
 - [x] Nginx instead of Caddy as the proxy, with automatic certificates
 - [x] New logo and tab icon, a start animation, a home page and a 404 page
 - [x] Website forms API: one address that turns the submissions of any form into leads, and lists what arrived
+- [x] CI runs on GitHub, including the job that starts the production stack
+- [x] AI assistant: questions, summaries, drafts, lead labels, suggested details, daily plan, changes after a confirmation,
+      automations in plain words, a monthly limit, and clear warnings when Claude does not work
 
 ## In Progress
 Nothing.
 
 ## Next
-- [ ] Push to a remote and let CI run for the first time, including the job that starts the production stack
+- [ ] AI assistant: add an API key, then try the prompts on the demo data with the list in `docs/AI.md` and improve them
 - [ ] Connect the real accounts below and try each once
 
 ## Easy integrations (planned)
@@ -65,6 +68,7 @@ Built and tested against pretend services. Each needs an account:
 | Google Ads lead forms | A lead form in Google Ads with our webhook address and key |
 | Google Ads conversions | The same OAuth client with the Data Manager API, the account and conversion action IDs |
 | Meta lead ads, WhatsApp | A Meta business app and a system user's token |
+| AI assistant | An Anthropic API key with credit |
 | Calls | A Twilio account and number |
 
 ## Final commits

@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 
 import { createTestDb, seedDemo } from '../../packages/database/testing';
+import { startClaude } from './claude';
 import { E2E_PASSWORD } from './people';
 
 const root = path.join(import.meta.dirname, '../..');
@@ -37,8 +38,12 @@ const service = {
   SMTP_URL: '',
   GOOGLE_CLIENT_ID: '',
   GOOGLE_CLIENT_SECRET: '',
+  ANTHROPIC_API_KEY: 'sk-ant-pretend',
+  // The pretend Claude in claude.ts. Nothing leaves this computer.
+  ANTHROPIC_BASE_URL: await startClaude(),
   RATE_LIMIT_API: '100000',
   RATE_LIMIT_AUTH: '1000',
+  RATE_LIMIT_AI: '1000',
   REDIS_URL: redisUrl.href,
 };
 run('apps/api', ['dist/server.js'], service);

@@ -94,6 +94,8 @@ test('the guide has its own search, and pages link to their part of it', async (
 
 test('a question mark explains a figure, with a mouse and with a finger', async ({ page }, info) => {
   await page.goto('/dashboard');
+  // The daily plan above the figures moves them when it arrives.
+  await expect(page.getByText('Nothing is urgent today.')).toBeVisible();
   const hint = page.getByRole('button', { name: 'About Won revenue' });
   await (info.project.name === 'phone' ? hint.tap() : hint.hover());
   await expect(page.getByRole('tooltip')).toContainText('Nothing is counted twice');

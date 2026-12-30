@@ -93,7 +93,7 @@ Failed jobs stay in Redis for a week. Conversions, imports, webhooks and automat
 ## What is removed by itself
 
 Every six hours the worker removes expired sessions, used-up links after 30 days, stored answers for repeated requests after
-a day, received webhooks and published events after 30 days, automation runs after 90 days, and files that belong to nothing
+a day, received webhooks and published events after 30 days, automation runs after 90 days, AI token counts after 400 days, and files that belong to nothing
 after a day. Leads, other records and the audit log are never removed.
 
 ## Settings
@@ -101,6 +101,8 @@ after a day. Leads, other records and the audit log are never removed.
 All limits are requests a minute: `RATE_LIMIT_API`, `RATE_LIMIT_AUTH`, `RATE_LIMIT_FORMS`, `RATE_LIMIT_WEBHOOKS`,
 `RATE_LIMIT_CONNECTORS`, and `RATE_LIMIT_PROVIDERS` for calls to outside services. They are counted in Redis for all copies
 together. An office behind one address shares its limit, so raise `RATE_LIMIT_API` for a large one.
+`RATE_LIMIT_AI` is counted for each person. The AI also has a monthly limit in dollars, in Settings.
+`ANTHROPIC_API_KEY` turns on the AI assistant ([AI.md](AI.md)).
 `compose.prod.yml` lists every other setting with its default.
 
 Behind another proxy or a CDN, the address that reaches Nginx is that proxy's. Add its range to `site.conf.template` with

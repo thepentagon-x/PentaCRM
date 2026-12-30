@@ -49,6 +49,8 @@ export const leadOut = (l: LeadRow): c.LeadListItem => ({
   followUpAt: isoOrNull(l.followUpAt),
   enquiredAt: iso(l.enquiredAt),
   tags: l.tags.map(({ tag }) => ({ id: tag.id, name: tag.name, color: tag.color as c.Color })),
+  aiLabel: l.aiLabel as c.AiLabel | null,
+  aiReason: l.aiReason,
   openTasks: l._count.tasks,
   notesCount: l._count.notes,
   version: l.version,

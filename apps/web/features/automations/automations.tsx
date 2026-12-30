@@ -5,6 +5,7 @@ import {
   type Automation,
   type AutomationInput,
   type AutomationStep,
+  type DescribedAutomation,
   type Execution,
   type Paged,
   type Trigger,
@@ -31,6 +32,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { ConditionEditor, completeFilter } from '@/components/filter-builder';
 import { PageHeader } from '@/components/page';
+import { DescribeAutomation } from '@/features/ai/describe-automation';
 import { fieldErrors } from '@/features/settings/general';
 import { useAction, useApi, useLookups } from '@/hooks/use-api';
 import { api } from '@/lib/api';
@@ -85,7 +87,28 @@ export function AutomationPage({ id }: { id: string }) {
   const { data, error, refetch } = useApi<Automation>(isNew ? null : `/automations/${id}`);
   if (error && !data) return <ErrorState message={error.message} onRetry={() => void refetch()} />;
   if (!isNew && !data) return <SkeletonRows />;
-  return <Editor key={id} automation={data} />;
+  return isNew ? <NewAutomation /> : <Editor key={id} automation={data} />;
+}
+
+function NewAutomation() {
+  const [start, setStart] = useState<DescribedAutomation | null>(null);
+  // A new description starts the editor again with what was made from it.
+  const [round, setRound] = useState(0);
+  return (
+    <Editor
+      key={round}
+      start={start?.automation ?? undefined}
+      intro={
+        <DescribeAutomation
+          result={start}
+          onResult={(result) => {
+            setStart(result);
+            if (result.automation) setRound(round + 1);
+          }}
+        />
+      }
+    />
+  );
 }
 
 const SCHEDULES: Record<string, string> = {
@@ -121,16 +144,24 @@ function blankStep(type: AutomationStep['type']): AutomationStep {
   }
 }
 
-function Editor({ automation: a }: { automation?: Automation }) {
+function Editor({
+  automation: a,
+  start = a,
+  intro,
+}: {
+  automation?: Automation;
+  start?: DescribedAutomation['automation'];
+  intro?: ReactNode;
+}) {
   const router = useRouter();
   const [form, setForm] = useState<AutomationInput & { steps: AutomationStep[] }>({
-    name: a?.name ?? '',
-    description: a?.description ?? '',
-    trigger: a?.trigger ?? 'lead.created',
-    schedule: a?.schedule ?? null,
-    conditions: a?.conditions ?? { match: 'all', conditions: [] },
-    steps: a?.steps ?? [],
-    isEnabled: a?.isEnabled ?? false,
+    name: start?.name ?? '',
+    description: start?.description ?? '',
+    trigger: start?.trigger ?? 'lead.created',
+    schedule: start?.schedule ?? null,
+    conditions: start?.conditions ?? { match: 'all', conditions: [] },
+    steps: start?.steps ?? [],
+    isEnabled: start?.isEnabled ?? false,
   });
   const [deleting, setDeleting] = useState(false);
   const set = (c: Partial<typeof form>) => setForm({ ...form, ...c });
@@ -180,6 +211,7 @@ function Editor({ automation: a }: { automation?: Automation }) {
       </PageHeader>
       <div className="grid items-start gap-4 p-4 md:px-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="grid gap-4">
+          {intro}
           {errors.length > 0 && (
             <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-danger">
               {errors.join('. ')}

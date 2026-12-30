@@ -11,6 +11,7 @@
     "test": "vitest run --testTimeout=30000 --hookTimeout=60000"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "@pentacrm/auth": "workspace:*",
     "@pentacrm/connector-sdk": "workspace:*",
     "@pentacrm/contracts": "workspace:*",

@@ -18,6 +18,16 @@ model Workspace {
   timezone            String   @default("UTC")
   /// Create a lead when an email arrives from an unknown address.
   createLeadFromEmail Boolean  @default(false)
+  aiEnabled           Boolean  @default(true)
+  /// Lets the AI read the text of emails and messages.
+  aiReadsMessages     Boolean  @default(true)
+  /// US dollars a month. The AI stops when it is reached.
+  aiMonthlyLimit      Decimal  @default(20) @db.Decimal(10, 2)
+  /// Labels every new lead without being asked.
+  aiSortsNewLeads     Boolean  @default(false)
+  /// Why Claude refuses this account, such as KEY or CREDIT. Empty again after the next answer.
+  aiProblem           String?
+  aiProblemAt         DateTime?
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 }
@@ -74,6 +84,7 @@ model User {
   connections      ConnectorConnection[]
   duplicateReviews DuplicateMatch[]
   reportSchedules  ReportSchedule[]
+  aiUsage          AiUsage[]
 }
 
 model Role {
@@ -242,6 +253,9 @@ model Lead {
   dealValue                Decimal?      @db.Decimal(18, 2)
   currency                 String        @default("USD") @db.Char(3)
   expectedCloseDate        DateTime?     @db.Date
+  /// HOT, NORMAL, LOW or SPAM, with the reason the AI gave.
+  aiLabel                  String?
+  aiReason                 String?
   followUpAt               DateTime?
   followUpRemindedAt       DateTime?
   description              String?
@@ -1057,6 +1071,27 @@ model ReportSchedule {
 
   @@unique([userId, report])
   @@index([nextRunAt])
+}
+
+// ───────────── AI ─────────────
+
+/// One row for each request to Claude: counts and cost, never what was asked or answered.
+model AiUsage {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  /// Empty for work nobody asked for, such as sorting new leads.
+  userId           String?  @db.Uuid
+  user             User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  feature          String
+  inputTokens      Int
+  outputTokens     Int
+  cacheReadTokens  Int
+  cacheWriteTokens Int
+  /// US dollars
+  cost             Decimal  @db.Decimal(12, 8)
+  createdAt        DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([userId])
 }
 
 // ───────────── Integrations ─────────────

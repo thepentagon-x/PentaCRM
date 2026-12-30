@@ -1,4 +1,4 @@
-import { FileStore, type Mail } from '@pentacrm/application';
+import { FileStore, createClaude, type Mail } from '@pentacrm/application';
 import { SecretBox } from '@pentacrm/auth';
 import { loadConfig, oauthAppsOf } from '@pentacrm/config';
 import { createHttp } from '@pentacrm/connector-sdk';
@@ -51,6 +51,7 @@ export async function startApi(env: Record<string, string> = {}) {
     connectors,
     oauthApps: oauthAppsOf(config),
     http: createHttp((...args) => outside.fetch(...args)),
+    claude: createClaude(config.ANTHROPIC_API_KEY, (...args) => outside.fetch(...args)),
     get sendMail() {
       return mail.enabled ? async (m: Mail) => void mails.push(m) : null;
     },
@@ -60,7 +61,7 @@ export async function startApi(env: Record<string, string> = {}) {
   /** Sends one request and returns the status and parsed body. */
   const send = async (options: InjectOptions) => {
     const res = await app.inject({ ...options, headers: { 'x-pentacrm': '1', ...options.headers } });
-    const json = res.headers['content-type']?.toString().includes('json') && res.body;
+    const json = res.headers['content-type']?.toString().includes('application/json') && res.body;
     // Tests read many different shapes, so bodies are left untyped here.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return { status: res.statusCode, body: (json ? JSON.parse(res.body) : null) as any, res };

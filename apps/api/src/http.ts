@@ -24,6 +24,8 @@ declare module 'fastify' {
     public?: boolean;
     /** Honours the Idempotency-Key header. */
     idempotent?: boolean;
+    /** Costs money at Anthropic, so each person has a limit. */
+    asksAi?: boolean;
   }
 }
 
@@ -117,6 +119,7 @@ export function contextOf(deps: AppDeps, request: FastifyRequest): Ctx {
     oauthApps: deps.oauthApps,
     http: deps.http,
     cache: deps.redis,
+    claude: deps.claude,
     actor: request.actor,
     requestId: request.id,
     ip: request.ip,
