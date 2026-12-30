@@ -278,6 +278,19 @@ test('managers and admins hear once about a new lead that nobody has', async () 
   await api.db.lead.update({ where: { id: arrived.id }, data: { ownerId: null } });
   expect(await sendReminders(api.deps)).toBe(0);
   expect(await told()).toHaveLength(count);
+
+  // A manager who may no longer see every lead is not told its name.
+  const role = await api.db.role.findFirstOrThrow({ where: { key: 'manager' } });
+  const permissions = role.permissions.filter((p) => p !== 'records.read_all');
+  await api.db.role.update({ where: { id: role.id }, data: { permissions } });
+  try {
+    await lead('Not For Managers', {});
+    await sendReminders(api.deps);
+    const hidden = (await told()).filter((n) => n.title.endsWith('Not For Managers'));
+    expect(hidden.map((n) => n.userId)).toEqual([ids.admin]);
+  } finally {
+    await api.db.role.update({ where: { id: role.id }, data: { permissions: role.permissions } });
+  }
 });
 
 test('a thread does not reveal a lead that moved to a colleague, nor a draft attachment', async () => {

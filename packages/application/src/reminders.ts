@@ -90,6 +90,8 @@ export async function sendReminders(deps: Deps, now = new Date()): Promise<numbe
     FROM "Lead" l
     JOIN "User" u ON u.status = 'ACTIVE'
     JOIN "Role" r ON r.id = u."roleId" AND r.key IN ('admin', 'manager')
+      -- Roles can be changed. Only who may open the lead reads the name of it.
+      AND 'records.read_all' = ANY(r.permissions)
     WHERE l."ownerId" IS NULL AND l."createdById" IS NULL AND l."archivedAt" IS NULL
       AND l."createdAt" <= ${new Date(now.getTime() - TO_ASSIGN_MS)}
       AND l."createdAt" > ${new Date(now.getTime() - STILL_NEW_MS)}
