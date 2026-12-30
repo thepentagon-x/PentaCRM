@@ -4,6 +4,9 @@ Every source ends in the same service, `createLeadIn` in `packages/application/s
 duplicates, saves the lead with its history, and raises the same events. Leads that look like an existing
 person are kept and flagged for review. They are never merged by themselves.
 
+A lead that arrives by itself and still has nobody assigned after a minute is reported to managers and admins, once. The minute
+leaves an automation time to assign it.
+
 ## Website form
 
 1. In Settings, Lead forms, build a form and add your website under **Websites that may use this form**.

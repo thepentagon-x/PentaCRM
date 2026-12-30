@@ -22,6 +22,7 @@
 - [x] CI runs on GitHub, including the job that starts the production stack
 - [x] AI assistant: questions, summaries, drafts, lead labels, suggested details, daily plan, changes after a confirmation,
       automations in plain words, a monthly limit, and clear warnings when Claude does not work
+- [x] Managers and admins are notified of a new lead that nobody has
 
 ## In Progress
 Nothing.

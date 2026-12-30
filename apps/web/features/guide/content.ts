@@ -623,7 +623,7 @@ export const TOPICS: Topic[] = [
       {
         id: 'for-you',
         title: 'For you',
-        text: 'You hear about leads, deals and tasks assigned to you, reminders, mentions, new email and messages, missed calls, and reports that are ready. The number in the menu counts what you have not read.',
+        text: 'You hear about leads, deals and tasks assigned to you, reminders, mentions, new email and messages, missed calls, and reports that are ready. Managers and admins also hear about a new lead that still has nobody assigned a minute after it arrived. The number in the menu counts what you have not read.',
         open: { href: '/notifications', label: 'Open notifications' },
       },
       { id: 'recent', title: 'Recent activity', text: 'The latest changes on all records you may see.' },
