@@ -4,7 +4,7 @@ import type { IncomingLead } from '@pentacrm/connector-sdk';
 import type { Tx } from '@pentacrm/database';
 import { hasAttribution, inferPlatform, normalizeEmail, type Touch } from '@pentacrm/domain';
 import type { Ctx } from './context';
-import type { CustomValues } from './custom-fields';
+import { check, type CustomValues } from './custom-fields';
 import { createLeadIn, type CreateLead, type CreateLeadOptions } from './leads';
 
 /** Names used in addresses, cookies and hidden fields, and where each value is kept. */
@@ -80,7 +80,7 @@ export interface CapturedLead {
   submittedAt?: Date | null;
   sourceKey: string;
   adPlatform?: string | null;
-  campaign?: { externalId: string; name: string | null } | null;
+  campaign?: { externalId: string | null; name: string | null } | null;
   adGroup?: string | null;
   ownerId?: string | null;
   firstTouch?: Touch;
@@ -92,6 +92,8 @@ export interface CapturedLead {
 /** Lead fields that an answer from an outside form can fill. Custom fields are `cf_` and their key. */
 export const MAPPABLE = ['fullName', 'email', 'phone', 'company', 'jobTitle'] as const;
 const consentOf = (given: boolean | undefined) => (given === undefined ? undefined : given ? 'GRANTED' : 'DENIED');
+const DESCRIPTION = 5000;
+const NOTE = 20_000;
 const cut = (value: string | null | undefined, length: number) => value?.trim().slice(0, length) || undefined;
 
 /** The path every automatic source shares. It ends in the same service as a lead added by hand. */
@@ -116,6 +118,7 @@ export async function captureLeadIn(
   // An address that cannot work is kept where a person will read it.
   const email = normalizeEmail(lead.email) ? lead.email?.trim() : undefined;
   const notes = [lead.description?.trim(), lead.email && !email ? `Email as entered: ${lead.email}` : null];
+  const description = notes.filter(Boolean).join('\n');
   const now = new Date();
   const submitted = lead.submittedAt && lead.submittedAt <= now ? lead.submittedAt : now;
   const input: CreateLead = {
@@ -124,7 +127,7 @@ export async function captureLeadIn(
     phone: cut(lead.phone, 40),
     company: cut(lead.company, 160),
     jobTitle: cut(lead.jobTitle, 120),
-    description: cut(notes.filter(Boolean).join('\n'), 5000),
+    description: cut(description, DESCRIPTION),
     sourceId: source?.id,
     campaignId,
     adPlatform: cut(platform, 60),
@@ -137,42 +140,71 @@ export async function captureLeadIn(
     tags: lead.tags,
     allowDuplicate: false,
   };
-  return createLeadIn(tx, ctx, input, {
+  const created = await createLeadIn(tx, ctx, input, {
     ...options,
     onDuplicate: 'flag',
     firstTouch: lead.firstTouch,
     lastTouch: lead.lastTouch,
   });
+  // The event is deleted after a while, so what the description has no room for is kept whole in notes.
+  if (description.length > DESCRIPTION)
+    for (let at = 0; at < description.length; at += NOTE)
+      await tx.note.create({
+        data: { leadId: created.id, title: 'Everything that was sent', body: description.slice(at, at + NOTE) },
+      });
+  return created;
 }
+
+/** `Preferred time`, `preferred_time` and `cf_preferredTime` are the same field. */
+const plain = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const TICKED: CustomValues = { on: true, yes: true, off: false, no: false };
 
 /** A lead as a connector describes it, with an admin's choice of where the other answers go. */
 export async function fromConnector(
   tx: Tx,
-  { answers, source, touch, ...lead }: IncomingLead,
+  { answers, source, touch, visit, sourceName, form, matchFields, description, ...lead }: IncomingLead,
   mapping: Record<string, string> = {},
 ): Promise<CapturedLead> {
   // A custom field can be removed after it was chosen. Its answer is then kept in the description.
   const custom = await tx.customFieldDefinition.findMany({
     where: { recordType: 'LEAD', isActive: true },
-    select: { key: true },
   });
+  // Sources are chosen by the team, so an unknown name is written down instead of added.
+  const wanted = sourceName?.trim().toLowerCase();
+  const named = wanted
+    ? (await tx.leadSource.findMany({ where: { isActive: true } })).find(
+        (s) => s.key.toLowerCase() === wanted || s.name.toLowerCase() === wanted,
+      )
+    : undefined;
   const known: Partial<Record<(typeof MAPPABLE)[number], string>> = {};
   const customFields: CustomValues = {};
-  const rest: string[] = [];
+  const rest = [
+    description?.trim(),
+    form ? `Form: ${form}` : null,
+    sourceName && !named ? `Source: ${sourceName}` : null,
+  ].filter((line) => !!line);
   for (const { key, question, answer } of answers) {
     const target = Object.hasOwn(mapping, key) ? mapping[key] : undefined;
     const core = MAPPABLE.find((f) => f === target);
-    const field = custom.find((f) => `cf_${f.key}` === target);
+    const field = custom.find(
+      (f) =>
+        `cf_${f.key}` === target ||
+        (matchFields && [plain(f.key), plain(`cf_${f.key}`), plain(f.label)].includes(plain(key))),
+    );
+    // A website sends a ticked box as "on".
+    const value = field?.type === 'BOOLEAN' ? (TICKED[answer.toLowerCase()] ?? answer) : answer;
     if (core) known[core] = answer;
-    else if (field) customFields[field.key] = answer;
+    // A value the field cannot hold must not cost the lead. It stays readable in the description.
+    else if (field && !Object.hasOwn(customFields, field.key) && typeof check(field, value) === 'object')
+      customFields[field.key] = value;
     else rest.push(`${question}: ${answer}`);
   }
   return {
     ...lead,
     ...known,
     customFields,
-    sourceKey: source,
+    sourceKey: named?.key ?? source,
     description: rest.join('\n'),
-    lastTouch: { ...touch, occurredAt: lead.submittedAt },
+    lastTouch: { ...touch, ...touchFrom(visit), occurredAt: lead.submittedAt },
   };
 }

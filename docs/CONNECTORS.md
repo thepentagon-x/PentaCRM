@@ -100,6 +100,7 @@ Requests signed with Twilio's shared keys are not supported yet, only those sign
    | `capabilities` | What the Integrations page offers, such as `sync` |
    | `configFields` | Draws the settings form. `secret` fields are encrypted and never shown again |
    | `config` | A strict Zod schema for the settings that are not secret |
+   | `path` | Optional. Its own address, when the shared webhook address does not fit, as for the website forms API |
    | `oauth` | Optional. The SDK handles consent, PKCE, renewal and revoking |
    | `live` | The real operations. `check` is required |
    | `demo` | The same operations without the network |

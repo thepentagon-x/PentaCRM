@@ -132,7 +132,7 @@ export const connector = z.object({
   name: z.string(),
   version: z.string(),
   description: z.string(),
-  category: z.enum(['email', 'advertising', 'messaging', 'telephony']),
+  category: z.enum(['email', 'advertising', 'messaging', 'telephony', 'website']),
   capabilities: z.array(z.string()),
   auth: z.enum(['oauth2', 'secret']),
   /** Whether people can sign in now, or what is missing first. Null for services without a sign-in. */
@@ -188,6 +188,35 @@ export const webhookEvent = z.object({
   processedAt: isoDate.nullable(),
 });
 export type WebhookEvent = z.infer<typeof webhookEvent>;
+
+// Website forms API
+/** What became of one submission. It names the fields that were filled, never what people wrote in them. */
+export const submission = z.object({
+  id,
+  /** The sender's own ID, if it sent one. */
+  submissionId: z.string().nullable(),
+  formType: z.string().nullable(),
+  source: z.string().nullable(),
+  fields: z.array(z.string()),
+  /** `waiting`: stored, and the lead follows. `failed`: stored, and an admin can process it again. */
+  status: z.enum(['created', 'waiting', 'failed']),
+  leadId: id.nullable(),
+  error: z.string().nullable(),
+  receivedAt: isoDate,
+});
+export type Submission = z.infer<typeof submission>;
+export const submissionResult = submission.extend({ message: z.string(), isRepeat: z.boolean() });
+export type SubmissionResult = z.infer<typeof submissionResult>;
+const filterText = z.string().trim().max(300).optional().catch(undefined);
+/** A blank or unusable value counts as left out. */
+export const submissionQuery = z.object({
+  formType: filterText,
+  source: filterText,
+  submissionId: filterText,
+  page: z.coerce.number().int().min(1).max(10_000).catch(1),
+  pageSize: z.coerce.number().int().min(1).max(100).catch(25),
+});
+export type SubmissionQuery = z.infer<typeof submissionQuery>;
 
 // Conversions
 export const conversionStatus = z.enum([

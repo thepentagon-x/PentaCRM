@@ -36,24 +36,30 @@ export async function storeEvents(ctx: Ctx, row: ConnectorConnection, events: In
 }
 
 /** Opens the connection that a request from outside is meant for, and turns refusals into our own errors. */
-async function withWebhook<T>(deps: Deps, key: string, run: (opened: OpenConnection) => T | Promise<T>): Promise<T> {
+export async function withWebhook<T>(
+  deps: Deps,
+  key: string,
+  run: (opened: OpenConnection) => T | Promise<T>,
+  { name = 'Webhook', refuse = forbidden }: { name?: string; refuse?: (message: string) => DomainError } = {},
+): Promise<T> {
   const row = await deps.db.connectorConnection.findFirst({
     where: { connectorKey: key, userId: null, status: { in: ['CONNECTED', 'SYNCING', 'ERROR'] } },
   });
   // The same answer whether the integration is unknown, off or in demo mode.
-  if (!row) throw notFound('Webhook');
+  if (!row) throw notFound(name);
   try {
     return await run(await openConnection(deps, row.id));
   } catch (error) {
     if (!(error instanceof ProviderError)) throw error;
-    throw error.kind === 'auth' ? forbidden(error.message) : invalid(error.message);
+    throw error.kind === 'auth' ? refuse(error.message) : invalid(error.message);
   }
 }
 
 /** A request from the service itself. The connector decides whether it is genuine. */
 export const receiveWebhook = (deps: Deps, key: string, request: IncomingRequest): Promise<void> =>
-  withWebhook(deps, key, async ({ operations, session, row }) => {
-    if (!operations.webhooks) throw notFound('Webhook');
+  withWebhook(deps, key, async ({ connector, operations, session, row }) => {
+    // One with its own address has its own limits there.
+    if (!operations.webhooks || connector.path) throw notFound('Webhook');
     const events = operations.webhooks.receive(session, request);
     if (events.length > 0) await storeEvents({ ...deps, actor: SYSTEM_ACTOR }, row, events);
   });
@@ -113,7 +119,7 @@ async function interpret(
       tx,
       ctx,
       { ...captured, tags: event.isTest ? ['Test'] : [] },
-      { activity: `added this lead from ${connector.name}`, isDemo: from.isDemo },
+      { activity: `added this lead from ${lead.form ? `the form ${lead.form}` : connector.name}`, isDemo: from.isDemo },
     );
     return { leadId: id };
   };

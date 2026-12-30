@@ -86,7 +86,12 @@ async function connectorOut(ctx: Ctx, connector: Connector): Promise<c.Connector
     signIn: signInState(ctx, connector, settings),
     scope: connector.scope,
     configFields: manage ? connector.configFields : [],
-    webhookUrl: manage && connector.live.webhooks ? webhookUrl(ctx, connector.key) : null,
+    webhookUrl:
+      manage && connector.live.webhooks
+        ? connector.path
+          ? `${ctx.webOrigin}/api/v1${connector.path}`
+          : webhookUrl(ctx, connector.key)
+        : null,
     connection: row && {
       id: row.id,
       status,

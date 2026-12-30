@@ -104,6 +104,8 @@ export interface IncomingEvent {
 export interface WebhookOperations<C> {
   /** Proves the request came from the service and splits it into events. Throws an `auth` error if it did not. */
   receive(session: Session<C>, request: IncomingRequest): IncomingEvent[];
+  /** For connectors with a route of their own that also reads. Throws an `auth` error without the right key. */
+  verify?(session: Session<C>, headers: IncomingRequest['headers']): void;
   /** Some services first ask whether the address is ours. Returns the text they expect, or throws an `auth` error. */
   challenge?(session: Session<C>, query: URLSearchParams): string;
   /** An invented event, for trying the whole path without the service. */
@@ -132,9 +134,20 @@ export interface IncomingLead {
   /** The key of the lead source in the CRM. */
   source: string;
   adPlatform: string | null;
-  campaign: { externalId: string; name: string | null } | null;
+  campaign: { externalId: string | null; name: string | null } | null;
   adGroup: string | null;
   touch: { gclid?: string | null; googleLeadId?: string | null };
+  /** What the person wrote in their own words. */
+  description?: string | null;
+  /** What the sender calls the source. Used instead of `source` when the CRM has one with that name. */
+  sourceName?: string | null;
+  /** The name of the form. */
+  form?: string | null;
+  /** UTM values, click IDs and addresses, by their usual names. The CRM drops what it cannot use. */
+  visit?: Record<string, string | null>;
+  consent?: { adUserData?: boolean; adPersonalization?: boolean };
+  /** Put an answer in the custom field with the same name, without an admin choosing it first. */
+  matchFields?: boolean;
 }
 export interface LeadFormInfo {
   id: string;
@@ -293,7 +306,7 @@ export interface Connector<C = Record<string, unknown>> {
   version: string;
   name: string;
   description: string;
-  category: 'email' | 'advertising' | 'messaging' | 'telephony';
+  category: 'email' | 'advertising' | 'messaging' | 'telephony' | 'website';
   /** One connection for the workspace, or one for each person. */
   scope: 'workspace' | 'user';
   capabilities: Capability[];
@@ -301,6 +314,8 @@ export interface Connector<C = Record<string, unknown>> {
   /** Checks the settings that are not secret. */
   config: z.ZodType<C>;
   oauth?: OAuthSettings;
+  /** Where its requests arrive, below /api/v1. Leave it out for the shared webhook address. */
+  path?: string;
   live: Operations<C>;
   /** Behaves like the service without contacting it. Used only while the connection is labelled Demo. */
   demo: Operations<C>;

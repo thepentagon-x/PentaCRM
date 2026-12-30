@@ -72,6 +72,7 @@ export function captureRoutes(app: App, deps: AppDeps): void {
 
   void app.register(async (scope) => publicForms(scope as App, deps), { prefix: '/public/forms' });
   void app.register(async (scope) => webhooks(scope as App, deps), { prefix: '/webhooks' });
+  void app.register(async (scope) => submissions(scope as App, deps), { prefix: '/submissions' });
 }
 
 /** Called by visitors' browsers on other websites, so the answer depends on which website it is. */
@@ -131,11 +132,64 @@ function publicForms(app: App, deps: AppDeps): void {
   );
 }
 
-/** Called by outside services. Their connector proves who sent the request. */
-function webhooks(app: App, deps: AppDeps): void {
-  // Signatures cover the exact bytes, so nothing here may parse the body first.
+/** Signatures cover the exact bytes, so the connector gets the body before anything parses it. */
+function keepBytes(app: App): void {
   app.removeAllContentTypeParsers();
   app.addContentTypeParser('*', { parseAs: 'buffer' }, (_request, body, done) => done(null, body));
+}
+const received = (deps: AppDeps, request: FastifyRequest) => ({
+  url: deps.webOrigin + request.url,
+  body: Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0),
+  headers: Object.fromEntries(
+    Object.entries(request.headers).map(([name, value]) => [name, Array.isArray(value) ? value[0] : value]),
+  ),
+});
+
+/** Called by the server behind the company's own website forms, with the key in a header. */
+function submissions(app: App, deps: AppDeps): void {
+  keepBytes(app);
+  const config = { public: true, rateLimit: { max: deps.config.RATE_LIMIT_WEBHOOKS, timeWindow: '1 minute' } };
+  const security = [{ apiKey: [] }];
+  app.get(
+    '/',
+    {
+      config,
+      schema: {
+        tags: ['Public'],
+        summary: 'Submissions of the last 30 days and the lead that each became, newest first',
+        security,
+        querystring: c.submissionQuery,
+        response: { 200: c.paged(c.submission) },
+      },
+    },
+    (request) => s.listSubmissions(deps, received(deps, request).headers, request.query),
+  );
+  app.post(
+    '/',
+    {
+      bodyLimit: 100_000,
+      config,
+      schema: {
+        tags: ['Public'],
+        summary: 'Add a form submission as a lead',
+        description:
+          'Send any JSON object. Usual names such as name, email, phone, message, source, formType, utm_source and ' +
+          'campaign fill the lead, custom fields match by name, and everything else is kept in the description. ' +
+          'Blank, null and missing fields are fine. Repeating a submissionId adds nothing.',
+        security,
+        response: { 200: c.submissionResult, 201: c.submissionResult, 202: c.submissionResult },
+      },
+    },
+    async (request, reply) => {
+      const result = await s.receiveSubmission(deps, received(deps, request));
+      return reply.code(result.status !== 'created' ? 202 : result.isRepeat ? 200 : 201).send(result);
+    },
+  );
+}
+
+/** Called by outside services. Their connector proves who sent the request. */
+function webhooks(app: App, deps: AppDeps): void {
+  keepBytes(app);
   app.get(
     '/:key',
     {
@@ -166,11 +220,7 @@ function webhooks(app: App, deps: AppDeps): void {
       },
     },
     async (request) => {
-      const headers = Object.fromEntries(
-        Object.entries(request.headers).map(([name, value]) => [name, Array.isArray(value) ? value[0] : value]),
-      );
-      const body = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
-      await s.receiveWebhook(deps, request.params.key, { url: deps.webOrigin + request.url, body, headers });
+      await s.receiveWebhook(deps, request.params.key, received(deps, request));
       return {};
     },
   );

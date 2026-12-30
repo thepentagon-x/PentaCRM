@@ -5,6 +5,7 @@ Request and response shapes live in `packages/contracts` and are shared with the
 
 ## Rules for every request
 - **Sign in** with `POST /auth/login`. The answer sets an HTTP-only session cookie; send it with each request.
+- **Website forms** are the exception: `/submissions` takes an API key instead of a session. See `LEAD_CAPTURE.md`.
 - **Changes** (POST, PUT, PATCH, DELETE) need the header `x-pentacrm: 1`. Other websites cannot send it, which stops forged requests.
 - **Lists** take `page`, `pageSize`, `search`, `sort` (`-` for descending) and answer `{ data, page, pageSize, total }`.
 - **Filters** are JSON in `filter`, with one level of nesting:

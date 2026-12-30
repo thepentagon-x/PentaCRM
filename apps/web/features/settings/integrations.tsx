@@ -50,6 +50,7 @@ export const ConnectionBadge = ({ status }: { status: ConnectionStatus }) => (
   <Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge>
 );
 const CATEGORIES = {
+  website: 'Your website',
   email: 'Email',
   advertising: 'Advertising',
   messaging: 'Messaging',
@@ -208,12 +209,16 @@ export function ConnectorPage({ connectorKey }: { connectorKey: string }) {
       </Section>
       {c.webhookUrl && (
         <Section
-          title="Webhook address"
+          title={c.category === 'website' ? 'API address' : 'Webhook address'}
           hint="A web address of the CRM. The service calls it when something new happens."
         >
           <div className="grid gap-2 p-4">
-            <p className="text-muted">Paste this into the service so it can send you new events.</p>
-            <CopyLine label="Webhook address" value={c.webhookUrl} />
+            <p className="text-muted">
+              {c.category === 'website'
+                ? 'The server behind your forms sends each submission here with POST, and the API key in the x-api-key header. GET lists what arrived.'
+                : 'Paste this into the service so it can send you new events.'}
+            </p>
+            <CopyLine label={c.category === 'website' ? 'API address' : 'Webhook address'} value={c.webhookUrl} />
           </div>
         </Section>
       )}

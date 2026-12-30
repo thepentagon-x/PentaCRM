@@ -18,6 +18,7 @@
 - [x] Notion-like look, colors and dark mode for each person, search for settings and help, user guide, service logos
 - [x] Nginx instead of Caddy as the proxy, with automatic certificates
 - [x] New logo and tab icon, a start animation, a home page and a 404 page
+- [x] Website forms API: one address that turns the submissions of any form into leads, and lists what arrived
 
 ## In Progress
 Nothing.
@@ -25,6 +26,7 @@ Nothing.
 ## Next
 - [ ] Push to a remote and let CI run for the first time, including the job that starts the production stack
 - [ ] Connect the real accounts below and try each once
+- [ ] Pentaform: send each saved submission to `/api/v1/submissions` (a change in its own repository)
 
 ## Easy integrations (planned)
 Goal: people click **Connect** and sign in, instead of pasting IDs. Each service still needs our app registered once.

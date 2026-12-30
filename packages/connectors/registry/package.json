@@ -17,6 +17,7 @@
     "@pentacrm/connector-meta-lead-ads": "workspace:*",
     "@pentacrm/connector-sdk": "workspace:*",
     "@pentacrm/connector-telephony": "workspace:*",
+    "@pentacrm/connector-website-forms": "workspace:*",
     "@pentacrm/connector-whatsapp-business": "workspace:*"
   },
   "devDependencies": {}

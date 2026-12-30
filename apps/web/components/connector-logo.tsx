@@ -1,8 +1,9 @@
 import { cn } from '@pentacrm/ui';
 import { Plug } from 'lucide-react';
 
-/** The services' own marks, from the CC0 collection gilbarbara/logos. A new connector shows a plug until it has one. */
+/** The services' own marks, from the CC0 collection gilbarbara/logos, and our own drawing for website forms. A new connector shows a plug until it has one. */
 const LOGOS: Record<string, string> = {
+  'website-forms': 'website-forms',
   gmail: 'gmail',
   'google-ads-lead-forms': 'google-ads',
   'google-ads-data-manager': 'google-ads',

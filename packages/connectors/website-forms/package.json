@@ -1,0 +1,19 @@
+{
+  "name": "@pentacrm/connector-website-forms",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@pentacrm/connector-sdk": "workspace:*",
+    "@pentacrm/domain": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {}
+}
