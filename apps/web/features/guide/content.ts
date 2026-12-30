@@ -213,6 +213,11 @@ export const TOPICS: Topic[] = [
         open: { href: '/settings/appearance', label: 'Open appearance' },
       },
       {
+        id: 'small-menu',
+        title: 'A smaller menu',
+        text: 'Press the button beside the name of your workspace to show only icons in the menu, and again to bring the names back. Point at an icon to read its name. This browser remembers your choice. On a phone the menu always has its names.',
+      },
+      {
         id: 'colors',
         title: 'Primary, secondary and tertiary color',
         points: [
