@@ -86,7 +86,7 @@ function entriesOf(input: Record<string, unknown>): Entry[] {
     }
   };
   add('', '', input, 0);
-  // Outer values win over the same name further inside, as in Pentaform.
+  // Outer values win over the same name further inside.
   return found.sort((a, b) => a.depth - b.depth).map(({ depth: _depth, ...entry }) => entry);
 }
 

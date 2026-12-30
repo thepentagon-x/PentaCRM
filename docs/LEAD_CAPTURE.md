@@ -87,7 +87,7 @@ answers a minute.
 
 ## Website forms API
 
-For forms you already have, with a server of their own such as Pentaform. One address and one key serve every form, now
+For forms you already have, with a server of their own. One address and one key serve every form, now
 and later. Nothing is set up per form.
 
 1. In Settings, Integrations, Website forms API, press **Create a key**, copy it and save.

@@ -26,7 +26,6 @@ Nothing.
 ## Next
 - [ ] Push to a remote and let CI run for the first time, including the job that starts the production stack
 - [ ] Connect the real accounts below and try each once
-- [ ] Pentaform: send each saved submission to `/api/v1/submissions` (a change in its own repository)
 
 ## Easy integrations (planned)
 Goal: people click **Connect** and sign in, instead of pasting IDs. Each service still needs our app registered once.
