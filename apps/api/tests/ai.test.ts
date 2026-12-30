@@ -193,8 +193,9 @@ describe('asking', () => {
     await events.next();
     expect((await events.next()).value).toMatchObject({ type: 'text' });
     await events.return(undefined);
-    expect(await api.db.aiUsage.findMany()).toMatchObject([{ feature: 'chat', inputTokens: 1000 }]);
-    expect((await api.db.aiUsage.findFirstOrThrow()).outputTokens).toBeGreaterThan(1000);
+    expect(await api.db.aiUsage.findMany()).toMatchObject([
+      { feature: 'chat', inputTokens: 1000, outputTokens: 16_000 },
+    ]);
   });
 });
 

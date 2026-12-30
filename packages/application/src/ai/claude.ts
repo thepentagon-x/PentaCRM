@@ -17,6 +17,8 @@ import { aiError, alertFor, isAccountProblem, problemIn, problemOf, type AiProbl
 const MODEL = 'claude-haiku-5-5';
 /** The longest wait for one answer. */
 const MAX_WAIT_MS = 120_000;
+/** The longest answer, with the thinking before it. */
+const MAX_TOKENS = 16_000;
 
 /** `fetch` is replaced in tests, so nothing ever reaches Anthropic from there. */
 export const createClaude = (apiKey: string | undefined, fetch?: typeof globalThis.fetch): Anthropic | undefined =>
@@ -165,7 +167,7 @@ export async function* streamClaude(ctx: Ctx, q: Question): AsyncGenerator<strin
       {
         model: MODEL,
         // Thinking counts as well.
-        max_tokens: 16_000,
+        max_tokens: MAX_TOKENS,
         // The rules and tools are the same for everyone, so they are cached together. So is the chat so far.
         system: [{ type: 'text', text: q.system, cache_control: { type: 'ephemeral' } }],
         ...(q.tools ? { tools: q.tools, cache_control: { type: 'ephemeral' } } : {}),
@@ -179,7 +181,6 @@ export async function* streamClaude(ctx: Ctx, q: Question): AsyncGenerator<strin
     let isCounted = false;
     // Kept here, because the library forgets it when a request ends early.
     let started: Anthropic.Usage | undefined;
-    let written = 0;
     const count = async (usage: Anthropic.Usage, hasAnswered: boolean) => {
       isCounted = true;
       await countUsage(ctx, q.feature, usage, hasAnswered);
@@ -187,11 +188,7 @@ export async function* streamClaude(ctx: Ctx, q: Question): AsyncGenerator<strin
     try {
       for await (const event of stream) {
         if (event.type === 'message_start') started = event.message.usage;
-        if (event.type !== 'content_block_delta') continue;
-        if (event.delta.type === 'input_json_delta') written += event.delta.partial_json.length;
-        if (event.delta.type !== 'text_delta') continue;
-        written += event.delta.text.length;
-        yield event.delta.text;
+        if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') yield event.delta.text;
       }
       const message = await stream.finalMessage();
       await count(message.usage, true);
@@ -212,9 +209,9 @@ export async function* streamClaude(ctx: Ctx, q: Question): AsyncGenerator<strin
     } finally {
       // What was read and written is paid for, also when the person left or the connection broke.
       stream.abort();
-      // Claude says only at the end how much it wrote. Until then it is estimated on the high side, with room for the
-      // thinking we do not see, so that leaving early is no way around the monthly limit.
-      if (started && !isCounted) await count({ ...started, output_tokens: 2000 + Math.ceil(written / 2) }, false);
+      // Claude says only at the end how much it wrote. Until then the most it can be is counted, which is under a cent,
+      // so that leaving early is no way around the monthly limit.
+      if (started && !isCounted) await count({ ...started, output_tokens: MAX_TOKENS }, false);
     }
   }
 }
