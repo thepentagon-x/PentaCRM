@@ -125,7 +125,7 @@ export const TOPICS: Topic[] = [
         points: [
           'On the page of a lead, deal, contact or organization you can say "this lead" or "them".',
           'It sees only the records that you may see.',
-          'A chat is forgotten one hour after your last question.',
+          'A chat is forgotten one hour after its first question.',
         ],
         tip: 'The AI can be wrong. Check what matters on the record itself.',
       },

@@ -73,6 +73,35 @@ test('a draft goes into the message box, can be changed, and is sent by the pers
   expect(sent).toBe(0);
 });
 
+test('a WhatsApp draft is never sent by itself, with Enter or with a click', async ({ page }) => {
+  const get = async <T>(path: string) => (await (await page.request.get(`/api/v1${path}`)).json()) as T;
+  const { data } = await get<{ data: { lead: { id: string } }[] }>('/messages/conversations');
+  let id = '';
+  for (const { lead: person } of data)
+    if ((await get<{ mayWriteFreely: boolean }>(`/messages?leadId=${person.id}`)).mayWriteFreely) id = person.id;
+  expect(id, 'the demo records need someone who wrote within 24 hours').not.toBe('');
+  let sent = 0;
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/api/v1/messages')) sent++;
+  });
+  await page.goto(`/leads/${id}`);
+  await page.getByRole('tab', { name: 'Messages' }).click();
+  const box = page.getByLabel('Message', { exact: true });
+  await box.fill('Words that must not be sent');
+  await page.getByRole('button', { name: 'Draft with AI' }).click();
+  await page.getByLabel('What should it say?').fill('Offer a call');
+  await page.getByLabel('What should it say?').press('Enter');
+  await expect(box).toHaveValue(/thank you for your message/);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(box).toHaveValue('Words that must not be sent');
+  await page.getByRole('button', { name: 'Draft with AI' }).click();
+  await page.getByRole('button', { name: 'Write draft' }).click();
+  await expect(box).toHaveValue(/thank you for your message/);
+  await box.fill('Changed by a person');
+  await expect(box).toHaveValue('Changed by a person');
+  expect(sent).toBe(0);
+});
+
 test('summarises and judges a lead', async ({ page }, info) => {
   const id = await lead(page, { fullName: `Judge ${info.project.name}`, description: 'Please call me this week' });
   await page.goto(`/leads/${id}`);

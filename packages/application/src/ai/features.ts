@@ -91,26 +91,10 @@ export async function draftMessage(ctx: Ctx, input: z.output<typeof c.draftInput
   });
   return { text };
 }
-/** Only what the customer may know. Scores, stages, reasons and who works on it stay inside. */
-function customerFacts(facts: Awaited<ReturnType<typeof recordFacts>>) {
-  const inside = new Set([
-    'aiLabel',
-    'aiReason',
-    'stage',
-    'tags',
-    'lostReason',
-    'probability',
-    'assignedTo',
-    'otherFields',
-    'id',
-    'leads',
-    'deals',
-    'lead',
-    'source',
-    'campaign',
-  ]);
-  return Object.fromEntries(Object.entries(facts).filter(([key]) => !inside.has(key)));
-}
+/** Only what the customer may know. A list of what is allowed, so a new field stays inside until someone adds it here. */
+const FOR_CUSTOMERS = new Set(['name', 'company', 'jobTitle', 'enquiry', 'contact', 'organization']);
+const customerFacts = (facts: Awaited<ReturnType<typeof recordFacts>>) =>
+  Object.fromEntries(Object.entries(facts).filter(([key]) => FOR_CUSTOMERS.has(key)));
 
 // ───────────── Lead sorting ─────────────
 

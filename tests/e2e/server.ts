@@ -10,6 +10,8 @@ import { E2E_PASSWORD } from './people';
 const root = path.join(import.meta.dirname, '../..');
 const { db, url } = await createTestDb('e2e');
 await seedDemo(db, E2E_PASSWORD);
+// WhatsApp allows free text for 24 hours after a message, so the demo customers have just written.
+await db.message.updateMany({ where: { direction: 'INBOUND' }, data: { sentAt: new Date() } });
 await db.$disconnect();
 
 // Its own numbered Redis database, emptied first, so queues never mix with development.

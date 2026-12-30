@@ -3,7 +3,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import type * as c from '@pentacrm/contracts';
 import { conflict } from '@pentacrm/domain';
 import type { z } from 'zod';
-import { requireUser, type Ctx } from '../context';
+import { requireUser, settingsOf, type Ctx } from '../context';
 import { failWith, requireAi, streamClaude, textOf } from './claude';
 import { CHAT } from './prompts';
 import { TOOLS, TOOL_LIST, contextText, runTool, type Turn } from './tools';
@@ -12,17 +12,29 @@ import { TOOLS, TOOL_LIST, contextText, runTool, type Turn } from './tools';
 const MAX_ROUNDS = 8;
 /** About 80,000 tokens. Above 100,000 every request costs five times as much. */
 const MAX_CHARACTERS = 240_000;
-/** A chat is forgotten an hour after the last question. */
+/** A chat is forgotten an hour after its first question, so what was looked up cannot be used for longer. */
 const KEPT_SECONDS = 3600;
 
 type History = Anthropic.MessageParam[];
+interface Chat {
+  startedAt: number;
+  /** What the person and the AI might read when the chat started. */
+  access: string;
+  messages: History;
+}
 const contextOf = (ctx: Ctx, chatId: string) => `ai-chat:${requireUser(ctx)}:${chatId}`;
 
-async function load(ctx: Ctx, chatId: string): Promise<History> {
+async function accessOf(ctx: Ctx): Promise<string> {
+  const { aiReadsMessages } = await settingsOf(ctx.db);
+  return JSON.stringify([aiReadsMessages, ...[...ctx.actor.permissions].sort()]);
+}
+async function load(ctx: Ctx, chatId: string, access: string): Promise<Chat> {
   const kept = await ctx.cache?.get(`ai:chat:${chatId}`).catch(() => null);
   // Sealed for one person, so nobody else's chat can be opened with a known ID.
   try {
-    if (kept) return ctx.secrets.open<History>(kept, contextOf(ctx, chatId));
+    const chat = kept ? ctx.secrets.open<Chat>(kept, contextOf(ctx, chatId)) : null;
+    // Earlier lookups may hold what this person, or the AI, may no longer read.
+    if (chat?.access === access && chat.startedAt > Date.now() - KEPT_SECONDS * 1000) return chat;
   } catch {
     // Treated as missing.
   }
@@ -37,7 +49,10 @@ export async function* askChat(
 ): AsyncGenerator<c.ChatEvent> {
   await requireAi(ctx, 'chat');
   const chatId = input.chatId ?? crypto.randomUUID();
-  const history = input.chatId ? await load(ctx, input.chatId) : [];
+  const access = await accessOf(ctx);
+  const { startedAt, messages: history }: Chat = input.chatId
+    ? await load(ctx, input.chatId, access)
+    : { startedAt: Date.now(), access, messages: [] };
   const { text, timezone } = await contextText(ctx, input.page);
   // Only ever added to: Claude's own blocks have to come back unchanged, and the cache depends on it.
   history.push({
@@ -80,7 +95,7 @@ export async function* askChat(
     if (message.stop_reason !== 'tool_use') {
       const written = textOf(message);
       if (!written) throw failWith(ctx, 'EMPTY');
-      const sealed = ctx.secrets.seal(history, contextOf(ctx, chatId));
+      const sealed = ctx.secrets.seal({ startedAt, access, messages: history } satisfies Chat, contextOf(ctx, chatId));
       // Without Redis the answer still counts. Only the next question starts from nothing.
       await ctx.cache?.set(`ai:chat:${chatId}`, sealed, 'EX', KEPT_SECONDS).catch(() => undefined);
       yield {

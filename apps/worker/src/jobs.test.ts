@@ -1,4 +1,4 @@
-import { FileStore } from '@pentacrm/application';
+import { FileStore, createClaude } from '@pentacrm/application';
 import { SecretBox } from '@pentacrm/auth';
 import { createHttp } from '@pentacrm/connector-sdk';
 import { connectors } from '@pentacrm/connectors';
@@ -120,3 +120,22 @@ test('work that no queue holds any more is picked up, and nothing is done twice'
     await redis.quit();
   }
 });
+
+test('a new lead reaches the AI queue when sorting is on', async () => {
+  await t.db.workspace.updateMany({ data: { aiSortsNewLeads: true } });
+  const stage = await t.db.leadStage.findFirstOrThrow({ where: { isDefault: true } });
+  const lead = await t.db.lead.create({ data: { fullName: 'New', description: 'Price?', stageId: stage.id } });
+  await t.db.outboxEvent.create({ data: { type: 'lead.created', entityType: 'lead', entityId: lead.id } });
+  const asked = vi.fn(() => Promise.reject(new Error('No outside calls in tests')));
+  const redis = new Redis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6390', { maxRetriesPerRequest: null });
+  const claude = createClaude('sk-ant-test-key', asked);
+  const { stop } = await startJobs({ ...deps(), claude }, redis, pino({ level: 'silent' }), {
+    prefix: `test-${crypto.randomUUID()}`,
+  });
+  try {
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled(), 10_000);
+  } finally {
+    await stop();
+    await redis.quit();
+  }
+}, 20_000);

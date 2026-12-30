@@ -1,4 +1,5 @@
 import { askChat, sortNewLead } from '@pentacrm/application';
+import type * as c from '@pentacrm/contracts';
 import type { AiProposal, ChatEvent } from '@pentacrm/contracts';
 import { ALL_PERMISSIONS } from '@pentacrm/domain';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
@@ -121,6 +122,9 @@ describe('asking', () => {
     expect(claude.sent[1]?.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
     expect(claude.sent[1]?.messages.slice(0, 1)).toEqual(claude.sent[0]?.messages);
     expect(await chat(admin, { chatId, question: 'Two' })).toMatchObject({ status: 409 });
+    // What was looked up before must not outlive the switch that allowed it.
+    await admin('PATCH', '/ai/settings', { readsMessages: false });
+    expect(await chat(priya, { chatId, question: 'Three' })).toMatchObject({ status: 409 });
   });
 
   test('all lookups work on the demo records, for an admin and for a salesperson', async () => {
@@ -189,7 +193,8 @@ describe('asking', () => {
     await events.next();
     expect((await events.next()).value).toMatchObject({ type: 'text' });
     await events.return(undefined);
-    expect(await api.db.aiUsage.count()).toBe(1);
+    expect(await api.db.aiUsage.findMany()).toMatchObject([{ feature: 'chat', inputTokens: 1000 }]);
+    expect((await api.db.aiUsage.findFirstOrThrow()).outputTokens).toBeGreaterThan(1000);
   });
 });
 
@@ -508,14 +513,17 @@ describe('buttons on the pages', () => {
     expect(claude.sent).toHaveLength(0);
     claude.next(say('**Now:** new'), say('Hello, thanks for writing.'));
     expect((await priya('POST', '/ai/summary', { type: 'lead', id: mine.id })).body.text).toBe('**Now:** new');
-    await api.db.lead.update({ where: { id: mine.id }, data: { aiLabel: 'LOW', aiReason: 'A secret score' } });
+    await api.db.lead.update({
+      where: { id: mine.id },
+      data: { aiLabel: 'LOW', aiReason: 'A secret score', dealValue: 98765 },
+    });
     const before = await api.db.message.count();
     expect(
       (await priya('POST', '/ai/draft', { channel: 'whatsapp', leadId: mine.id, goal: 'Offer a call' })).body.text,
     ).toBe('Hello, thanks for writing.');
     const prompt = JSON.stringify(claude.sent[1]?.messages);
     expect(prompt).toContain('Offer a call');
-    expect(prompt).not.toContain('A secret score');
+    expect(prompt).not.toMatch(/A secret score|98765/);
     // A draft is only text for the message box.
     expect(await api.db.message.count()).toBe(before);
   });
@@ -606,6 +614,18 @@ describe('buttons on the pages', () => {
       { field: 'dealValue', value: 5000 },
     ]);
     expect((await api.db.lead.findUniqueOrThrow({ where: { id: lead.id } })).company).toBeNull();
+  });
+
+  test('saving one custom field leaves the others alone', async () => {
+    const lead = await leadOf('priya');
+    const all = (await priya('GET', '/lookups')).body.customFields as c.CustomField[];
+    const [one, two] = all.filter((f) => f.recordType === 'LEAD');
+    if (!one || !two) throw new Error('The demo records need two custom fields');
+    const valueFor = (f: c.CustomField) =>
+      f.type === 'NUMBER' ? 7 : f.type === 'BOOLEAN' ? true : (f.options[0] ?? 'Seven');
+    await priya('PATCH', `/leads/${lead.id}`, { customFields: { [one.key]: valueFor(one) } });
+    const { body } = await priya('PATCH', `/leads/${lead.id}`, { customFields: { [two.key]: valueFor(two) } });
+    expect(body.customFields).toMatchObject({ [one.key]: valueFor(one), [two.key]: valueFor(two) });
   });
 
   test('the briefing is made once a day for each person', async () => {

@@ -10,7 +10,13 @@ export function aiRoutes(app: App, deps: AppDeps): void {
   // For each person and all AI buttons together: a whole office shares one address, and every answer costs money.
   app.addHook('preHandler', async (request) => {
     if (request.routeOptions.config.asksAi && request.actor?.userId)
-      await limitAttempts(deps, `ai:${request.actor.userId}`, deps.config.RATE_LIMIT_AI, 60);
+      await limitAttempts(
+        deps,
+        `ai:${request.actor.userId}`,
+        deps.config.RATE_LIMIT_AI,
+        60,
+        'You asked the AI very often. Wait a minute and try again.',
+      );
   });
   const config = { asksAi: true };
 

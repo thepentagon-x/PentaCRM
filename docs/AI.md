@@ -29,7 +29,8 @@ Claude Haiku 5.5 answers questions, writes drafts and summaries, and prepares ch
   permission and the version again. The audit log and the timeline say that it came through the AI.
 - There is no tool to send, delete, merge, export, set consent, or change people, roles, settings and integrations.
 - Prompts are the same for everyone, so Anthropic can cache them. Names, dates and records go in the message.
-- A chat is kept encrypted in Redis for an hour. Only token counts and costs are stored, never questions or answers.
+- A chat is kept encrypted in Redis for an hour, and ends at once when the person's rights or the switch for messages
+  change. Only token counts and costs are stored, never questions or answers.
 
 ## When Claude does not work
 `problems.ts` holds every message. An admin reads what to do; others read that an admin has to act.

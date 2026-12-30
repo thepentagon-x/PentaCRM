@@ -177,14 +177,22 @@ export async function* streamClaude(ctx: Ctx, q: Question): AsyncGenerator<strin
       { signal: q.signal ? AbortSignal.any([q.signal, timeout]) : timeout },
     );
     let isCounted = false;
-    const count = async (usage: Anthropic.Usage | undefined, hasAnswered: boolean) => {
-      if (isCounted || !usage) return;
+    // Kept here, because the library forgets it when a request ends early.
+    let started: Anthropic.Usage | undefined;
+    let written = 0;
+    const count = async (usage: Anthropic.Usage, hasAnswered: boolean) => {
       isCounted = true;
       await countUsage(ctx, q.feature, usage, hasAnswered);
     };
     try {
-      for await (const event of stream)
-        if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') yield event.delta.text;
+      for await (const event of stream) {
+        if (event.type === 'message_start') started = event.message.usage;
+        if (event.type !== 'content_block_delta') continue;
+        if (event.delta.type === 'input_json_delta') written += event.delta.partial_json.length;
+        if (event.delta.type !== 'text_delta') continue;
+        written += event.delta.text.length;
+        yield event.delta.text;
+      }
       const message = await stream.finalMessage();
       await count(message.usage, true);
       return usable(ctx, message);
@@ -204,7 +212,9 @@ export async function* streamClaude(ctx: Ctx, q: Question): AsyncGenerator<strin
     } finally {
       // What was read and written is paid for, also when the person left or the connection broke.
       stream.abort();
-      await count(stream.currentMessage?.usage, false);
+      // Claude says only at the end how much it wrote. Until then it is estimated on the high side, with room for the
+      // thinking we do not see, so that leaving early is no way around the monthly limit.
+      if (started && !isCounted) await count({ ...started, output_tokens: 2000 + Math.ceil(written / 2) }, false);
     }
   }
 }
