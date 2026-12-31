@@ -149,13 +149,18 @@ export async function processWebhookEvent(deps: Deps, id: string, isLast: boolea
   } catch (error) {
     const known = error instanceof ProviderError || error instanceof DomainError;
     const final = isLast || (error instanceof ProviderError ? !error.canRetry : error instanceof DomainError);
-    await deps.db.webhookEvent.updateMany({
-      where: { id, status: 'PROCESSING' },
-      data: {
-        status: final ? 'FAILED' : 'RECEIVED',
-        // Our own wording. An unexpected error could quote what the person wrote.
-        error: known ? error.message : 'Something went wrong on our side',
-      },
+    // Our own wording. An unexpected error could quote what the person wrote.
+    const message = known ? error.message : 'Something went wrong on our side';
+    await deps.db.$transaction(async (tx) => {
+      const { count } = await tx.webhookEvent.updateMany({
+        where: { id, status: 'PROCESSING' },
+        data: { status: final ? 'FAILED' : 'RECEIVED', error: message },
+      });
+      if (final && count > 0)
+        await addAudit(tx, { ...deps, actor: SYSTEM_ACTOR }, 'error.event_not_processed', id, {
+          message,
+          connector: event.connectorKey,
+        });
     });
     if (!final || !known) throw error;
   }

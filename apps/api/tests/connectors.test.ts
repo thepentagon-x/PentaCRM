@@ -275,6 +275,11 @@ test('access is renewed before it expires, and a withdrawn one is reported', asy
   await expect(syncConnection(api.deps, id)).rejects.toThrow();
   const { body } = await priya('GET', '/connectors/gmail');
   expect(body.connection).toMatchObject({ status: 'ERROR', lastError: expect.stringMatching(/Connect again/) });
+  // The same problem again is not logged again.
+  await expect(syncConnection(api.deps, id)).rejects.toThrow();
+  expect(await api.db.auditLog.findMany({ where: { action: 'error.connection_failed', entityId: id } })).toMatchObject([
+    { changes: { connector: 'gmail', message: expect.stringMatching(/Connect again/) } },
+  ]);
   const check = await priya('POST', '/connectors/gmail/check');
   expect([check.status, check.body.error.code]).toEqual([502, 'UPSTREAM']);
   google.tokenStatus = 200;

@@ -59,7 +59,8 @@ export async function login(deps: Deps, input: { email: string; password: string
   const ok = await verifyPassword(user?.passwordHash, input.password);
   const ctx = (actor: Actor): Ctx => ({ ...deps, actor, ip: meta.ip, requestId: meta.requestId });
   if (!ok || user?.status !== 'ACTIVE') {
-    if (user) await addAudit(deps.db, ctx(SYSTEM_ACTOR), 'auth.login_failed', user.id);
+    // Without the address that was typed, which may be a mistyped password or belong to a stranger.
+    await addAudit(deps.db, ctx(SYSTEM_ACTOR), 'auth.login_failed', user?.id ?? null);
     throw refused();
   }
   return deps.db.$transaction(async (tx) => {
@@ -91,8 +92,17 @@ export async function actorForUser(deps: Deps, userId: string): Promise<Actor | 
   return user && { userId: user.id, name: user.name, permissions: asPermissions(user.role.permissions) };
 }
 
-export const logout = (deps: Deps, token: string) =>
-  deps.db.session.deleteMany({ where: { tokenHash: hashToken(token) } });
+export async function logout(deps: Deps, token: string, meta: Pick<SessionMeta, 'ip' | 'requestId'>): Promise<void> {
+  const tokenHash = hashToken(token);
+  await deps.db.$transaction(async (tx) => {
+    const session = await tx.session.findUnique({ where: { tokenHash }, include: { user: true } });
+    const { count } = await tx.session.deleteMany({ where: { tokenHash } });
+    if (!session || count === 0) return;
+    const { id, name } = session.user;
+    const actor: Actor = { userId: id, name, permissions: new Set() };
+    await addAudit(tx, { ...deps, ...meta, actor }, 'auth.logout', id);
+  });
+}
 
 export async function getMe(ctx: Ctx): Promise<c.Me> {
   const user = await ctx.db.user.findUniqueOrThrow({ where: { id: requireUser(ctx) }, include: { role: true } });

@@ -60,8 +60,22 @@ test('cleaning up removes old leftovers and nothing that is in use', async () =>
     ],
   });
 
+  const day = (days: number) => new Date(Date.now() - days * 86_400_000);
+  const entry = { action: 'lead.created', entityType: 'lead' };
+  await t.db.auditLog.createMany({
+    data: [
+      { ...entry, entityId: 'expired', createdAt: day(93) },
+      { ...entry, entityId: 'kept', createdAt: day(91) },
+    ],
+  });
+  await t.db.activity.create({
+    data: { type: 'note.created', summary: 'added a note', contactId: contact.id, occurredAt: old },
+  });
+
   await cleanUp(deps);
 
+  expect(await t.db.auditLog.findMany()).toMatchObject([{ entityId: 'kept' }]);
+  expect(await t.db.activity.count()).toBe(1);
   const left = await Promise.all([attached, unsent, orphan, waiting, fresh].map(files.exists));
   expect(left).toEqual([true, false, false, true, true]);
   expect(await t.db.outboxEvent.findMany()).toMatchObject([{ publishedAt: null }]);

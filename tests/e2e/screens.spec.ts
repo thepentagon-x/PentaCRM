@@ -97,3 +97,19 @@ for (const screen of SCREENS) {
     expect(overflow, 'sideways scrolling').toBeLessThanOrEqual(0);
   });
 }
+
+test('the audit log shows failed logins and can be narrowed down', async ({ page }) => {
+  // Failed on purpose, for an address that has no account.
+  await page.request.post('/api/v1/auth/login', {
+    headers: { 'x-pentacrm': '1' },
+    data: { email: 'nobody@pentacrm.example.com', password: 'not-the-password' },
+  });
+  await page.goto('/settings/audit');
+  await page.getByLabel('Kind').selectOption({ label: 'Logins and passwords' });
+  const failed = page.getByRole('row', { name: /Login failed/ }).first();
+  await expect(failed).toContainText('Not signed in');
+  await expect(failed).toContainText('Unknown account');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/audit-logins.png` });
+  await page.getByLabel('Kind').selectOption({ label: 'Tasks' });
+  await expect(page.getByRole('row', { name: /Login/ })).toHaveCount(0);
+});

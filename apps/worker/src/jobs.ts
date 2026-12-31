@@ -6,6 +6,7 @@ import {
   dueConversions,
   dueExecutions,
   processWebhookEvent,
+  recordError,
   runConversion,
   runExecution,
   runImport,
@@ -25,6 +26,7 @@ import {
 import { ProviderError } from '@pentacrm/connector-sdk';
 import { TRIGGERS } from '@pentacrm/contracts';
 import type { Prisma, Tx } from '@pentacrm/database';
+import { SYSTEM_ACTOR } from '@pentacrm/domain';
 import { Queue, UnrecoverableError, Worker, type ConnectionOptions, type Job, type JobsOptions } from 'bullmq';
 import type { Logger } from 'pino';
 
@@ -308,10 +310,29 @@ export async function startJobs(
       { ...options, concurrency: 2 },
     ),
   ];
+  // ponytail: each worker process remembers this for itself, so two of them can write the same problem twice an hour.
+  const recorded = new Map<string, number>();
+  /** Adds a job that was given up to the audit log. Problems with outside services are already there. */
+  function recordFailedJob(queueName: string, job: Job, error: Error): void {
+    if (job.attemptsMade < (job.opts.attempts ?? 1)) return;
+    if (error instanceof UnrecoverableError || (error instanceof ProviderError && queueName !== 'sync')) return;
+    const entityId = (job.data as Partial<EventJob> | undefined)?.entityId ?? null;
+    // Repeating work fails again every few seconds. Once an hour is enough.
+    const key = [queueName, job.name, entityId, error.name].join();
+    if (Date.now() - (recorded.get(key) ?? 0) < 3_600_000) return;
+    if (recorded.size > 1000) recorded.clear();
+    recorded.set(key, Date.now());
+    void recordError({ ...deps, actor: SYSTEM_ACTOR }, 'background_job_failed', entityId, {
+      message: error instanceof ProviderError ? error.message : 'Something went wrong on our side',
+      where: `${queueName}: ${job.name}`,
+      name: error.name,
+    });
+  }
   for (const worker of workers) {
     worker.on('failed', (job: Job | undefined, error) => {
       // The kind of error only: a database message can quote the values it was given.
       log.error({ queue: worker.name, job: job?.id, attempt: job?.attemptsMade, error: error.name }, 'job failed');
+      if (job) recordFailedJob(worker.name, job, error);
       if (worker.name === 'imports' && job && job.attemptsMade >= (job.opts.attempts ?? 1))
         void deps.db.importJob
           .updateMany({

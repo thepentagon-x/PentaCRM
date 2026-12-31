@@ -2,7 +2,15 @@
 import { LEAD_FIELDS, createLeadInput, type ImportJob as ImportJobOut, type ImportPreview } from '@pentacrm/contracts';
 import type * as c from '@pentacrm/contracts';
 import type { ImportJob } from '@pentacrm/database';
-import { DomainError, invalid, normalizeEmail, normalizePhone, notFound, requirePermission } from '@pentacrm/domain';
+import {
+  SYSTEM_ACTOR,
+  DomainError,
+  invalid,
+  normalizeEmail,
+  normalizePhone,
+  notFound,
+  requirePermission,
+} from '@pentacrm/domain';
 import { buffer } from 'node:stream/consumers';
 import type { z } from 'zod';
 import { actorForUser } from './auth';
@@ -215,9 +223,12 @@ export async function runImport(deps: Deps, id: string): Promise<void> {
   const job = await deps.db.importJob.findUnique({ where: { id } });
   if (!job || job.status === 'COMPLETED' || job.status === 'FAILED') return;
   const stop = async (message: string) => {
-    await deps.db.importJob.update({
-      where: { id },
-      data: { status: 'FAILED', finishedAt: new Date(), errors: [{ row: job.lastRow + 1, message }] },
+    await deps.db.$transaction(async (tx) => {
+      await tx.importJob.update({
+        where: { id },
+        data: { status: 'FAILED', finishedAt: new Date(), errors: [{ row: job.lastRow + 1, message }] },
+      });
+      await addAudit(tx, { ...deps, actor: SYSTEM_ACTOR }, 'error.import_failed', id, { message });
     });
     await deps.files.remove([job.storageKey]);
   };

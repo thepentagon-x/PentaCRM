@@ -6,7 +6,7 @@ import { buffer } from 'node:stream/consumers';
 import { actorForUser } from './auth';
 import { USABLE, connectionFailed, openConnection, type OpenConnection } from './connections';
 import { contactScope } from './access';
-import { addEvent, notify, ownScope, settingsOf, type Ctx, type Deps } from './context';
+import { addAudit, addEvent, notify, ownScope, settingsOf, type Ctx, type Deps } from './context';
 import { emailActivity } from './emails';
 import { createLeadIn } from './leads';
 import { storeEvents } from './webhooks';
@@ -276,14 +276,15 @@ export async function sendQueuedEmail(deps: Deps, messageId: string, attempt: nu
         where: { id: messageId, status: 'QUEUED' },
         data: { status: 'FAILED', error: reason },
       });
-      if (count > 0)
-        await notify(tx, system(deps), [thread.ownerId], {
-          type: 'email.failed',
-          title: 'An email could not be sent',
-          body: reason,
-          link: `/email/${thread.id}`,
-          dedupeKey: `email-failed:${messageId}`,
-        });
+      if (count === 0) return;
+      await addAudit(tx, system(deps), 'error.email_not_sent', messageId, { message: reason });
+      await notify(tx, system(deps), [thread.ownerId], {
+        type: 'email.failed',
+        title: 'An email could not be sent',
+        body: reason,
+        link: `/email/${thread.id}`,
+        dedupeKey: `email-failed:${messageId}`,
+      });
     });
   };
   const mailbox = await deps.db.connectorConnection.findFirst({

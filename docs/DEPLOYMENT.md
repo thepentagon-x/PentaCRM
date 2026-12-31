@@ -93,8 +93,8 @@ Failed jobs stay in Redis for a week. Conversions, imports, webhooks and automat
 ## What is removed by itself
 
 Every six hours the worker removes expired sessions, used-up links after 30 days, stored answers for repeated requests after
-a day, received webhooks and published events after 30 days, automation runs after 90 days, AI token counts after 400 days, and files that belong to nothing
-after a day. Leads, other records and the audit log are never removed.
+a day, received webhooks and published events after 30 days, automation runs after 90 days, audit log entries (logins, changes and errors) after 92 days, AI token counts after 400 days, and files that belong to nothing
+after a day. Leads, other records and their timelines are never removed.
 
 ## Settings
 

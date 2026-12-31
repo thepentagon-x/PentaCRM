@@ -13,7 +13,16 @@ import {
 } from '@pentacrm/connector-sdk';
 import type * as c from '@pentacrm/contracts';
 import type { ConnectorConnection, Prisma, Tx } from '@pentacrm/database';
-import { DomainError, can, conflict, forbidden, invalid, notFound, requirePermission } from '@pentacrm/domain';
+import {
+  DomainError,
+  SYSTEM_ACTOR,
+  can,
+  conflict,
+  forbidden,
+  invalid,
+  notFound,
+  requirePermission,
+} from '@pentacrm/domain';
 import { z } from 'zod';
 import { MAPPABLE } from './capture';
 import { addAudit, addEvent, isoOrNull, requireUser, type Ctx, type Deps } from './context';
@@ -377,9 +386,19 @@ export async function askService<T>(run: () => Promise<T>): Promise<T> {
 
 /** Records a failure on the connection. Its message is safe to show; anything unexpected gets a general one. */
 export async function connectionFailed(deps: Deps, id: string, error: unknown): Promise<void> {
-  await deps.db.connectorConnection.updateMany({
-    where: { id, status: { in: ['CONNECTED', 'SYNCING', 'ERROR'] } },
-    data: { status: 'ERROR', lastError: error instanceof ProviderError ? error.message : 'Something went wrong' },
+  const lastError = error instanceof ProviderError ? error.message : 'Something went wrong';
+  await deps.db.$transaction(async (tx) => {
+    const before = await tx.connectorConnection.findUnique({ where: { id } });
+    const { count } = await tx.connectorConnection.updateMany({
+      where: { id, status: { in: ['CONNECTED', 'SYNCING', 'ERROR'] } },
+      data: { status: 'ERROR', lastError },
+    });
+    // The hourly check finds the same problem again and again. The log needs it once.
+    if (count > 0 && !(before?.status === 'ERROR' && before.lastError === lastError))
+      await addAudit(tx, { ...deps, actor: SYSTEM_ACTOR }, 'error.connection_failed', id, {
+        message: lastError,
+        connector: before?.connectorKey ?? '',
+      });
   });
 }
 

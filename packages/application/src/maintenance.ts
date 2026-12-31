@@ -1,9 +1,9 @@
-/** Removes what is no longer needed. CRM records and the audit log are never touched. */
+/** Removes what is no longer needed. CRM records and their timelines are never touched. */
 import type { Deps } from './context';
 
 const DAY = 86_400_000;
 /** Days that each kind is kept. Listed in docs/DEPLOYMENT.md. */
-const KEEP = { files: 1, answers: 1, links: 30, events: 30, webhooks: 30, runs: 90, usage: 400 };
+const KEEP = { files: 1, answers: 1, links: 30, events: 30, webhooks: 30, runs: 90, log: 92, usage: 400 };
 
 export async function cleanUp(deps: Deps, now = new Date()): Promise<number> {
   const before = (days: number) => ({ lt: new Date(now.getTime() - days * DAY) });
@@ -19,6 +19,8 @@ export async function cleanUp(deps: Deps, now = new Date()): Promise<number> {
     }),
     db.webhookDelivery.deleteMany({ where: { createdAt: before(KEEP.runs) } }),
     db.automationExecution.deleteMany({ where: { finishedAt: before(KEEP.runs) } }),
+    // Three months at their longest.
+    db.auditLog.deleteMany({ where: { createdAt: before(KEEP.log) } }),
     db.aiUsage.deleteMany({ where: { createdAt: before(KEEP.usage) } }),
     // Files chosen for an email that was never written.
     db.attachment.deleteMany({

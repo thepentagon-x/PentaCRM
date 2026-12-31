@@ -149,7 +149,11 @@ async function setStatus(
     where: { id: message.id },
     data: { status, externalId: report.externalId, ...(status === 'FAILED' ? { error: report.error } : {}) },
   });
-  if (status !== 'FAILED' || message.status === 'FAILED' || !message.leadId) return;
+  if (status !== 'FAILED' || message.status === 'FAILED') return;
+  await addAudit(tx, ctx, 'error.message_not_delivered', message.id, {
+    message: report.error ?? 'No reason was given',
+  });
+  if (!message.leadId) return;
   const lead = await tx.lead.findUnique({ where: { id: message.leadId }, select: { fullName: true, ownerId: true } });
   await notify(tx, ctx, [lead?.ownerId], {
     type: 'message.failed',

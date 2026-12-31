@@ -86,6 +86,19 @@ export async function addAudit(
   });
 }
 
+/**
+ * Adds something that went wrong to the audit log. `message` must be our own wording: an unexpected error can quote
+ * what a person wrote. It never fails itself, so the first problem stays the one that is reported.
+ */
+export async function recordError(
+  ctx: Ctx,
+  kind: string,
+  entityId: string | null,
+  changes: { message: string } & Prisma.InputJsonObject,
+): Promise<void> {
+  await addAudit(ctx.db, ctx, `error.${kind}`, entityId, changes).catch(() => undefined);
+}
+
 /** Saved with the change; the worker publishes it to the queues. */
 export async function addEvent(
   tx: Tx,

@@ -1,7 +1,8 @@
-import { DomainError, type ErrorCode } from '@pentacrm/domain';
+import { recordError } from '@pentacrm/application';
+import { DomainError, SYSTEM_ACTOR, type ErrorCode } from '@pentacrm/domain';
 import type { FastifyError } from 'fastify';
 import { hasZodFastifySchemaValidationErrors, isResponseSerializationError } from 'fastify-type-provider-zod';
-import type { App } from './http';
+import type { App, AppDeps } from './http';
 
 const STATUS: Record<ErrorCode, number> = {
   VALIDATION: 400,
@@ -15,7 +16,7 @@ const STATUS: Record<ErrorCode, number> = {
 };
 
 /** Every failure has the same shape. Unexpected ones are logged, and the client gets only the request ID. */
-export function addErrorHandling(app: App): void {
+export function addErrorHandling(app: App, deps: AppDeps): void {
   app.setErrorHandler((error: FastifyError | DomainError, request, reply) => {
     const send = (status: number, code: string, message: string, details?: Record<string, unknown>) =>
       reply
@@ -24,6 +25,24 @@ export function addErrorHandling(app: App): void {
         .serializer(JSON.stringify)
         .send({ error: { code, message, ...(details ? { details } : {}), requestId: request.id } });
 
+    /** Not awaited: the answer must not wait for a database that may be the problem. */
+    const record = (message: string, reason: { name?: string; code?: string }) =>
+      void recordError(
+        { ...deps, actor: request.actor ?? SYSTEM_ACTOR, requestId: request.id, ip: request.ip },
+        'request_failed',
+        null,
+        {
+          message,
+          // The pattern of the address, without IDs or search text.
+          where: `${request.method} ${request.routeOptions.url ?? ''}`,
+          ...(reason.name ? { name: reason.name } : {}),
+          ...(reason.code ? { code: reason.code } : {}),
+        },
+      );
+
+    // Form mistakes and the like are part of normal use. Strangers who are refused could fill the log.
+    if (error instanceof DomainError && (error.code === 'UPSTREAM' || (error.code === 'FORBIDDEN' && request.actor)))
+      record(error.message, { code: error.code });
     if (error instanceof DomainError) return send(STATUS[error.code], error.code, error.message, error.details);
     if (hasZodFastifySchemaValidationErrors(error)) {
       const fields: Record<string, string> = {};
@@ -36,6 +55,7 @@ export function addErrorHandling(app: App): void {
       // Paths only: the values may be personal data.
       const paths = error.cause.issues.map((i) => i.path.join('.')).slice(0, 5);
       request.log.error({ paths, route: request.routeOptions.url }, 'response did not match its contract');
+      record('The answer did not have the expected shape', { name: 'ResponseSerializationError' });
       return send(500, 'INTERNAL', 'Something went wrong. Try again.');
     }
     const status = 'statusCode' in error ? (error.statusCode ?? 500) : 500;
@@ -54,6 +74,7 @@ export function addErrorHandling(app: App): void {
       },
       'unexpected error',
     );
+    record('Something went wrong on our side', { name: error.name, code: error.code });
     return send(500, 'INTERNAL', 'Something went wrong. Try again.');
   });
   app.setNotFoundHandler((request, reply) =>

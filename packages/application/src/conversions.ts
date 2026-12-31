@@ -11,6 +11,7 @@ import {
 import type * as c from '@pentacrm/contracts';
 import type { ConnectorConnection, ConversionEvent, Prisma } from '@pentacrm/database';
 import {
+  SYSTEM_ACTOR,
   can,
   conflict,
   consentProblem,
@@ -128,7 +129,12 @@ async function save(deps: Deps, row: ConversionEvent, data: Update, log: LogEntr
       where: { id: row.id, status: row.status, attemptCount: row.attemptCount },
       data,
     });
-    if (count > 0) await tx.conversionUploadLog.create({ data: { ...log, conversionId: row.id } });
+    if (count === 0) return;
+    await tx.conversionUploadLog.create({ data: { ...log, conversionId: row.id } });
+    if (data.status === 'FAILED' || data.status === 'REQUIRES_ATTENTION')
+      await addAudit(tx, { ...deps, actor: SYSTEM_ACTOR }, 'error.conversion_not_sent', row.id, {
+        message: log.error ?? log.outcome,
+      });
   });
 }
 
