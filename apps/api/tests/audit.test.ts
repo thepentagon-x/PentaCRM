@@ -37,6 +37,45 @@ test('notes, comments, calls, files and views are logged without what they say',
   expect(JSON.stringify(await api.db.auditLog.findMany())).not.toContain('ecret words');
 });
 
+test('an edit is logged with what really changed, and with values only where they are not personal', async () => {
+  const lead = (await admin('POST', '/leads', { fullName: 'Olga Prior', phone: '+12025550111', dealValue: 500 })).body;
+  const edit = (body: object) => admin('PATCH', `/leads/${lead.id}`, body);
+  expect((await edit({ fullName: 'Olga Prior', phone: '+12025550122', dealValue: 750.5 })).status).toBe(200);
+  expect((await edit({ expectedCloseDate: '2027-02-01', description: 'Knows Olga' })).status).toBe(200);
+  // The same again changes nothing.
+  expect((await edit({ expectedCloseDate: '2027-02-01', dealValue: 750.5 })).status).toBe(200);
+  expect(await entries('lead.updated')).toEqual([
+    {
+      entityId: lead.id,
+      changes: { fields: ['phone', 'dealValue'], values: { dealValue: { from: 500, to: 750.5 } } },
+    },
+    {
+      entityId: lead.id,
+      changes: {
+        fields: ['expectedCloseDate', 'description'],
+        values: { expectedCloseDate: { from: null, to: '2027-02-01' } },
+      },
+    },
+  ]);
+
+  const task = (await admin('POST', '/tasks', { title: 'Call Olga', priority: 'LOW' })).body;
+  await admin('PATCH', `/tasks/${task.id}`, { title: 'Call Olga', priority: 'HIGH' });
+  expect(await entries('task.updated')).toEqual([
+    { entityId: task.id, changes: { fields: ['priority'], values: { priority: { from: 'LOW', to: 'HIGH' } } } },
+  ]);
+  const deal = (await admin('POST', '/deals', { name: 'Olga deal', value: 10 })).body;
+  await admin('PATCH', `/deals/${deal.id}`, { name: 'Olga big deal', value: 20 });
+  expect(await entries('deal.updated')).toEqual([
+    { entityId: deal.id, changes: { fields: ['name', 'value'], values: { value: { from: 10, to: 20 } } } },
+  ]);
+  const contact = (await admin('POST', '/contacts', { fullName: 'Olga Prior' })).body;
+  await admin('PATCH', `/contacts/${contact.id}`, { email: 'olga@example.org', jobTitle: 'Buyer' });
+  expect(await entries('contact.updated')).toEqual([
+    { entityId: contact.id, changes: { fields: ['email', 'jobTitle'] } },
+  ]);
+  expect(JSON.stringify(await api.db.auditLog.findMany())).not.toMatch(/olga|202555/i);
+});
+
 test('errors are logged with who and where, and never with what the error quotes', async () => {
   const failing = vi
     .spyOn(api.deps.db.savedView, 'findMany')

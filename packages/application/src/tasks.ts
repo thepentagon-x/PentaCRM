@@ -4,11 +4,11 @@ import { can, forbidden, notFound, requirePermission } from '@pentacrm/domain';
 import type { z } from 'zod';
 import { assertParent } from './access';
 import {
+  difference,
   addActivity,
   addAudit,
   addEvent,
   assertActiveUser,
-  changedFields,
   iso,
   isoOrNull,
   notify,
@@ -182,7 +182,8 @@ export async function updateTask(ctx: Ctx, id: string, input: z.output<typeof c.
         leadId: task.leadId,
         dealId: task.dealId,
       });
-    await addAudit(tx, ctx, 'task.updated', id, { fields: changedFields(input) });
+    const logged = difference(task, updated, input);
+    if (logged) await addAudit(tx, ctx, 'task.updated', id, logged);
     if (reassigned)
       await notify(tx, ctx, [input.assigneeId], {
         type: 'task.assigned',

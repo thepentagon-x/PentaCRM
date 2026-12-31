@@ -2,10 +2,11 @@
 import type { AuditEntry, Paged } from '@pentacrm/contracts';
 import { Badge, EmptyState, Section, Select } from '@pentacrm/ui';
 import { useSearchParams } from 'next/navigation';
+import { z } from 'zod';
 import { DataTable } from '@/components/data-table';
 import { useApi, useLookups } from '@/hooks/use-api';
 import { useListState } from '@/hooks/use-list-state';
-import { dateTime, titleCase } from '@/lib/format';
+import { date, dateTime, number, titleCase } from '@/lib/format';
 import { SettingsHeading } from './layout';
 
 const KINDS = {
@@ -41,19 +42,40 @@ function details({ entityType, changes }: AuditEntry, nameOf: (id: string) => st
       .join(' · ');
   const [from, to] = [text(changes.from), text(changes.to)];
   if (from || to) return `${from ? nameOf(from) : 'Nobody'} → ${to ? nameOf(to) : 'Nobody'}`;
-  if (Array.isArray(changes.fields)) return changes.fields.map((f) => fieldName(String(f))).join(', ') || '–';
+  if (Array.isArray(changes.fields)) {
+    const values = fieldValues.catch({}).parse(changes.values);
+    const lines = changes.fields.map(String).map((key) => {
+      const change = values[key];
+      const show = (value: string | number | null) => shown(key, value, nameOf);
+      return change ? `${fieldName(key)}: ${show(change.from)} → ${show(change.to)}` : fieldName(key);
+    });
+    return lines.join('\n') || '–';
+  }
   if (text(changes.via)) return `By ${text(changes.via)}`;
   return text(changes.name) ?? (Object.keys(changes).map(fieldName).join(', ') || '–');
 }
-/** "dealValue" becomes "Deal value". */
-const fieldName = (key: string) => titleCase(key.replace(/([a-z])([A-Z])/g, '$1 $2'));
+const value = z.union([z.string(), z.number(), z.null()]);
+const fieldValues = z.record(z.string(), z.object({ from: value, to: value }));
+
+/** "dealValue" becomes "Deal value", and "sourceId" becomes "Source". */
+const fieldName = (key: string) => titleCase(key.replace(/Id$/, '').replace(/([a-z])([A-Z])/g, '$1 $2'));
+function shown(key: string, given: string | number | null, nameOf: (id: string) => string): string {
+  if (given === null) return 'empty';
+  if (typeof given === 'number') return number(given);
+  if (key.endsWith('Id')) return nameOf(given);
+  if (key.endsWith('At')) return dateTime(given);
+  if (key === 'expectedCloseDate') return date(given);
+  return key === 'currency' ? given : titleCase(given);
+}
 
 export function AuditPage() {
   const state = useListState('');
   const actorId = useSearchParams().get('actorId') ?? '';
   const entityType = useSearchParams().get('entityType') ?? '';
-  const { users } = useLookups();
-  const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? (/^[0-9a-f-]{36}$/.test(id) ? 'Someone' : id);
+  const { users, sources, campaigns } = useLookups();
+  const nameOf = (id: string) =>
+    [...users, ...sources, ...campaigns].find((x) => x.id === id)?.name ??
+    (/^[0-9a-f-]{36}$/.test(id) ? 'Unknown' : id);
   const { data, error, refetch } = useApi<Paged<AuditEntry>>('/audit', { actorId, entityType, page: state.page });
   return (
     <>
@@ -129,7 +151,7 @@ export function AuditPage() {
             {
               key: 'changes',
               label: 'Details',
-              cell: (a) => <span className="block min-w-60 break-words whitespace-normal">{details(a, nameOf)}</span>,
+              cell: (a) => <span className="block min-w-60 break-words whitespace-pre-line">{details(a, nameOf)}</span>,
             },
           ]}
           paging={data && { ...data, onPage: state.setPage }}

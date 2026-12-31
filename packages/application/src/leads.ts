@@ -19,6 +19,7 @@ import {
 } from '@pentacrm/domain';
 import type { z } from 'zod';
 import {
+  difference,
   addActivity,
   addAudit,
   addEvent,
@@ -437,7 +438,7 @@ export async function updateLeadIn(tx: Tx, ctx: Ctx, id: string, input: UpdateLe
   // A new date deserves a new reminder.
   if (fields.followUpAt !== undefined && data.followUpAt?.valueOf() !== lead.followUpAt?.valueOf())
     data.followUpRemindedAt = null;
-  await tx.lead.update({ where: { id }, data: { ...data, version: { increment: 1 } } });
+  const saved = await tx.lead.update({ where: { id }, data: { ...data, version: { increment: 1 } } });
   if (tags) await syncTags(tx, id, tags);
   await saveCustomValues(tx, 'LEAD', { leadId: id }, customFields, false);
 
@@ -449,7 +450,8 @@ export async function updateLeadIn(tx: Tx, ctx: Ctx, id: string, input: UpdateLe
   });
   if (changed.length > 0) {
     await addActivity(tx, ctx, { type: 'lead.updated', summary: 'updated the details', leadId: id });
-    await addAudit(tx, ctx, 'lead.updated', id, { fields: changed });
+    const logged = difference(lead, saved, { email, phone, tags, customFields, ...fields });
+    if (logged) await addAudit(tx, ctx, 'lead.updated', id, logged);
     await addEvent(tx, ctx, 'lead.updated', 'lead', id, { fields: changed });
   }
   if (ownerId !== undefined && ownerId !== lead.ownerId) await assignLeadIn(tx, ctx, id, ownerId);

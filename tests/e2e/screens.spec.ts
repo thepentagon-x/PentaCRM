@@ -112,4 +112,19 @@ test('the audit log shows failed logins and can be narrowed down', async ({ page
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/audit-logins.png` });
   await page.getByLabel('Kind').selectOption({ label: 'Tasks' });
   await expect(page.getByRole('row', { name: /Login/ })).toHaveCount(0);
+
+  const headers = { 'x-pentacrm': '1' };
+  const data = { fullName: 'Audit Values', dealValue: 1500, allowDuplicate: true };
+  const lead = (await (await page.request.post('/api/v1/leads', { headers, data })).json()) as { id: string };
+  await page.request.patch(`/api/v1/leads/${lead.id}`, {
+    headers,
+    data: { fullName: 'Audit Value', dealValue: 2500, expectedCloseDate: '2030-02-01' },
+  });
+  await page.getByLabel('Kind').selectOption({ label: 'Leads' });
+  const edited = page.getByRole('row', { name: /Lead updated/ }).first();
+  await expect(edited).toContainText('Deal value: 1,500 → 2,500');
+  await expect(edited).toContainText('Expected close date: empty → Feb 1, 2030');
+  await expect(edited).toContainText('Full name');
+  await expect(edited).not.toContainText('Audit Value');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/audit-values.png` });
 });

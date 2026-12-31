@@ -4,6 +4,7 @@ import { conflict, invalid, normalizeEmail, normalizePhone, notFound, requirePer
 import type { z } from 'zod';
 import { assertParent, contactScope } from './access';
 import {
+  difference,
   addActivity,
   addAudit,
   addEvent,
@@ -190,7 +191,7 @@ export async function updateDeal(ctx: Ctx, id: string, input: z.output<typeof c.
     const reassigned = ownerId !== undefined && ownerId !== deal.ownerId;
     if (reassigned) requirePermission(ctx.actor, 'records.assign');
     const owner = reassigned && ownerId ? await assertActiveUser(tx, ownerId) : null;
-    await tx.deal.update({
+    const saved = await tx.deal.update({
       where: { id },
       data: {
         ...fields,
@@ -203,7 +204,8 @@ export async function updateDeal(ctx: Ctx, id: string, input: z.output<typeof c.
     const changed = changedFields({ ...fields, customFields });
     if (changed.length > 0) {
       await addActivity(tx, ctx, { type: 'deal.updated', summary: 'updated the details', dealId: id });
-      await addAudit(tx, ctx, 'deal.updated', id, { fields: changed });
+      const logged = difference(deal, saved, { ...fields, customFields });
+      if (logged) await addAudit(tx, ctx, 'deal.updated', id, logged);
       await addEvent(tx, ctx, 'deal.updated', 'deal', id, { fields: changed });
     }
     if (reassigned) {
