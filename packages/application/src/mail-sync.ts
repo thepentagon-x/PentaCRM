@@ -293,7 +293,7 @@ export async function sendQueuedEmail(deps: Deps, messageId: string, attempt: nu
   const mailbox = authorId ? await mailboxOf(deps.db, authorId, thread.connectionId) : null;
   if (!actor || !mailbox) return fail('The mailbox is no longer connected');
   // Never from another address than the one it was written for, such as when sharing stopped meanwhile.
-  if (mailbox.accountLabel && mailbox.accountLabel !== email.fromAddress)
+  if (mailbox.accountLabel !== email.fromAddress)
     return fail(`${email.fromAddress} can no longer be used. Write the email again to send it from your own mailbox.`);
 
   const earlier = await deps.db.emailMessage.findMany({

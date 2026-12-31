@@ -171,6 +171,8 @@ export async function mailboxOf(tx: Tx, userId: string, conversationIn?: string 
     where: {
       connectorKey: 'gmail',
       status: { in: ['CONNECTED', 'SYNCING', 'DEMO'] },
+      // Without a confirmed address nobody can tell whose mailbox it is.
+      accountLabel: { not: null },
       OR: [{ userId }, { isShared: true, user: { status: 'ACTIVE' } }],
     },
   });

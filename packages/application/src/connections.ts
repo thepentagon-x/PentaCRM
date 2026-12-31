@@ -296,7 +296,8 @@ export async function finishConnecting(
           status: problem ? 'ERROR' : 'CONNECTED',
           lastError: problem,
           lastHealthCheckAt: new Date(),
-          accountLabel: account,
+          // Null when the service did not say. The address of an earlier account must not stay.
+          accountLabel: account ?? null,
           authExpiresAt: tokens.expiresAt ?? null,
           secretsEncrypted: sealSecrets(ctx, row.id, secrets),
           // Unless it is surely the same mailbox, it starts from the beginning and is not shared.
@@ -477,7 +478,7 @@ export async function shareMailbox(ctx: Ctx, key: string, isShared: boolean): Pr
   const { connector, row } = await ownConnection(ctx, key);
   if (connector.scope !== 'user' || !connector.capabilities.includes('email'))
     throw invalid('Only a mailbox can be shared');
-  if (isShared && !USABLE.some((s) => s === row.status)) throw conflict('Connect it first');
+  if (isShared && !(row.accountLabel && USABLE.some((s) => s === row.status))) throw conflict('Connect it first');
   await ctx.db.$transaction(async (tx) => {
     // The database allows one. Two people sharing at once wait for each other here.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`shared:${key}`}, 0))`;

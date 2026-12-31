@@ -12,6 +12,7 @@ const google = {
   calls: [] as { path: string; form: URLSearchParams; auth: string | null; body: string }[],
   tokenStatus: 200,
   sendStatus: 200,
+  profileStatus: 200,
   history: [] as string[],
   recent: [] as string[],
   mail: {} as Record<string, object>,
@@ -56,6 +57,8 @@ const fakeGoogle: typeof fetch = async (input, init) => {
   if (path === 'oauth2.googleapis.com/revoke') return Response.json({});
   if (path.endsWith('/messages/send'))
     return Response.json({ id: 'sent-1', threadId: 't-sent' }, { status: google.sendStatus });
+  if (path.endsWith('/profile') && google.profileStatus !== 200)
+    return Response.json({}, { status: google.profileStatus });
   if (path.endsWith('/profile')) return Response.json({ emailAddress: 'priya@gmail.example', historyId: '5' });
   if (path.endsWith('/history')) {
     const added = google.history.splice(0).map((id) => ({ message: { id } }));
@@ -86,6 +89,7 @@ beforeEach(() => {
   google.calls.length = 0;
   google.tokenStatus = 200;
   google.sendStatus = 200;
+  google.profileStatus = 200;
 });
 afterAll(() => api.stop());
 
@@ -402,6 +406,17 @@ test('a shared mailbox: colleagues answer in it by name, and its other mail stay
   await api.db.connectorConnection.update({ where: { id }, data: { accountLabel: 'someone-else@example.org' } });
   await callback(admin, { state: await connect(admin), code: 'c' });
   expect((await admin('GET', '/connectors/gmail')).body.connection.isShared).toBe(false);
+
+  // Google lets someone in but does not say who: the old address is forgotten, and nothing is sent or shared.
+  google.profileStatus = 403;
+  await callback(admin, { state: await connect(admin), code: 'c' });
+  expect(await api.db.connectorConnection.findFirst({ where: row })).toMatchObject({ accountLabel: null });
+  await api.db.connectorConnection.updateMany({ where: row, data: { status: 'CONNECTED' } });
+  expect((await share(admin, true)).status).toBe(409);
+  const unknown = { to: ['client@example.org'], subject: 'Whose?', body: 'Text', send: true };
+  expect((await admin('POST', '/emails', unknown)).status).toBe(400);
+  google.profileStatus = 200;
+  expect((await admin('POST', '/connectors/gmail/check')).status).toBe(204);
   const log = await api.db.auditLog.findMany({ where: { entityId: id, action: { contains: 'shared' } } });
   expect(new Set(log.map((l) => l.action))).toEqual(new Set(['connector.shared', 'connector.unshared']));
 });
