@@ -28,8 +28,9 @@ main() {
   fi
   result=$(checks "$new")
   [ "$result" != running ] || { echo "Waiting for the checks of ${new:0:7}"; exit 0; }
+  # Not marked as failed: the checks can be repeated on GitHub.
+  [ "$result" = success ] || { echo "Not deployed: the checks of ${new:0:7} ended with: $result"; exit 0; }
   trap 'echo "$new" >"$state/failed"; echo "Not deployed: ${new:0:7}" >&2' ERR
-  [ "$result" = success ] || { echo "The checks of ${new:0:7} ended with: $result" >&2; false; }
   [ "$(df --output=avail -BG . | tail -1 | tr -dc 0-9)" -ge 10 ] || { echo "Less than 10 GB of disk is free" >&2; false; }
 
   # Refuses when files were changed on the server. Changes belong on GitHub.
