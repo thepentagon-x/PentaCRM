@@ -33,7 +33,6 @@ jobs:
       - run: pnpm test:e2e
   production:
     runs-on: ubuntu-latest
-    permissions: { contents: read, packages: write }
     steps:
       - uses: actions/checkout@v6
       - run: |
@@ -65,11 +64,27 @@ jobs:
           curl -sS -o /dev/null -H 'X-Forwarded-For: 203.0.113.9' -H 'x-pentacrm: 1' -H 'content-type: application/json' \
             -d '{"email":"nobody@example.com","password":"not a password"}' http://127.0.0.1:8480/api/v1/auth/login
           behind exec -T postgres psql -U pentacrm -Atc 'SELECT ip FROM "AuditLog" ORDER BY "createdAt" DESC LIMIT 1' | grep -x 203.0.113.9
-      # A server downloads these instead of building them. It waits until every check of the version has passed.
-      - name: Store the images
+      - name: Hand the tested images to the next job
         if: github.event_name == 'push'
+        run: docker save pentacrm-web pentacrm-api pentacrm-worker pentacrm-tools | gzip -1 > images.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with: { name: images, path: images.tar.gz, retention-days: 1, compression-level: 0 }
+
+  # A server downloads these images instead of building them. Only this job may write packages, and it runs no project code.
+  publish:
+    needs: [check, production]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions: { packages: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: images }
+      - env:
+          TOKEN: ${{ github.token }}
         run: |
-          echo '${{ github.token }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
+          docker load -i images.tar.gz
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           for part in web api worker tools; do
             image="ghcr.io/${GITHUB_REPOSITORY,,}:$part-$GITHUB_SHA"
             docker tag "pentacrm-$part:latest" "$image"
