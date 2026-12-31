@@ -1,0 +1,10 @@
+[Unit]
+Description=Put the newest PentaCRM online
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+ExecStart=/bin/bash /var/www/pentacrm/infrastructure/server/deploy.sh
+TimeoutStartSec=45min

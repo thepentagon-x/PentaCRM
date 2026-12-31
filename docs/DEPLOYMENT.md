@@ -27,6 +27,32 @@ To try it on your own computer, use `SITE_ADDRESS=localhost`, `HTTPS_PORT=8443`,
 For a domain name, Nginx gets a certificate from Let's Encrypt and renews it. By starting it you accept their terms. It needs
 port 80 open from the internet. `crm logs proxy` says what is wrong if the page does not open within a minute.
 
+## On a server with other sites
+
+When another web server already holds ports 80 and 443, that one keeps the certificate and passes requests on.
+`compose.behind.yml` then opens one port, reachable only from the server itself, and limits the memory.
+
+1. Set `HTTP_PORT` in `.env.production` to a free port, such as 8480, one replica of each, and a `BACKUP_DIR` elsewhere.
+2. Give the other web server a site like this. Never let it serve the project folder itself, which holds the secrets.
+
+   ```nginx
+   location / {
+     proxy_pass http://127.0.0.1:8480;
+     proxy_set_header Host $host;
+     # Replaces what the visitor claims. Behind Cloudflare, restore the address with the realip module first.
+     proxy_set_header X-Forwarded-For $remote_addr;
+     proxy_read_timeout 300s;
+   }
+   ```
+
+3. Clone the repository, write `.env.production`, and run `infrastructure/server/deploy.sh now`.
+
+**Automatic updates.** Copy `pentacrm-deploy.service` and `pentacrm-deploy.timer` from `infrastructure/server` to
+`/etc/systemd/system`, adjust the user and folder, and run `systemctl enable --now pentacrm-deploy.timer`. Every two
+minutes the server looks at `master`. A new version goes online when its checks on GitHub have passed, after a backup.
+If one fails, the old version keeps running where it can and the next one is tried. `journalctl -u pentacrm-deploy` tells
+why. The server only reads from GitHub: do not change files on it, or updates stop with a message.
+
 ## Updating
 
 ```sh

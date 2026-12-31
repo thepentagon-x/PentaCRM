@@ -1,0 +1,20 @@
+# Added to compose.prod.yml on a server where another web server already holds ports 80 and 443. That one has the
+# certificate and passes requests on. See "On a server with other sites" in docs/DEPLOYMENT.md.
+x-build: &build { args: { TURBO_CONCURRENCY: 1 } }
+services:
+  proxy:
+    environment:
+      FRONT_SUBNET: ${FRONT_SUBNET:-172.30.77.0/24}
+    # From this server only. Without the address, Docker would open the port to the internet.
+    ports: !override ['127.0.0.1:${HTTP_PORT:-8480}:80']
+    volumes: ['../nginx/behind.conf.template:/etc/nginx/templates/default.conf.template:ro']
+    entrypoint: ['/docker-entrypoint.sh']
+    command: ['nginx', '-g', 'daemon off;']
+    mem_limit: 256m
+  # Limits, so that a fault here cannot take the memory of the other sites.
+  web: { build: *build, mem_limit: 1g }
+  api: { build: *build, mem_limit: 1g }
+  worker: { build: *build, mem_limit: 1g }
+  migrate: { build: *build }
+  postgres: { mem_limit: 1g }
+  redis: { mem_limit: 512m }

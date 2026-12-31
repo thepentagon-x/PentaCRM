@@ -6,6 +6,9 @@ RUN npm install -g pnpm@12.15.0
 WORKDIR /repo
 
 FROM base AS build
+# How many tasks are built at once. Fewer leave room for other sites on the same server.
+ARG TURBO_CONCURRENCY=10
+ENV TURBO_CONCURRENCY=$TURBO_CONCURRENCY
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm fetch --store-dir /pnpm/store
 COPY . .
