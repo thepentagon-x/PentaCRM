@@ -110,17 +110,42 @@ test('a refused request is logged for people who are signed in, and form mistake
   expect(body.data[0]).toMatchObject({ actor: { name: 'Priya Nair' }, changes: { where: 'GET /api/v1/audit' } });
 });
 
-test('someone who may not see every record sees which fields changed, but not their values', async () => {
+test('someone who may not see every record sees which fields changed, but nothing about the records', async () => {
   const lead = (await admin('POST', '/leads', { fullName: 'Hidden Lead', dealValue: 100 })).body;
-  await admin('PATCH', `/leads/${lead.id}`, { dealValue: 200 });
+  const deal = (await admin('POST', '/deals', { name: 'Hidden Deal', value: 100 })).body;
+  const ownerId = await api.userId('lena');
+  await admin('PATCH', `/leads/${lead.id}`, { dealValue: 200, ownerId });
+  await admin('PATCH', `/deals/${deal.id}`, { value: 200, ownerId });
+  const stage = await api.db.leadStage.findFirstOrThrow({ where: { name: 'Contacted' } });
+  expect((await admin('POST', `/leads/${lead.id}/stage`, { stageId: stage.id })).status).toBe(200);
+  await api.db.auditLog.create({
+    data: { action: 'lead.ai_sorted', entityType: 'lead', entityId: lead.id, changes: { label: 'HOT', via: 'AI' } },
+  });
   const role = await admin('POST', '/roles', { name: 'Auditor', permissions: ['audit.view'] });
   await admin('PATCH', `/users/${await api.userId('tom')}`, { roleId: role.body.id });
-  const changesFor = async (who: Client) => {
-    const { body } = await who('GET', '/audit?entityType=lead');
-    return body.data.find(
-      (a: { entityId: string; action: string }) => a.entityId === lead.id && a.action === 'lead.updated',
-    ).changes;
+
+  const seenBy = async (who: Client, type: string, id: string) => {
+    const { body } = await who('GET', `/audit?entityType=${type}`);
+    const rows = body.data as { entityId: string; action: string; changes: object }[];
+    return Object.fromEntries(rows.filter((a) => a.entityId === id).map((a) => [a.action, a.changes]));
   };
-  expect(await changesFor(await api.as('tom'))).toEqual({ fields: ['dealValue'] });
-  expect(await changesFor(admin)).toEqual({ fields: ['dealValue'], values: { dealValue: { from: 100, to: 200 } } });
+  const tom = await api.as('tom');
+  expect(await seenBy(tom, 'lead', lead.id)).toEqual({
+    'lead.created': {},
+    'lead.updated': { fields: ['dealValue'] },
+    'lead.assigned': {},
+    'lead.stage_changed': {},
+    'lead.ai_sorted': { via: 'AI' },
+  });
+  expect(await seenBy(tom, 'deal', deal.id)).toEqual({
+    'deal.created': {},
+    'deal.updated': { fields: ['value'] },
+    'deal.assigned': {},
+  });
+  expect(await seenBy(admin, 'lead', lead.id)).toMatchObject({
+    'lead.updated': { values: { dealValue: { from: 100, to: 200 } } },
+    'lead.assigned': { to: ownerId },
+    'lead.stage_changed': { from: 'New', to: 'Contacted' },
+    'lead.ai_sorted': { label: 'HOT' },
+  });
 });
