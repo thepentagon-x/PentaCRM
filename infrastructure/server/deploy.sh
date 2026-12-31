@@ -35,13 +35,7 @@ main() {
   # Refuses when files were changed on the server. Changes belong on GitHub.
   git merge -q --ff-only origin/master
   # Fetched first, while the old version keeps running.
-  for part in web api worker tools; do
-    image="ghcr.io/${repo,,}:$part-$new"
-    sudo docker pull -q "$image"
-    sudo docker tag "$image" "pentacrm-$part:latest"
-    # Without this second name, the clean-up below can remove the image once a newer one replaces it.
-    sudo docker rmi "$image" >/dev/null
-  done
+  curl -fsSL --retry 3 "https://github.com/$repo/releases/download/images/images-$new.tar.gz" | sudo docker load -q
   if [ -n "$(crm ps -q backup)" ]; then crm exec -T backup sh /backup.sh now; fi
   crm up -d --no-build --wait --wait-timeout 300
   port=$(sed -n 's/^HTTP_PORT=//p' .env.production)
