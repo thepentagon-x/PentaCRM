@@ -49,6 +49,8 @@ services:
     volumes:
       - ../nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ../nginx/again.js:/etc/nginx/again.js:ro
+      - ../nginx/services.conf:/etc/nginx/services.conf:ro
+      - ../nginx/service.conf:/etc/nginx/service.conf:ro
       - ../nginx/site.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ../nginx/certificate.sh:/certificate.sh:ro
       - certificates:/var/lib/certificates
