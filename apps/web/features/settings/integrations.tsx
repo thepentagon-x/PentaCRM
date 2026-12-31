@@ -233,6 +233,14 @@ export function ConnectorPage({ connectorKey }: { connectorKey: string }) {
               </span>
             </span>
           </label>
+          <p className="border-t px-4 py-3 text-[13px] text-muted">
+            Someone who writes for the first time has no lead yet, so only you see their email. To let the team see it,
+            turn on “Create leads from incoming email” in{' '}
+            <Link href="/settings/general" className="link">
+              General settings
+            </Link>
+            .
+          </p>
         </Section>
       )}
       {c.webhookUrl && (

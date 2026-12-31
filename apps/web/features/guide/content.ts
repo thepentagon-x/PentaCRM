@@ -655,7 +655,7 @@ export const TOPICS: Topic[] = [
           'Everyone can then send from that address with their own login. The customer sees the name of the person who wrote.',
           'The team sees email that belongs to a lead or deal they can open. Other mail in it stays with the person who connected it, also a conversation that began before the lead existed.',
           'Read and unread are the same for everyone. Drafts stay with their writer.',
-          'Someone new who writes to it becomes a lead with nobody assigned, if the workspace allows leads from email.',
+          'Turn on **Create leads from incoming email** in **Settings**, **General**. Someone new who writes then becomes a lead with nobody assigned, and the team sees it. While that is off, only the person who connected the mailbox sees their email.',
           'Only one mailbox can be shared. Whoever connected their own mailbox sends new email from that one.',
         ],
         permission: 'connectors.manage',
@@ -866,7 +866,7 @@ export const TOPICS: Topic[] = [
       {
         id: 'leads-from-email',
         title: 'Create leads from incoming email',
-        text: 'When someone new writes to a connected mailbox, they are added as a lead, assigned to the owner of that mailbox. Automatic replies and people who are already a lead are left out.',
+        text: 'When someone new writes to a connected mailbox, they are added as a lead, assigned to the owner of that mailbox, or to nobody if the team shares it. Automatic replies and people who are already a lead are left out.',
         permission: 'settings.manage',
       },
     ],
