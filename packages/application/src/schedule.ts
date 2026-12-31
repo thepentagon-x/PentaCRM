@@ -4,7 +4,7 @@ import * as c from '@pentacrm/contracts';
 import { DomainError, SYSTEM_ACTOR, addDays, dayIn, invalid } from '@pentacrm/domain';
 import { CronExpressionParser } from 'cron-parser';
 import { actorForUser } from './auth';
-import { notify, requireUser, settingsOf, type Ctx, type Deps } from './context';
+import { addAudit, notify, requireUser, settingsOf, type Ctx, type Deps } from './context';
 import { getReport } from './insights';
 
 export const nextTick = (cron: string, tz: string, after: Date): Date =>
@@ -34,15 +34,22 @@ export async function listReportSchedules(ctx: Ctx): Promise<ReportSchedule[]> {
 
 export async function setReportSchedule(ctx: Ctx, report: ReportKey, frequency: ReportFrequency | null) {
   const userId = requireUser(ctx);
-  if (!frequency) return void (await ctx.db.reportSchedule.deleteMany({ where: { userId, report } }));
+  if (!frequency)
+    return ctx.db.$transaction(async (tx) => {
+      const { count } = await tx.reportSchedule.deleteMany({ where: { userId, report } });
+      if (count > 0) await addAudit(tx, ctx, 'report.schedule_removed', null, { report });
+    });
   // Refuses a report this person may not open.
   await getReport(ctx, report, { range: 'today' });
   const { timezone } = await settingsOf(ctx.db);
   const data = { frequency, nextRunAt: nextTick(EVERY[frequency], timezone, new Date()) };
-  await ctx.db.reportSchedule.upsert({
-    where: { userId_report: { userId, report } },
-    create: { userId, report, ...data },
-    update: data,
+  await ctx.db.$transaction(async (tx) => {
+    await tx.reportSchedule.upsert({
+      where: { userId_report: { userId, report } },
+      create: { userId, report, ...data },
+      update: data,
+    });
+    await addAudit(tx, ctx, 'report.scheduled', null, { report, frequency });
   });
 }
 

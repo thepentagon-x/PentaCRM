@@ -37,7 +37,7 @@ export function authRoutes(app: App, deps: AppDeps): void {
   );
   app.post('/auth/logout', { schema: schema('Sign out') }, async (request, reply) => {
     const token = request.cookies[cookie.name];
-    if (token) await s.logout(deps, token);
+    if (token) await s.logout(deps, token, { ip: request.ip, requestId: request.id });
     return reply.clearCookie(cookie.name, cookie.options).send({ ok: true as const });
   });
   app.post(

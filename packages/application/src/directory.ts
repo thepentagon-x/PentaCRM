@@ -4,17 +4,7 @@ import type { Prisma, Tx } from '@pentacrm/database';
 import { invalid, normalizeEmail, normalizePhone, notFound, requirePermission } from '@pentacrm/domain';
 import type { z } from 'zod';
 import { assertParent, contactScope } from './access';
-import {
-  addActivity,
-  addAudit,
-  changedFields,
-  iso,
-  isoOrNull,
-  ownScope,
-  pageArgs,
-  settingsOf,
-  type Ctx,
-} from './context';
+import { difference, addActivity, addAudit, iso, isoOrNull, ownScope, pageArgs, settingsOf, type Ctx } from './context';
 import { customInclude, customOut, saveCustomValues } from './custom-fields';
 import { contactFilter, like, orderBy, organizationFilter } from './filters';
 import { contactInclude, contactOut, dealListInclude, dealOut, leadListInclude, leadOut } from './mappers';
@@ -106,10 +96,15 @@ export async function updateContact(ctx: Ctx, id: string, input: z.output<typeof
     const { customFields, ...fields } = input;
     await assertParent(tx, ctx, { contactId: id });
     await assertParent(tx, ctx, { organizationId: input.organizationId }, { optional: true });
-    await tx.contact.update({ where: { id }, data: { ...fields, ...(await contactIdentity(tx, input)) } });
+    const before = await tx.contact.findUniqueOrThrow({ where: { id } });
+    const after = await tx.contact.update({
+      where: { id },
+      data: { ...fields, ...(await contactIdentity(tx, input)) },
+    });
     await saveCustomValues(tx, 'CONTACT', { contactId: id }, customFields, false);
     await addActivity(tx, ctx, { type: 'contact.updated', summary: 'updated the details', contactId: id });
-    await addAudit(tx, ctx, 'contact.updated', id, { fields: changedFields(input) });
+    const logged = difference(before, after, input);
+    if (logged) await addAudit(tx, ctx, 'contact.updated', id, logged);
   });
   return getContact(ctx, id);
 }
@@ -224,6 +219,7 @@ export async function saveOrganization(
   const saved = await ctx.db.$transaction(async (tx) => {
     const { customFields, ...fields } = input;
     if (id) await assertParent(tx, ctx, { organizationId: id });
+    const before = id ? await tx.organization.findUniqueOrThrow({ where: { id } }) : {};
     const row = id
       ? await tx.organization.update({ where: { id }, data: fields })
       : await tx.organization.create({ data: { ...fields, name: fields.name ?? '' } });
@@ -233,9 +229,8 @@ export async function saveOrganization(
       summary: id ? 'updated the details' : 'added this organization',
       organizationId: row.id,
     });
-    await addAudit(tx, ctx, id ? 'organization.updated' : 'organization.created', row.id, {
-      fields: changedFields(input),
-    });
+    const logged = difference(before, row, input);
+    if (logged) await addAudit(tx, ctx, id ? 'organization.updated' : 'organization.created', row.id, logged);
     return row.id;
   });
   return getOrganization(ctx, saved);

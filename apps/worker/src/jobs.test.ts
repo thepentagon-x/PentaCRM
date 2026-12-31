@@ -79,6 +79,32 @@ test('a requested import runs in the background', async () => {
   }
 });
 
+test('a job that is given up is in the audit log once, however often it fails', async () => {
+  const redis = new Redis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6390', { maxRetriesPerRequest: null });
+  const prefix = `test-${crypto.randomUUID()}`;
+  const { stop, queues } = await startJobs(deps(), redis, pino({ level: 'silent' }), { prefix });
+  try {
+    const queue = queues.find((q) => q.name === 'imports');
+    // Not an ID, so the database refuses it, and its message quotes the value.
+    const job = { type: 'import.again', entityId: 'jane@example.org' };
+    for (let i = 0; i < 2; i++) await queue?.add('import.again', job, { attempts: 1 });
+    await vi.waitFor(async () => expect(await queue?.getFailedCount()).toBe(2), { timeout: 10_000, interval: 100 });
+    const where = {
+      action: 'error.background_job_failed',
+      changes: { path: ['where'], equals: 'imports: import.again' },
+    };
+    await vi.waitFor(async () => expect(await t.db.auditLog.count({ where })).toBe(1));
+    const { changes } = await t.db.auditLog.findFirstOrThrow({ where });
+    expect(changes).toMatchObject({ message: 'Something went wrong on our side' });
+    expect(JSON.stringify(changes)).not.toContain('jane');
+  } finally {
+    await stop();
+    const keys = await redis.keys(`${prefix}:*`);
+    if (keys.length > 0) await redis.del(...keys);
+    await redis.quit();
+  }
+});
+
 test('work that no queue holds any more is picked up, and nothing is done twice', async () => {
   await t.db.outboxEvent.updateMany({ data: { publishedAt: new Date() } });
   const old = new Date(Date.now() - 3_600_000);

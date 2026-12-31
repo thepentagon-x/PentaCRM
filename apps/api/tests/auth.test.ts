@@ -50,7 +50,8 @@ test('a wrong password and an unknown address get the same answer', async () => 
   expect(wrong.status).toBe(401);
   expect(unknown.status).toBe(401);
   expect(unknown.body.error.message).toBe(wrong.body.error.message);
-  const audit = await api.db.auditLog.findFirst({ where: { action: 'auth.login_failed' } });
+  const audit = await api.db.auditLog.findMany({ where: { action: 'auth.login_failed' } });
+  expect(audit.map((a) => a.entityId).sort()).toEqual([await api.userId('tom'), null]);
   expect(JSON.stringify(audit)).not.toContain('@');
 });
 
@@ -87,6 +88,12 @@ test('signing out ends the session', async () => {
   const lena = await api.as('lena');
   expect((await lena('POST', '/auth/logout')).status).toBe(200);
   expect((await lena('GET', '/auth/me')).status).toBe(401);
+  // Nobody is signed in any more, so the second time there is nothing to log.
+  await lena('POST', '/auth/logout');
+  const id = await api.userId('lena');
+  expect(await api.db.auditLog.findMany({ where: { action: 'auth.logout' } })).toMatchObject([
+    { actorId: id, entityId: id },
+  ]);
 });
 
 test('a password reset works once, ends other sessions and says nothing about unknown addresses', async () => {

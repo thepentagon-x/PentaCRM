@@ -241,6 +241,7 @@ export async function startQueuedCall(deps: Deps, id: string): Promise<void> {
         data: { status: 'FAILED', summary: reason },
       });
       if (failed.count === 0) return;
+      await addAudit(tx, ctx, 'error.call_not_started', id, { message: reason });
       await notify(tx, ctx, [call.userId], {
         type: 'call.failed',
         title: 'Your call could not be started',

@@ -86,6 +86,19 @@ export async function addAudit(
   });
 }
 
+/**
+ * Adds something that went wrong to the audit log. `message` must be our own wording: an unexpected error can quote
+ * what a person wrote. It never fails itself, so the first problem stays the one that is reported.
+ */
+export async function recordError(
+  ctx: Ctx,
+  kind: string,
+  entityId: string | null,
+  changes: { message: string } & Prisma.InputJsonObject,
+): Promise<void> {
+  await addAudit(ctx.db, ctx, `error.${kind}`, entityId, changes).catch(() => undefined);
+}
+
 /** Saved with the change; the worker publishes it to the queues. */
 export async function addEvent(
   tx: Tx,
@@ -150,6 +163,56 @@ export const changedFields = (patch: object) =>
   Object.entries(patch)
     .filter(([, v]) => v !== undefined)
     .map(([k]) => k);
+
+/**
+ * Fields whose old and new values go into the audit log. None may say who a customer is or hold text that somebody
+ * typed freely about them: the log outlives a deleted record, and every other field is logged by name only.
+ */
+const LOGGED_VALUES = new Set([
+  'dealValue',
+  'value',
+  'currency',
+  'probability',
+  'expectedCloseDate',
+  'enquiredAt',
+  'followUpAt',
+  'dueAt',
+  'remindBeforeMin',
+  'status',
+  'priority',
+  'sourceId',
+  'campaignId',
+  'assigneeId',
+  'adUserDataConsent',
+  'adPersonalizationConsent',
+]);
+const plain = (key: string, value: unknown): string | number | null =>
+  value instanceof Date
+    ? key === 'expectedCloseDate'
+      ? iso(value).slice(0, 10)
+      : iso(value)
+    : value === null || value === undefined
+      ? null
+      : typeof value === 'number'
+        ? value
+        : typeof value === 'object'
+          ? // An amount from the database.
+            Number(value)
+          : String(value);
+
+/** What an edit really changed, for the audit log: the row before and after, and what was asked. Null for nothing. */
+export function difference(before: object, after: object, asked: object): Prisma.InputJsonObject | null {
+  const [old, now] = [new Map(Object.entries(before)), new Map(Object.entries(after))];
+  // Tags and custom fields are not in the row, so they count as changed.
+  const fields = changedFields(asked).filter(
+    (key) => !now.has(key) || plain(key, old.get(key)) !== plain(key, now.get(key)),
+  );
+  if (fields.length === 0) return null;
+  const values = fields
+    .filter((key) => LOGGED_VALUES.has(key))
+    .map((key) => [key, { from: plain(key, old.get(key)), to: plain(key, now.get(key)) }]);
+  return { fields, ...(values.length > 0 ? { values: Object.fromEntries(values) } : {}) };
+}
 
 export const pageArgs = (q: { page: number; pageSize: number }) => ({
   skip: (q.page - 1) * q.pageSize,

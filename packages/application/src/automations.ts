@@ -5,7 +5,16 @@
 import { ProviderError } from '@pentacrm/connector-sdk';
 import * as c from '@pentacrm/contracts';
 import type { Automation, AutomationExecution, Prisma, Tx } from '@pentacrm/database';
-import { DomainError, can, conflict, invalid, notFound, requirePermission, type Actor } from '@pentacrm/domain';
+import {
+  SYSTEM_ACTOR,
+  DomainError,
+  can,
+  conflict,
+  invalid,
+  notFound,
+  requirePermission,
+  type Actor,
+} from '@pentacrm/domain';
 import { z } from 'zod';
 import { actorForUser } from './auth';
 import { addActivity, addAudit, iso, isoOrNull, notify, pageArgs, settingsOf, type Ctx, type Deps } from './context';
@@ -353,7 +362,14 @@ export async function runExecution(deps: Deps, id: string, post: PostPublic = po
     const save = (tx: Tx, data: Prisma.AutomationExecutionUpdateManyMutationInput) =>
       tx.automationExecution.updateMany({ where: { id, status: 'RUNNING', currentStep }, data });
     const finish = (status: 'SUCCEEDED' | 'SKIPPED' | 'FAILED', error: string | null = null, list = log) =>
-      save(deps.db, { status, error, log: list, finishedAt: new Date(), resumeAt: null });
+      deps.db.$transaction(async (tx) => {
+        const { count } = await save(tx, { status, error, log: list, finishedAt: new Date(), resumeAt: null });
+        if (status === 'FAILED' && count > 0)
+          await addAudit(tx, { ...deps, actor: SYSTEM_ACTOR }, 'error.automation_failed', id, {
+            message: error ?? 'No reason was given',
+            automation: automation.name,
+          });
+      });
 
     if (!step) return void (await finish('SUCCEEDED'));
     if (!automation.isEnabled) return void (await finish('SKIPPED', 'The automation was turned off'));

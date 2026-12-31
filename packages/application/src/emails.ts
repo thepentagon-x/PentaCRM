@@ -268,6 +268,7 @@ export async function deleteDraft(ctx: Ctx, id: string): Promise<void> {
     await tx.emailMessage.delete({ where: { id } });
     if ((await tx.emailMessage.count({ where: { threadId: message.threadId } })) === 0)
       await tx.emailThread.delete({ where: { id: message.threadId } });
+    await addAudit(tx, ctx, 'email.draft_deleted', id);
   });
 }
 

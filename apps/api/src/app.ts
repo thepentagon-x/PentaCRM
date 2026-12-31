@@ -52,7 +52,7 @@ export async function buildApp(deps: AppDeps): Promise<App> {
   }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
-  addErrorHandling(app);
+  addErrorHandling(app, deps);
 
   /** The process is up. Used to decide on restarts, so it checks nothing else. */
   app.get('/health/live', { logLevel: 'silent' }, async () => ({ status: 'ok' }));

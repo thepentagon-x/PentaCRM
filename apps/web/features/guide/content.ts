@@ -1021,12 +1021,12 @@ export const TOPICS: Topic[] = [
     id: 'audit',
     title: 'Audit log',
     group: 'Setting up',
-    intro: 'A record of important changes that nobody can edit here.',
+    intro: 'A record of logins, changes and errors that nobody can edit.',
     articles: [
       {
         id: 'read-audit',
         title: 'See who changed what',
-        text: 'Each line says when, who, what and on which record. Choose a person to narrow it down.',
+        text: 'Each line says when, who, what and on which record. Choose a kind or a person to narrow it down. For example, **Logins and passwords** also shows failed logins, and **Errors** shows what went wrong. Amounts, dates, statuses and people are shown before and after the change. Names, email addresses, phone numbers and notes are not copied into the log, so there it only says which field changed. Entries are removed by themselves after three months. The timeline of a lead, deal or contact stays.',
         permission: 'audit.view',
         open: { href: '/settings/audit', label: 'Open the audit log' },
       },

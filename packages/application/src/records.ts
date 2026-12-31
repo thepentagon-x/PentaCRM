@@ -5,7 +5,18 @@ import { can, forbidden, invalid, notFound, requirePermission } from '@pentacrm/
 import type { Readable } from 'node:stream';
 import type { z } from 'zod';
 import { assertParent, contactScope, type Parent } from './access';
-import { addActivity, addAudit, iso, notify, ownScope, pageArgs, requireUser, toDate, type Ctx } from './context';
+import {
+  addActivity,
+  addAudit,
+  changedFields,
+  iso,
+  notify,
+  ownScope,
+  pageArgs,
+  requireUser,
+  toDate,
+  type Ctx,
+} from './context';
 import { visibleNotes } from './mappers';
 
 const person = { select: { id: true, name: true } } as const;
@@ -143,6 +154,7 @@ export async function createNote(ctx: Ctx, input: z.output<typeof c.noteInput>):
       isPrivate: input.isPrivate,
       ...parentOf(input),
     });
+    await addAudit(tx, ctx, 'note.created', note.id);
     return noteOut(ctx, note);
   });
 }
@@ -161,6 +173,7 @@ export async function updateNote(ctx: Ctx, id: string, input: z.output<typeof c.
   const note = await ctx.db.$transaction(async (tx) => {
     const isPrivate = input.isPrivate ?? before.isPrivate;
     await requote(tx, 'note.created', id, isPrivate ? null : (input.body ?? before.body), isPrivate);
+    await addAudit(tx, ctx, 'note.updated', id, { fields: changedFields(input) });
     return tx.note.update({ where: { id }, data: input, include: { author: person } });
   });
   return noteOut(ctx, note);
@@ -170,6 +183,7 @@ export async function deleteNote(ctx: Ctx, id: string): Promise<void> {
   await ctx.db.$transaction(async (tx) => {
     await requote(tx, 'note.created', id, null, note.isPrivate);
     await tx.note.delete({ where: { id } });
+    await addAudit(tx, ctx, 'note.deleted', id);
   });
 }
 
@@ -216,6 +230,7 @@ export async function createComment(ctx: Ctx, input: z.output<typeof c.commentIn
       refId: comment.id,
       ...parent,
     });
+    await addAudit(tx, ctx, 'comment.created', comment.id);
     // The notification does not quote the comment: the person may not have access to the record.
     await notify(
       tx,
@@ -239,6 +254,7 @@ export async function deleteComment(ctx: Ctx, id: string): Promise<void> {
   await ctx.db.$transaction(async (tx) => {
     await requote(tx, 'comment.created', id, null);
     await tx.comment.delete({ where: { id } });
+    await addAudit(tx, ctx, 'comment.deleted', id);
   });
 }
 
@@ -291,6 +307,7 @@ export async function logCall(ctx: Ctx, input: z.output<typeof c.callInput>): Pr
       },
     });
     await addActivity(tx, ctx, { type: 'call.logged', summary: 'logged a call', detail: input.summary, ...parent });
+    await addAudit(tx, ctx, 'call.logged', call.id);
     return { id: call.id };
   });
 }
@@ -361,6 +378,7 @@ export async function addAttachment(
           detail: fileName,
           ...parentOf(parent),
         });
+      await addAudit(tx, ctx, 'attachment.added', row.id);
       return attachmentOut(row);
     });
   } catch (error) {

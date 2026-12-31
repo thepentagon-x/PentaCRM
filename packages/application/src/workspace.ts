@@ -149,7 +149,11 @@ export async function listViews(ctx: Ctx, recordType?: c.RecordType): Promise<c.
 export async function createView(ctx: Ctx, input: z.output<typeof c.savedViewInput>): Promise<c.SavedView> {
   const ownerId = requireUser(ctx);
   if (input.isShared) requirePermission(ctx.actor, 'views.share');
-  return viewOut(ctx, await ctx.db.savedView.create({ data: { ...input, ownerId }, include: viewInclude }));
+  return ctx.db.$transaction(async (tx) => {
+    const view = await tx.savedView.create({ data: { ...input, ownerId }, include: viewInclude });
+    await addAudit(tx, ctx, 'view.created', view.id);
+    return viewOut(ctx, view);
+  });
 }
 async function ownView(ctx: Ctx, id: string) {
   const view = await ctx.db.savedView.findFirst({
@@ -161,11 +165,17 @@ async function ownView(ctx: Ctx, id: string) {
 export async function updateView(ctx: Ctx, id: string, input: z.output<typeof c.savedViewPatch>): Promise<c.SavedView> {
   await ownView(ctx, id);
   if (input.isShared) requirePermission(ctx.actor, 'views.share');
-  return viewOut(ctx, await ctx.db.savedView.update({ where: { id }, data: input, include: viewInclude }));
+  return ctx.db.$transaction(async (tx) => {
+    await addAudit(tx, ctx, 'view.updated', id, { fields: changedFields(input) });
+    return viewOut(ctx, await tx.savedView.update({ where: { id }, data: input, include: viewInclude }));
+  });
 }
 export async function deleteView(ctx: Ctx, id: string): Promise<void> {
   await ownView(ctx, id);
-  await ctx.db.savedView.delete({ where: { id } });
+  await ctx.db.$transaction(async (tx) => {
+    await tx.savedView.delete({ where: { id } });
+    await addAudit(tx, ctx, 'view.deleted', id);
+  });
 }
 
 // ───────────── Notifications and audit ─────────────
