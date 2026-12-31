@@ -1,7 +1,8 @@
 'use client';
-import { Check, Minus } from 'lucide-react';
+import { Check, Eye, EyeOff, Minus } from 'lucide-react';
 import { Checkbox as RadixCheckbox, Switch as RadixSwitch } from 'radix-ui';
-import { cloneElement, useId, type ComponentProps, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, useId, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
+import { Button } from './button';
 import { cn } from './cn';
 
 const control =
@@ -10,6 +11,31 @@ const control =
 export const Input = ({ className, ...props }: ComponentProps<'input'>) => (
   <input className={cn(control, 'h-8', className)} {...props} />
 );
+/** Hides what is typed until the person presses the eye. */
+export function PasswordInput({ className, ...props }: Omit<ComponentProps<'input'>, 'type'>) {
+  const [isShown, setShown] = useState(false);
+  return (
+    <div className="relative">
+      <Input
+        // Without spelling help, which could send a visible password to a service of the browser.
+        spellCheck={false}
+        autoCapitalize="none"
+        {...props}
+        type={isShown ? 'text' : 'password'}
+        className={cn('pr-9', className)}
+      />
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="absolute top-0.5 right-0.5"
+        aria-label={isShown ? 'Hide password' : 'Show password'}
+        onClick={() => setShown(!isShown)}
+      >
+        {isShown ? <EyeOff /> : <Eye />}
+      </Button>
+    </div>
+  );
+}
 export const Textarea = ({ className, ...props }: ComponentProps<'textarea'>) => (
   <textarea className={cn(control, 'min-h-20 py-1.5', className)} {...props} />
 );

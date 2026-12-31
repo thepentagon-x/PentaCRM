@@ -12,6 +12,20 @@ test.describe('signed out', () => {
     await page.getByRole('main').getByRole('link', { name: 'Log in' }).click();
     await expect(page).toHaveURL(/\/login$/);
   });
+
+  test('a typed password can be shown and hidden again', async ({ page }) => {
+    await page.goto('/login');
+    const password = page.getByLabel('Password', { exact: true });
+    await password.fill('not my password');
+    await expect(password).toHaveAttribute('type', 'password');
+    await page.getByRole('button', { name: 'Show password' }).click();
+    await expect(password).toHaveAttribute('type', 'text');
+    await expect(password).toHaveValue('not my password');
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/password.png` });
+    await page.getByRole('button', { name: 'Hide password' }).click();
+    await expect(password).toHaveAttribute('type', 'password');
+    await expect(page).toHaveURL(/\/login$/);
+  });
 });
 
 test('the home page takes someone who is signed in to the CRM', async ({ page }) => {

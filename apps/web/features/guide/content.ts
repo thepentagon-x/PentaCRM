@@ -821,7 +821,7 @@ export const TOPICS: Topic[] = [
       {
         id: 'change-password',
         title: 'Change your password',
-        text: 'Use at least 12 characters. Other devices are logged out.',
+        text: 'Use at least 12 characters. Other devices are logged out. Press the eye beside a password to see what you typed, and again to hide it.',
       },
     ],
   },

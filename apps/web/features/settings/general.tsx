@@ -1,6 +1,6 @@
 'use client';
 import type { WorkspaceSettings } from '@pentacrm/contracts';
-import { Button, ErrorState, Field, Input, Section, Select, SkeletonRows, Switch } from '@pentacrm/ui';
+import { Button, ErrorState, Field, Input, PasswordInput, Section, Select, SkeletonRows, Switch } from '@pentacrm/ui';
 import { useState } from 'react';
 import { useAction, useApi, useMe } from '@/hooks/use-api';
 import { useScrollToHash } from '@/hooks/use-scroll-to-hash';
@@ -160,8 +160,7 @@ export function ProfilePage() {
           }}
         >
           <Field label="Current password">
-            <Input
-              type="password"
+            <PasswordInput
               autoComplete="current-password"
               required
               value={currentPassword}
@@ -169,8 +168,7 @@ export function ProfilePage() {
             />
           </Field>
           <Field label="New password" hint="At least 12 characters" error={fieldErrors(change.error).newPassword}>
-            <Input
-              type="password"
+            <PasswordInput
               autoComplete="new-password"
               minLength={12}
               required
