@@ -17,7 +17,7 @@
 - [x] Phase 11: clean install from the README, first start from the deployment guide, every check, dependency audit
 - [x] Notion-like look, colors and dark mode for each person, search for settings and help, user guide, service logos
 - [x] Nginx instead of Caddy as the proxy, with automatic certificates
-- [x] New logo and tab icon, a start animation, a home page and a 404 page
+- [x] New logo and tab icon, a start animation, a home page and a 404 page (company "g" logo since 2026-12-31)
 - [x] Website forms API: one address that turns the submissions of any form into leads, and lists what arrived
 - [x] CI runs on GitHub, including the job that starts the production stack
 - [x] AI assistant: questions, summaries, drafts, lead labels, suggested details, daily plan, changes after a confirmation,

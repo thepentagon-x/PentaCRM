@@ -29,7 +29,7 @@ test('an unknown address says so and leads back', async ({ page }) => {
   await expect(page).toHaveURL(/\/dashboard/);
 });
 
-test('the logo turns while the CRM starts, and a failure can be tried again', async ({ page }) => {
+test('the logo shows while the CRM starts, and a failure can be tried again', async ({ page }) => {
   let answer: 'wait' | 'fail' | 'work' = 'wait';
   let release = () => {};
   const waiting = new Promise<void>((resolve) => (release = resolve));

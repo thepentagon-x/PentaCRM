@@ -31,7 +31,7 @@ export function Home({ isSignedIn, mode }: { isSignedIn: boolean; mode: Appearan
       <header className="on-brand">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
           <span className="flex items-center gap-2.5 text-base font-semibold">
-            <Logo className="w-8" outline={3} /> PentaCRM
+            <Logo className="h-10" outline={12} /> PentaCRM
           </span>
           <Link href={enter.href} className="rounded-md px-3 py-2 font-medium hover:bg-white/10">
             {enter.label}
@@ -54,10 +54,10 @@ export function Home({ isSignedIn, mode }: { isSignedIn: boolean; mode: Appearan
               </div>
               {!isSignedIn && <p className="mt-4 text-white/70">No account yet? Ask your admin to invite you.</p>}
             </div>
-            <div className="meet @container relative mx-auto w-full max-w-xl">
-              <Logo className="w-full" />
-              <Bowl title="Customers" items={['Website forms', 'Ads', 'WhatsApp', 'Calls and email']} side="left" />
-              <Bowl title="Your team" items={['Gets assigned', 'Follows up', 'Closes the deal']} side="right" />
+            <div className="meet mx-auto flex justify-center gap-[clamp(0.75rem,3vw,2rem)]">
+              <Beside title="Customers" items={['Website forms', 'Ads', 'WhatsApp', 'Calls and email']} side="left" />
+              <Logo className="h-[clamp(11rem,58vw,29rem)] shrink-0" />
+              <Beside title="Your team" items={['Gets assigned', 'Follows up', 'Closes the deal']} side="right" />
             </div>
           </div>
         </section>
@@ -98,17 +98,17 @@ export function Home({ isSignedIn, mode }: { isSignedIn: boolean; mode: Appearan
       </main>
       <footer className="border-t">
         <div className="mx-auto flex max-w-6xl items-center gap-2.5 px-6 py-6 text-muted">
-          <Logo className="w-6 text-ink" outline={3} /> PentaCRM
+          <Logo className="h-8" outline={18} /> PentaCRM
         </div>
       </footer>
     </>
   );
 }
 
-/** Words inside one of the two curves of the logo. */
-const Bowl = ({ title, items, side }: { title: string; items: string[]; side: 'left' | 'right' }) => (
+/** Words on either side of the logo: above its arm on the left, beside its leg on the right. */
+const Beside = ({ title, items, side }: { title: string; items: string[]; side: 'left' | 'right' }) => (
   <div
-    className={`absolute text-[clamp(11px,2.7cqw,15px)] leading-[1.45] ${side === 'left' ? 'top-[41%] left-[9%]' : 'top-[31%] right-[7%] text-right'}`}
+    className={`text-[clamp(11px,3.1vw,17px)] leading-relaxed whitespace-nowrap ${side === 'left' ? 'self-start pt-[12%] text-right' : 'self-end pb-[8%]'}`}
   >
     <p className="font-semibold">{title}</p>
     <ul className="text-white/75">

@@ -7,11 +7,9 @@ export const metadata: Metadata = { title: 'Page not found' };
 export default function NotFound() {
   return (
     <main className="on-brand grid min-h-dvh place-content-center justify-items-center overflow-hidden px-6 py-12 text-center">
-      <div aria-hidden className="meet apart relative w-[min(26rem,54vw)]">
-        <Logo className="w-full" />
-        <span className="absolute inset-0 grid place-items-center text-[clamp(2.5rem,11vw,4.75rem)] font-semibold tracking-tight">
-          404
-        </span>
+      <div aria-hidden className="meet flex items-center gap-6 sm:gap-9">
+        <Logo className="h-[clamp(9rem,34vw,15rem)]" />
+        <span className="text-[clamp(4rem,20vw,8.5rem)] leading-none font-semibold tracking-tight">404</span>
       </div>
       <h1 className="mt-10 text-2xl font-semibold tracking-tight sm:text-3xl">This page isn’t here</h1>
       <p className="mt-3 max-w-md text-base text-white/75">
