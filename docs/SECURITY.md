@@ -24,7 +24,8 @@
 - Logs hold method, path, status, address and request ID. Never bodies, query strings, cookies or tokens.
 - The audit log holds logins, sign-outs, failed logins, every change a person makes to a record or setting, and errors. It names
   changed fields. Old and new values are kept only for fields that say nothing about who a customer is, such as amounts, dates,
-  stages, owners, sources and consent (`LOGGED_VALUES` in `packages/application/src/context.ts`).
+  stages, owners, sources and consent (`LOGGED_VALUES` in `packages/application/src/context.ts`),
+  and only people who may see every record see them.
 - Errors in it carry our own wording, the kind of error and the pattern of the address. Form mistakes are not errors.
 - Opening a record is not logged; exporting is. Entries are removed after three months. Timelines of records stay.
 

@@ -109,3 +109,18 @@ test('a refused request is logged for people who are signed in, and form mistake
   expect(body.total).toBe(before + 1);
   expect(body.data[0]).toMatchObject({ actor: { name: 'Priya Nair' }, changes: { where: 'GET /api/v1/audit' } });
 });
+
+test('someone who may not see every record sees which fields changed, but not their values', async () => {
+  const lead = (await admin('POST', '/leads', { fullName: 'Hidden Lead', dealValue: 100 })).body;
+  await admin('PATCH', `/leads/${lead.id}`, { dealValue: 200 });
+  const role = await admin('POST', '/roles', { name: 'Auditor', permissions: ['audit.view'] });
+  await admin('PATCH', `/users/${await api.userId('tom')}`, { roleId: role.body.id });
+  const changesFor = async (who: Client) => {
+    const { body } = await who('GET', '/audit?entityType=lead');
+    return body.data.find(
+      (a: { entityId: string; action: string }) => a.entityId === lead.id && a.action === 'lead.updated',
+    ).changes;
+  };
+  expect(await changesFor(await api.as('tom'))).toEqual({ fields: ['dealValue'] });
+  expect(await changesFor(admin)).toEqual({ fields: ['dealValue'], values: { dealValue: { from: 100, to: 200 } } });
+});

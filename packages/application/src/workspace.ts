@@ -2,7 +2,7 @@
 import * as contracts from '@pentacrm/contracts';
 import type * as c from '@pentacrm/contracts';
 import { Prisma, type CustomFieldDefinition } from '@pentacrm/database';
-import { conflict, forbidden, invalid, notFound, requirePermission } from '@pentacrm/domain';
+import { can, conflict, forbidden, invalid, notFound, requirePermission } from '@pentacrm/domain';
 import { STAGE_REQUIRABLE_FIELDS } from '@pentacrm/domain/stages';
 import type { z } from 'zod';
 import { contactScope } from './access';
@@ -220,13 +220,16 @@ export async function listAudit(ctx: Ctx, q: z.output<typeof c.auditQuery>): Pro
     }),
     ctx.db.auditLog.count({ where }),
   ]);
+  /** Old and new values of a record are only for people who may see every record. */
+  const visible = ({ values, ...rest }: Record<string, unknown>) =>
+    values && can(ctx.actor, 'records.read_all') ? { ...rest, values } : rest;
   const data = rows.map((a) => ({
     id: a.id,
     actor: a.actor,
     action: a.action,
     entityType: a.entityType,
     entityId: a.entityId,
-    changes: a.changes as Record<string, unknown>,
+    changes: visible(a.changes as Record<string, unknown>),
     createdAt: iso(a.createdAt),
   }));
   return { data, page: q.page, pageSize: q.pageSize, total };
