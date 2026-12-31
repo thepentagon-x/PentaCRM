@@ -299,8 +299,8 @@ export async function finishConnecting(
           accountLabel: account,
           authExpiresAt: tokens.expiresAt ?? null,
           secretsEncrypted: sealSecrets(ctx, row.id, secrets),
-          // A different mailbox starts from the beginning, and is not shared until someone says so.
-          ...(account && account !== row.accountLabel ? { syncCursor: null, isShared: false } : {}),
+          // Unless it is surely the same mailbox, it starts from the beginning and is not shared.
+          ...(account && account === row.accountLabel ? {} : { syncCursor: null, isShared: false }),
         },
       });
       await addAudit(tx, ctx, 'connector.connected', row.id, { connector: connector.key });
@@ -410,8 +410,10 @@ export async function connectionFailed(deps: Deps, id: string, error: unknown): 
 /** Asks the service whether the access works, and saves the answer. */
 export async function checkConnection(deps: Deps, id: string): Promise<void> {
   try {
-    const { operations, session } = await openConnection(deps, id);
+    const { row, operations, session } = await openConnection(deps, id);
     const { account } = await operations.check(session);
+    if (account && row.isShared && account !== row.accountLabel)
+      await deps.db.connectorConnection.updateMany({ where: { id }, data: { isShared: false, syncCursor: null } });
     await deps.db.connectorConnection.updateMany({
       where: { id, status: { notIn: ['DISCONNECTED', 'NOT_CONFIGURED'] } },
       data: { lastHealthCheckAt: new Date(), lastError: null, ...(account ? { accountLabel: account } : {}) },

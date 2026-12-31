@@ -653,7 +653,7 @@ export const TOPICS: Topic[] = [
         ],
         points: [
           'Everyone can then send from that address with their own login. The customer sees the name of the person who wrote.',
-          'The team sees email that belongs to a lead or deal they can open. Other mail in it stays with the person who connected it.',
+          'The team sees email that belongs to a lead or deal they can open. Other mail in it stays with the person who connected it, also a conversation that began before the lead existed.',
           'Read and unread are the same for everyone. Drafts stay with their writer.',
           'Someone new who writes to it becomes a lead with nobody assigned, if the workspace allows leads from email.',
           'Only one mailbox can be shared. Whoever connected their own mailbox sends new email from that one.',

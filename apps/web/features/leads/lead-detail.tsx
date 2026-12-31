@@ -157,7 +157,7 @@ export function LeadDetail({ id }: { id: string }) {
                   ['Assigned to', <Person key="o" name={lead.owner?.name} />],
                   [
                     'Last update',
-                    lead.lastChange && (
+                    lead.lastChange ? (
                       <span key="u" title={dateTime(lead.lastChange.at)}>
                         {lead.lastChange.by.name}, {relative(lead.lastChange.at)}
                         {lead.lastChange.via && (
@@ -168,6 +168,8 @@ export function LeadDetail({ id }: { id: string }) {
                           </span>
                         )}
                       </span>
+                    ) : (
+                      'Nobody yet'
                     ),
                   ],
                   ['Deal value', money(lead.dealValue, lead.currency)],

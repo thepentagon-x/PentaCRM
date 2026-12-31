@@ -349,6 +349,14 @@ test('a shared mailbox: colleagues answer in it by name, and its other mail stay
   const bank = await api.db.emailThread.findFirstOrThrow({ where: { subject: 'Bank statement' } });
   expect((await tom('GET', `/emails/threads/${bank.id}`)).status).toBe(404);
 
+  // Adding a lead with that address does not open what was private before.
+  await tom('POST', '/leads', { fullName: 'Bank', email: 'bank@example.org' });
+  mail('bank2', 'Bank <bank@example.org>', 'Next statement', { headers: { 'List-Unsubscribe': '<https://x>' } });
+  Object.assign(google.mail.bank2 ?? {}, { threadId: 't-bank' });
+  google.history = ['bank2'];
+  await syncConnection(api.deps, id);
+  expect((await tom('GET', `/emails/threads/${bank.id}`)).status).toBe(404);
+
   const thread = inbox.find((t: { subject: string }) => t.subject === 'Team question');
   // A draft in the shared conversation is its writer's alone.
   expect((await send('Half an answer', thread.id, false)).status).toBe(202);
@@ -371,11 +379,31 @@ test('a shared mailbox: colleagues answer in it by name, and its other mail stay
   await send('Waiting', thread.id);
   const waiting = await api.db.emailMessage.findFirstOrThrow({ where: { subject: 'Waiting' } });
   expect((await share(admin, false)).status).toBe(204);
-  await sendQueuedEmail(api.deps, waiting.id, 1, false);
-  expect(await again(waiting.id)).toMatchObject({ status: 'FAILED' });
   expect((await send('Too late')).status).toBe(400);
+  // Not from the writer's own mailbox either.
+  await tom('POST', '/connectors/gmail/connect');
+  const own = await api.db.connectorConnection.updateMany({
+    where: { connectorKey: 'gmail', userId: tomId },
+    data: { status: 'DEMO', accountLabel: 'tom@example.org' },
+  });
+  expect(own.count).toBe(1);
+  await sendQueuedEmail(api.deps, waiting.id, 1, false);
+  expect(await again(waiting.id)).toMatchObject({
+    status: 'FAILED',
+    error: expect.stringMatching(/no longer be used/),
+  });
+
+  // Another account behind the same connection is not shared by itself.
+  await share(admin, true);
+  await api.db.connectorConnection.update({ where: { id }, data: { accountLabel: 'someone-else@example.org' } });
+  expect((await admin('POST', '/connectors/gmail/check')).status).toBe(204);
+  expect((await admin('GET', '/connectors/gmail')).body.connection.isShared).toBe(false);
+  await share(admin, true);
+  await api.db.connectorConnection.update({ where: { id }, data: { accountLabel: 'someone-else@example.org' } });
+  await callback(admin, { state: await connect(admin), code: 'c' });
+  expect((await admin('GET', '/connectors/gmail')).body.connection.isShared).toBe(false);
   const log = await api.db.auditLog.findMany({ where: { entityId: id, action: { contains: 'shared' } } });
-  expect(log.map((l) => l.action).sort()).toEqual(['connector.shared', 'connector.unshared']);
+  expect(new Set(log.map((l) => l.action))).toEqual(new Set(['connector.shared', 'connector.unshared']));
 });
 
 test('turning an account off ends access to its mailbox', async () => {

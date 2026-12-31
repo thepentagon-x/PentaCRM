@@ -159,7 +159,7 @@ async function saveEmailIn(
   if (!links.leadId) {
     const actor = row.userId ? await actorForUser(deps, row.userId) : SYSTEM_ACTOR;
     if (!actor) throw new ProviderError('auth', 'This account is turned off');
-    const found = await match(tx, { ...deps, actor }, others, row.userId, !!existing && !row.isShared);
+    const found = await match(tx, { ...deps, actor }, others, row.userId, !!existing);
     links = { leadId: found.leadId, contactId: links.contactId ?? found.contactId };
   }
   const text = email.text.replaceAll('\0', '');
@@ -292,6 +292,9 @@ export async function sendQueuedEmail(deps: Deps, messageId: string, attempt: nu
   };
   const mailbox = authorId ? await mailboxOf(deps.db, authorId, thread.connectionId) : null;
   if (!actor || !mailbox) return fail('The mailbox is no longer connected');
+  // Never from another address than the one it was written for, such as when sharing stopped meanwhile.
+  if (mailbox.accountLabel && mailbox.accountLabel !== email.fromAddress)
+    return fail(`${email.fromAddress} can no longer be used. Write the email again to send it from your own mailbox.`);
 
   const earlier = await deps.db.emailMessage.findMany({
     where: { threadId: thread.id, rfcMessageId: { not: null }, id: { not: messageId }, status: { not: 'DRAFT' } },
