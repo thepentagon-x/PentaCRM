@@ -11,6 +11,11 @@ export const visibleNotes = (ctx: Ctx): Prisma.NoteWhereInput => ({
   OR: [{ isPrivate: false }, ...(ctx.actor.userId ? [{ authorId: ctx.actor.userId }] : [])],
 });
 
+/** Activity of private notes and private mail is shown only to its own person. */
+export const visibleActivity = (ctx: Ctx): Prisma.ActivityWhereInput => ({
+  OR: [{ isPrivate: false }, ...(ctx.actor.userId ? [{ actorId: ctx.actor.userId }] : [])],
+});
+
 export const leadListInclude = (ctx: Ctx) =>
   ({
     source: person,

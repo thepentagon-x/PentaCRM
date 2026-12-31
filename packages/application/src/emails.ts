@@ -94,12 +94,14 @@ export async function listThreads(ctx: Ctx, q: z.output<typeof c.threadListQuery
   const folder: Prisma.EmailMessageWhereInput = {
     inbox: { direction: 'INBOUND' as const },
     sent: { direction: 'OUTBOUND' as const, status: { not: 'DRAFT' as const } },
-    drafts: { status: 'DRAFT' as const },
+    drafts: { status: 'DRAFT' as const, authorId: userId },
   }[q.folder];
   const where: Prisma.EmailThreadWhereInput = {
     AND: [
-      // A record shows every email about it. The inbox is the reader's own mailbox.
-      onRecord ? { AND: [threadScope(ctx), parent] } : { ownerId: userId, messages: { some: folder } },
+      threadScope(ctx),
+      // A record shows every email about it. The inbox is the reader's own mailbox, and from the mailbox the
+      // team shares only what belongs to a record they can open. Its other mail stays with its owner.
+      onRecord ? parent : { OR: [{ ownerId: userId }, { connection: { isShared: true } }], messages: { some: folder } },
       // A new email that is still a draft is nobody else's business.
       { messages: { some: visibleMessages(ctx) } },
       q.unread ? { isRead: false } : {},
@@ -149,18 +151,33 @@ export async function getThread(ctx: Ctx, id: string): Promise<c.Thread> {
   return { ...threadOut(t, t.messages), messages: t.messages.map(messageOut) };
 }
 
-/** Read and unread belong to the mailbox owner. For anyone else, opening a thread changes nothing. */
+/** Read and unread belong to the mailbox owner, or to the team when it shares the mailbox. */
 export async function markThread(ctx: Ctx, id: string, isRead: boolean): Promise<void> {
-  const thread = await ctx.db.emailThread.findFirst({ where: { AND: [{ id }, threadScope(ctx)] } });
+  const thread = await ctx.db.emailThread.findFirst({
+    where: { AND: [{ id }, threadScope(ctx)] },
+    include: { connection: { select: { isShared: true } } },
+  });
   if (!thread) throw notFound('Email');
-  if (thread.ownerId === requireUser(ctx)) await ctx.db.emailThread.update({ where: { id }, data: { isRead } });
+  if (thread.ownerId === requireUser(ctx) || thread.connection?.isShared)
+    await ctx.db.emailThread.update({ where: { id }, data: { isRead } });
 }
 
-/** The mailbox a person sends from, or null when none is connected. */
-export const mailboxOf = (tx: Tx, userId: string) =>
-  tx.connectorConnection.findFirst({
-    where: { connectorKey: 'gmail', userId, status: { in: ['CONNECTED', 'SYNCING', 'DEMO'] } },
+/**
+ * The mailbox a person sends from, or null when there is none: the one their conversation is in, else their
+ * own, else the one shared with the team.
+ */
+export async function mailboxOf(tx: Tx, userId: string, conversationIn?: string | null) {
+  const rows = await tx.connectorConnection.findMany({
+    where: {
+      connectorKey: 'gmail',
+      status: { in: ['CONNECTED', 'SYNCING', 'DEMO'] },
+      // Without a confirmed address nobody can tell whose mailbox it is.
+      accountLabel: { not: null },
+      OR: [{ userId }, { isShared: true, user: { status: 'ACTIVE' } }],
+    },
   });
+  return rows.find((r) => r.id === conversationIn) ?? rows.find((r) => r.userId === userId) ?? rows[0] ?? null;
+}
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -171,15 +188,12 @@ export const composeEmail = (ctx: Ctx, input: Compose) => ctx.db.$transaction((t
 export async function composeEmailIn(tx: Tx, ctx: Ctx, input: Compose): Promise<{ threadId: string }> {
   requirePermission(ctx.actor, 'records.write');
   const userId = requireUser(ctx);
-  const mailbox = await mailboxOf(tx, userId);
-  if (input.send && !mailbox)
-    throw invalid('Connect your mailbox in Integrations before sending. You can save this as a draft.');
   await assertParent(tx, ctx, input, { optional: true });
   const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
 
   const draft = input.draftId
     ? await tx.emailMessage.findFirst({
-        where: { id: input.draftId, status: 'DRAFT', thread: { ownerId: userId } },
+        where: { id: input.draftId, status: 'DRAFT', authorId: userId },
       })
     : null;
   if (input.draftId && !draft) throw notFound('Draft');
@@ -188,8 +202,11 @@ export async function composeEmailIn(tx: Tx, ctx: Ctx, input: Compose): Promise<
     ? await tx.emailThread.findFirst({ where: { AND: [{ id: threadId }, threadScope(ctx)] } })
     : null;
   if (threadId && !thread) throw notFound('Email');
-  // Replying to a colleague's conversation starts a new one in your own mailbox.
-  const own = thread?.ownerId === userId ? thread : null;
+  const mailbox = await mailboxOf(tx, userId, thread?.connectionId);
+  if (input.send && !mailbox)
+    throw invalid('Connect your mailbox in Integrations before sending. You can save this as a draft.');
+  // Replying to a colleague's conversation starts a new one, unless it is in the mailbox the team shares.
+  const own = thread && (thread.ownerId === userId || (mailbox && thread.connectionId === mailbox.id)) ? thread : null;
   const now = new Date();
   const links = {
     leadId: input.leadId ?? thread?.leadId,
@@ -212,6 +229,7 @@ export async function composeEmailIn(tx: Tx, ctx: Ctx, input: Compose): Promise<
     subject: input.subject,
     bodyText: input.body,
     bodyHtml: `<p>${escapeHtml(input.body).replace(/\n/g, '<br>')}</p>`,
+    authorId: userId,
     isAutomated: !!ctx.actor.via,
     error: null,
   };
@@ -259,9 +277,9 @@ export async function composeEmailIn(tx: Tx, ctx: Ctx, input: Compose): Promise<
 }
 
 export async function deleteDraft(ctx: Ctx, id: string): Promise<void> {
-  const ownerId = requireUser(ctx);
+  const authorId = requireUser(ctx);
   await ctx.db.$transaction(async (tx) => {
-    const message = await tx.emailMessage.findFirst({ where: { id, thread: { ownerId } } });
+    const message = await tx.emailMessage.findFirst({ where: { id, authorId } });
     if (!message) throw notFound('Draft');
     if (message.status !== 'DRAFT') throw conflict('Only drafts can be discarded');
     await tx.attachment.updateMany({ where: { emailMessageId: id }, data: { emailMessageId: null } });

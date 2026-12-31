@@ -14,6 +14,7 @@ import {
   SkeletonRows,
   toast,
   type Tone,
+  Switch,
 } from '@pentacrm/ui';
 import { ArrowLeft, Copy } from 'lucide-react';
 import Link from 'next/link';
@@ -121,6 +122,10 @@ export function ConnectorPage({ connectorKey }: { connectorKey: string }) {
   });
   const check = useAction(act('check', '').run, { success: 'The service answered' });
   const sync = useAction(act('sync', '').run, { success: 'Sync started' });
+  const share = useAction(
+    (isShared: boolean) => api(`/connectors/${connectorKey}/shared`, { method: 'PUT', body: { isShared } }),
+    { success: 'Saved' },
+  );
   const disconnect = useAction(act('disconnect', '').run, { success: 'Disconnected' });
   if (error && !c) return <ErrorState message={error.message} onRetry={() => void refetch()} />;
   if (!c) return <SkeletonRows />;
@@ -207,6 +212,37 @@ export function ConnectorPage({ connectorKey }: { connectorKey: string }) {
           ]}
         />
       </Section>
+      {c.teamMailbox && (
+        <p className="rounded-md bg-shell px-3 py-2">
+          The team shares the mailbox {c.teamMailbox}. You can send from it without connecting your own.
+        </p>
+      )}
+      {c.scope === 'user' && c.capabilities.includes('email') && live && can('connectors.manage') && (
+        <Section title="Team mailbox">
+          <label className="flex items-start gap-3 p-4">
+            <Switch
+              checked={!!c.connection?.isShared}
+              disabled={share.isPending || (!c.connection?.isShared && !!c.teamMailbox)}
+              onCheckedChange={(isShared) => share.mutate(isShared)}
+            />
+            <span>
+              Let the team use this mailbox
+              <span className="block text-[13px] text-muted">
+                Everyone can send from this address under their own name, and answer email that belongs to a lead or
+                deal they can open. Your other email stays visible only to you.
+              </span>
+            </span>
+          </label>
+          <p className="border-t px-4 py-3 text-[13px] text-muted">
+            Someone who writes for the first time has no lead yet, so only you see their email. To let the team see it,
+            turn on “Create leads from incoming email” in{' '}
+            <Link href="/settings/general" className="link">
+              General settings
+            </Link>
+            .
+          </p>
+        </Section>
+      )}
       {c.webhookUrl && (
         <Section
           title={c.category === 'website' ? 'API address' : 'Webhook address'}

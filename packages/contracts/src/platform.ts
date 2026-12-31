@@ -140,10 +140,13 @@ export const connector = z.object({
   scope: z.enum(['workspace', 'user']),
   configFields: z.array(configField),
   webhookUrl: z.string().nullable(),
+  /** Address of the mailbox a colleague shares with the team, if there is one. */
+  teamMailbox: z.string().nullable(),
   connection: z
     .object({
       id,
       status: connectionStatus,
+      isShared: z.boolean(),
       accountLabel: z.string().nullable(),
       config: z.record(z.string(), z.unknown()),
       /** Which secrets are stored. Their values are never returned. */
@@ -156,6 +159,7 @@ export const connector = z.object({
     .nullable(),
 });
 export type Connector = z.infer<typeof connector>;
+export const shareMailboxInput = z.object({ isShared: z.boolean() });
 export const connectorConfigInput = z.object({
   config: z.record(z.string(), z.union([z.string().max(2000), z.number(), z.boolean(), z.null()])),
   /** Omitted secrets keep their stored value. */

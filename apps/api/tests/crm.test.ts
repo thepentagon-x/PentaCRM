@@ -366,3 +366,20 @@ test('the dashboard is kept for one person only and shows their own changes at o
   expect((await priya('POST', '/leads', { fullName: 'Cache Test' })).status).toBe(201);
   expect(await total(priya)).toBe(own + 1);
 });
+
+test('a lead says who did something there last, without giving away private notes', async () => {
+  const [admin, manager] = await Promise.all([api.as('admin'), api.as('manager')]);
+  const { id, version } = (await admin('POST', '/leads', { fullName: 'Last Change' })).body;
+  const last = async (client: Client) => (await client('GET', `/leads/${id}`)).body.lastChange;
+  expect((await last(manager)).by.id).toBe(await api.userId('admin'));
+  await manager('PATCH', `/leads/${id}`, { version, company: 'Acme' });
+  const seen = await last(admin);
+  expect(seen).toMatchObject({ by: { id: await api.userId('manager') }, via: null });
+  expect(Date.now() - Date.parse(seen.at)).toBeLessThan(60_000);
+  // Reminders and labels touch the row, but nobody did that.
+  await api.db.lead.update({ where: { id }, data: { aiLabel: 'HOT' } });
+  expect(await last(admin)).toEqual(seen);
+  expect((await admin('POST', '/notes', { leadId: id, body: 'Secret', isPrivate: true })).status).toBeLessThan(300);
+  expect(await last(manager)).toEqual(seen);
+  expect((await last(admin)).by.id).toBe(await api.userId('admin'));
+});

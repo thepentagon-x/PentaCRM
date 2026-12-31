@@ -30,7 +30,7 @@ import { RecordAi } from '@/features/ai/record-ai';
 import { RecordTabs } from '@/features/records/tabs';
 import { useAction, useApi, useCan, useLookups } from '@/hooks/use-api';
 import { api, type ApiError } from '@/lib/api';
-import { date, dateTime, money, titleCase } from '@/lib/format';
+import { date, dateTime, money, relative, titleCase } from '@/lib/format';
 import { FollowUp, Person } from './columns';
 import { LeadFormDrawer } from './lead-form';
 import { LostReasonDialog } from './leads-page';
@@ -155,6 +155,23 @@ export function LeadDetail({ id }: { id: string }) {
               <Details
                 rows={[
                   ['Assigned to', <Person key="o" name={lead.owner?.name} />],
+                  [
+                    'Last update',
+                    lead.lastChange ? (
+                      <span key="u" title={dateTime(lead.lastChange.at)}>
+                        {lead.lastChange.by.name}, {relative(lead.lastChange.at)}
+                        {lead.lastChange.via && (
+                          <span className="block text-[13px] text-muted">
+                            {lead.lastChange.via === 'AI'
+                              ? 'With the AI assistant'
+                              : `By the automation ${lead.lastChange.via}`}
+                          </span>
+                        )}
+                      </span>
+                    ) : (
+                      'Nobody yet'
+                    ),
+                  ],
                   ['Deal value', money(lead.dealValue, lead.currency)],
                   ['Follow-up', <FollowUp key="f" at={lead.followUpAt} />],
                   ['Expected close', date(lead.expectedCloseDate)],

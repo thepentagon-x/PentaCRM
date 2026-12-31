@@ -1,5 +1,5 @@
 'use client';
-import { Button, Field, Input } from '@pentacrm/ui';
+import { Button, Field, Input, PasswordInput } from '@pentacrm/ui';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
@@ -78,8 +78,7 @@ export function Login() {
         />
       </Field>
       <Field label="Password">
-        <Input
-          type="password"
+        <PasswordInput
           autoComplete="current-password"
           required
           value={password}
@@ -156,8 +155,7 @@ export function SetPassword() {
       onSubmit={() => save.mutate()}
     >
       <Field label="New password">
-        <Input
-          type="password"
+        <PasswordInput
           autoComplete="new-password"
           minLength={12}
           required
@@ -167,13 +165,7 @@ export function SetPassword() {
         />
       </Field>
       <Field label="Repeat password" error={mismatch ? 'The passwords do not match' : undefined}>
-        <Input
-          type="password"
-          autoComplete="new-password"
-          required
-          value={again}
-          onChange={(e) => setAgain(e.target.value)}
-        />
+        <PasswordInput autoComplete="new-password" required value={again} onChange={(e) => setAgain(e.target.value)} />
       </Field>
     </Form>
   );

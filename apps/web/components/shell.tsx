@@ -129,7 +129,7 @@ export function Shell({ children }: { children: ReactNode }) {
         )}
       >
         <div className="flex h-13 items-center gap-2 px-4 md:group-data-slim/menu:h-auto md:group-data-slim/menu:flex-col md:group-data-slim/menu:px-0 md:group-data-slim/menu:py-3">
-          <Logo className="w-6 shrink-0" outline={5} />
+          <Logo className="h-8 shrink-0" outline={18} />
           <span className={cn('truncate font-semibold', WORDS)}>{me.workspace.name}</span>
           {me.workspace.demoMode && <Badge tone="amber">Demo</Badge>}
           <Button

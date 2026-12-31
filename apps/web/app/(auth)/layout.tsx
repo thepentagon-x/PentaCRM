@@ -7,7 +7,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
     <main className="grid min-h-dvh place-items-center bg-shell p-4">
       <div className="w-full max-w-sm">
         <Link href="/" className="mb-5 flex w-fit items-center gap-2.5 text-base font-semibold">
-          <Logo className="w-8" outline={3} /> PentaCRM
+          <Logo className="h-10" outline={12} /> PentaCRM
         </Link>
         <div className="rounded-lg border bg-canvas p-6">
           <Suspense>{children}</Suspense>

@@ -435,6 +435,7 @@ export async function seedDemo(db: Db, password: string, now = new Date()): Prom
               status: 'SENT',
               fromAddress: seller?.email ?? '',
               fromName: seller?.name,
+              authorId: owner,
               to: [p.email],
               subject: `Re: ${exchange.subject}`,
               bodyText: exchange.outbound,

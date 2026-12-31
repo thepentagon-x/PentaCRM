@@ -83,6 +83,10 @@
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
+  /* Edge adds an eye of its own to password fields, beside ours. */
+  ::-ms-reveal {
+    display: none;
+  }
   button:not(:disabled),
   [role='button'],
   summary {
