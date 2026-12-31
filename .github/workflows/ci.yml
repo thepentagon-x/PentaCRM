@@ -33,6 +33,7 @@ jobs:
       - run: pnpm test:e2e
   production:
     runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write }
     steps:
       - uses: actions/checkout@v6
       - run: |
@@ -45,6 +46,7 @@ jobs:
       - name: Start the production stack, then back it up and restore it
         run: |
           crm() { docker compose --env-file .env.production -f infrastructure/docker/compose.prod.yml "$@"; }
+          grep Committed_AS /proc/meminfo
           crm up -d --build --wait || { crm logs --tail 50; exit 1; }
           curl -fsSk --retry 5 --retry-all-errors -o /dev/null https://localhost/login
           test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/api/v1/auth/me)" = 401
@@ -55,9 +57,21 @@ jobs:
       - name: The same behind another web server, which says who the visitor is
         run: |
           behind() { HTTP_PORT=8480 docker compose --env-file .env.production -f infrastructure/docker/compose.prod.yml -f infrastructure/docker/compose.behind.yml "$@"; }
-          behind up -d --wait || { behind logs --tail 50; exit 1; }
+          behind up -d --no-build --wait || { behind logs --tail 50; exit 1; }
+          # The first number above and this one: how much memory the running CRM claims.
+          grep Committed_AS /proc/meminfo
           curl -fsS --retry 5 --retry-all-errors -o /dev/null http://127.0.0.1:8480/login
           test "$(docker port pentacrm-prod-proxy-1)" = '80/tcp -> 127.0.0.1:8480'
           curl -sS -o /dev/null -H 'X-Forwarded-For: 203.0.113.9' -H 'x-pentacrm: 1' -H 'content-type: application/json' \
             -d '{"email":"nobody@example.com","password":"not a password"}' http://127.0.0.1:8480/api/v1/auth/login
           behind exec -T postgres psql -U pentacrm -Atc 'SELECT ip FROM "AuditLog" ORDER BY "createdAt" DESC LIMIT 1' | grep -x 203.0.113.9
+      # A server downloads these instead of building them. It waits until every check of the version has passed.
+      - name: Store the images
+        if: github.event_name == 'push'
+        run: |
+          echo '${{ github.token }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
+          for part in web api worker tools; do
+            image="ghcr.io/${GITHUB_REPOSITORY,,}:$part-$GITHUB_SHA"
+            docker tag "pentacrm-$part:latest" "$image"
+            docker push -q "$image"
+          done

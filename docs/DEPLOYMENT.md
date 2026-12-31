@@ -47,6 +47,9 @@ When another web server already holds ports 80 and 443, that one keeps the certi
 
 3. Clone the repository, write `.env.production`, and run `infrastructure/server/deploy.sh now`.
 
+The server does not build anything, which would take memory from the other sites. GitHub builds the images after each push
+to `master` and stores them as the package `pentacrm`, which has to be public so that the server can read it without a key.
+
 **Automatic updates.** Copy `pentacrm-deploy.service` and `pentacrm-deploy.timer` from `infrastructure/server` to
 `/etc/systemd/system`, adjust the user and folder, and run `systemctl enable --now pentacrm-deploy.timer`. Every two
 minutes the server looks at `master`. A new version goes online when its checks on GitHub have passed, after a backup.
