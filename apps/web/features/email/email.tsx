@@ -1,5 +1,5 @@
 'use client';
-import type { EmailMessage, MailFolder, Paged, Thread, ThreadListItem } from '@pentacrm/contracts';
+import type { Connector, EmailMessage, MailFolder, Paged, Thread, ThreadListItem } from '@pentacrm/contracts';
 import { Avatar, Badge, Button, EmptyState, ErrorState, Segmented, SkeletonRows, cn } from '@pentacrm/ui';
 import DOMPurify from 'dompurify';
 import { ArrowLeft, ChevronLeft, ChevronRight, Download, Inbox, MailOpen, Paperclip, Plus, Reply } from 'lucide-react';
@@ -70,15 +70,7 @@ export function InboxPage() {
                   : 'No drafts'
           }
         >
-          {folder === 'inbox' && !state.search && !unread && (
-            <>
-              Connect your mailbox in{' '}
-              <Link href="/settings/integrations" className="link">
-                Integrations
-              </Link>{' '}
-              to see your email here.
-            </>
-          )}
+          {folder === 'inbox' && !state.search && !unread && <EmptyInbox />}
         </EmptyState>
       ) : (
         <ul>
@@ -309,6 +301,20 @@ function MessageBody({ message: m }: { message: EmailMessage }) {
           {formatted ? 'Show plain text' : 'Show formatting, without remote images'}
         </button>
       )}
+    </>
+  );
+}
+
+function EmptyInbox() {
+  const { data } = useApi<Connector>('/connectors/gmail');
+  if (data?.teamMailbox) return <>Email from your leads to {data.teamMailbox} appears here.</>;
+  return (
+    <>
+      Connect your mailbox in{' '}
+      <Link href="/settings/integrations" className="link">
+        Integrations
+      </Link>{' '}
+      to see your email here.
     </>
   );
 }

@@ -84,6 +84,9 @@ async function connectorOut(ctx: Ctx, connector: Connector): Promise<c.Connector
   const row = access ?? settings;
   const status = access?.status ?? 'DISCONNECTED';
   const own = connector.scope === 'user' || manage;
+  const shared = await ctx.db.connectorConnection.findFirst({
+    where: { connectorKey: connector.key, isShared: true, id: { not: access?.id } },
+  });
   return {
     key: connector.key,
     name: connector.name,
@@ -101,9 +104,11 @@ async function connectorOut(ctx: Ctx, connector: Connector): Promise<c.Connector
           ? `${ctx.webOrigin}/api/v1${connector.path}`
           : webhookUrl(ctx, connector.key)
         : null,
+    teamMailbox: shared?.accountLabel ?? null,
     connection: row && {
       id: row.id,
       status,
+      isShared: access?.isShared ?? false,
       accountLabel: own ? (access?.accountLabel ?? null) : null,
       config: manage ? ((settings?.config as Record<string, unknown> | undefined) ?? {}) : {},
       secretsSet: manage && settings ? Object.keys(withoutTokens(openSecrets(ctx, settings))) : [],
@@ -294,8 +299,8 @@ export async function finishConnecting(
           accountLabel: account,
           authExpiresAt: tokens.expiresAt ?? null,
           secretsEncrypted: sealSecrets(ctx, row.id, secrets),
-          // A different mailbox starts from the beginning.
-          ...(account && account !== row.accountLabel ? { syncCursor: null } : {}),
+          // A different mailbox starts from the beginning, and is not shared until someone says so.
+          ...(account && account !== row.accountLabel ? { syncCursor: null, isShared: false } : {}),
         },
       });
       await addAudit(tx, ctx, 'connector.connected', row.id, { connector: connector.key });
@@ -464,6 +469,26 @@ export async function saveFieldMapping(ctx: Ctx, key: string, mapping: Record<st
   });
 }
 
+/** Lets the team send from the mailbox this person connected, or stops that. */
+export async function shareMailbox(ctx: Ctx, key: string, isShared: boolean): Promise<void> {
+  requirePermission(ctx.actor, 'connectors.manage');
+  const { connector, row } = await ownConnection(ctx, key);
+  if (connector.scope !== 'user' || !connector.capabilities.includes('email'))
+    throw invalid('Only a mailbox can be shared');
+  if (isShared && !USABLE.some((s) => s === row.status)) throw conflict('Connect it first');
+  await ctx.db.$transaction(async (tx) => {
+    // The database allows one. Two people sharing at once wait for each other here.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`shared:${key}`}, 0))`;
+    if (
+      isShared &&
+      (await tx.connectorConnection.count({ where: { connectorKey: key, isShared, id: { not: row.id } } }))
+    )
+      throw conflict('A colleague already shares a mailbox. They have to stop sharing it first.');
+    await tx.connectorConnection.update({ where: { id: row.id }, data: { isShared } });
+    await addAudit(tx, ctx, isShared ? 'connector.shared' : 'connector.unshared', row.id, { connector: key });
+  });
+}
+
 export async function requestSync(ctx: Ctx, key: string): Promise<void> {
   const { connector, row } = await ownConnection(ctx, key);
   if (!connector.capabilities.includes('sync')) throw invalid('This integration has nothing to sync');
@@ -487,6 +512,7 @@ export async function eraseAccess(tx: Tx, ctx: Ctx, row: ConnectorConnection): P
     where: { id: row.id },
     data: {
       status: 'DISCONNECTED',
+      isShared: false,
       secretsEncrypted: sealSecrets(ctx, row.id, kept),
       authExpiresAt: null,
       lastError: null,

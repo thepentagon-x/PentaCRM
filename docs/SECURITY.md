@@ -46,6 +46,8 @@
 - OAuth uses PKCE and an encrypted state that belongs to one person and lasts ten minutes.
 - Disconnecting erases the access first, then asks the provider to revoke it.
 - A mailbox is private to its owner. Email about a lead can also be read by people who can open that lead.
+- Its owner can share it with the team, which needs `connectors.manage` and is logged. The team can then send from it. Mail
+  without a lead or deal stays private, and a draft is seen only by its writer.
 - Provider errors are stored as our own wording. The provider's answer, which may quote personal data, is not.
 - Uploaded spreadsheets are read as a stream with limits on size, rows, columns and cell length.
 

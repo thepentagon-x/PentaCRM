@@ -22,6 +22,8 @@
 - [x] CI runs on GitHub, including the job that starts the production stack
 - [x] AI assistant: questions, summaries, drafts, lead labels, suggested details, daily plan, changes after a confirmation,
       automations in plain words, a monthly limit, and clear warnings when Claude does not work
+- [x] Each lead shows who last did something there, and when
+- [x] One mailbox for the team: everyone sends from the company's address under their own name
 - [x] Managers and admins are notified of a new lead that nobody has
 - [x] Audit log: also logouts, notes, comments, calls, files, views and errors, with a filter; entries are removed after
       three months; old and new values only for fields that are not personal

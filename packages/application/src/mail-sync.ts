@@ -4,10 +4,10 @@ import type { ConnectorConnection, Tx } from '@pentacrm/database';
 import { SYSTEM_ACTOR, normalizeEmail } from '@pentacrm/domain';
 import { buffer } from 'node:stream/consumers';
 import { actorForUser } from './auth';
-import { USABLE, connectionFailed, openConnection, type OpenConnection } from './connections';
+import { connectionFailed, openConnection, type OpenConnection } from './connections';
 import { contactScope } from './access';
 import { addAudit, addEvent, notify, ownScope, settingsOf, type Ctx, type Deps } from './context';
-import { emailActivity } from './emails';
+import { emailActivity, mailboxOf } from './emails';
 import { createLeadIn } from './leads';
 import { storeEvents } from './webhooks';
 import { MAX_FILE_BYTES, cleanFileName } from './records';
@@ -159,7 +159,7 @@ async function saveEmailIn(
   if (!links.leadId) {
     const actor = row.userId ? await actorForUser(deps, row.userId) : SYSTEM_ACTOR;
     if (!actor) throw new ProviderError('auth', 'This account is turned off');
-    const found = await match(tx, { ...deps, actor }, others, row.userId, !!existing);
+    const found = await match(tx, { ...deps, actor }, others, row.userId, !!existing && !row.isShared);
     links = { leadId: found.leadId, contactId: links.contactId ?? found.contactId };
   }
   const text = email.text.replaceAll('\0', '');
@@ -176,7 +176,9 @@ async function saveEmailIn(
     (await tx.lead.count({ where: { emailNormalized: sender, archivedAt: null } })) === 0
   ) {
     const source = await tx.leadSource.findFirst({ where: { key: 'email' } });
-    const owner = row.userId ? await tx.user.findFirst({ where: { id: row.userId, status: 'ACTIVE' } }) : null;
+    // Mail to the whole team is for whoever takes it, not for the person who connected the mailbox.
+    const owner =
+      row.userId && !row.isShared ? await tx.user.findFirst({ where: { id: row.userId, status: 'ACTIVE' } }) : null;
     const { id } = await createLeadIn(
       tx,
       ctx,
@@ -269,7 +271,8 @@ export async function sendQueuedEmail(deps: Deps, messageId: string, attempt: nu
   });
   if (!email || email.status !== 'QUEUED') return;
   const { thread } = email;
-  const actor = thread.ownerId ? await actorForUser(deps, thread.ownerId) : null;
+  const authorId = email.authorId ?? thread.ownerId;
+  const actor = authorId ? await actorForUser(deps, authorId) : null;
   const fail = async (reason: string) => {
     await deps.db.$transaction(async (tx) => {
       const { count } = await tx.emailMessage.updateMany({
@@ -278,7 +281,7 @@ export async function sendQueuedEmail(deps: Deps, messageId: string, attempt: nu
       });
       if (count === 0) return;
       await addAudit(tx, system(deps), 'error.email_not_sent', messageId, { message: reason });
-      await notify(tx, system(deps), [thread.ownerId], {
+      await notify(tx, system(deps), [authorId], {
         type: 'email.failed',
         title: 'An email could not be sent',
         body: reason,
@@ -287,10 +290,8 @@ export async function sendQueuedEmail(deps: Deps, messageId: string, attempt: nu
       });
     });
   };
-  const mailbox = await deps.db.connectorConnection.findFirst({
-    where: { connectorKey: 'gmail', userId: thread.ownerId, status: { in: [...USABLE] } },
-  });
-  if (!actor || !thread.ownerId || !mailbox) return fail('The mailbox is no longer connected');
+  const mailbox = authorId ? await mailboxOf(deps.db, authorId, thread.connectionId) : null;
+  if (!actor || !mailbox) return fail('The mailbox is no longer connected');
 
   const earlier = await deps.db.emailMessage.findMany({
     where: { threadId: thread.id, rfcMessageId: { not: null }, id: { not: messageId }, status: { not: 'DRAFT' } },

@@ -47,6 +47,11 @@ Gmail access is limited to reading and sending (`gmail.readonly`, `gmail.send`).
 strangers for these scopes. Without Google Workspace the app cannot be Internal; add each person as a test user instead,
 and expect to connect again every week. Another Google app later means that everyone connects again.
 
+**One mailbox for the team.** Someone who may manage integrations connects the company's address and turns on **Let the
+team use this mailbox**. Everyone then sends from it with their own login, under their own name, also people whose own
+address is not in your Google Workspace. The team sees its email only on leads and deals they can open; other mail stays
+with the person who connected it. The database allows one shared mailbox.
+
 The first sync reads the last 30 days. After that the worker looks for new mail every two minutes.
 
 Lead forms, the webhook and conversion uploads are described in [LEAD_CAPTURE.md](LEAD_CAPTURE.md).

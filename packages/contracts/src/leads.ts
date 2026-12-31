@@ -166,6 +166,8 @@ export const lead = leadListItem.extend({
   contact: ref.nullable(),
   organization: ref.nullable(),
   createdBy: ref.nullable(),
+  /** The last thing a person did here. `via` names the automation or assistant that did it for them. */
+  lastChange: z.object({ by: ref, at: isoDate, via: z.string().nullable() }).nullable(),
   touches: z.array(touch),
   deals: z.array(ref),
   contactedAt: isoDate.nullable(),

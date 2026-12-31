@@ -39,7 +39,7 @@ import {
 import { assertParent } from './access';
 import { saveCustomValues } from './custom-fields';
 import { leadFilter, like, orderBy } from './filters';
-import { leadListInclude, leadOut, personRef, stageOut } from './mappers';
+import { leadListInclude, leadOut, personRef, stageOut, visibleActivity } from './mappers';
 
 export type CreateLead = z.output<typeof c.createLeadInput>;
 export type UpdateLead = z.output<typeof c.updateLeadInput>;
@@ -123,9 +123,18 @@ export async function getLead(ctx: Ctx, id: string, options: { justSaved?: boole
       createdBy: { select: { id: true, name: true } },
       touches: { orderBy: { occurredAt: 'desc' } },
       deals: { where: ownScope(ctx), select: { id: true, name: true } },
+      // Not `updatedAt`: reminders, AI labels and board sorting move that with nobody behind them.
+      activities: {
+        where: { actorId: { not: null }, ...visibleActivity(ctx) },
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+        take: 1,
+        select: { occurredAt: true, data: true, actor: { select: { id: true, name: true } } },
+      },
     },
   });
   if (!l) throw notFound('Lead');
+  const [last] = l.activities;
+  const via = (last?.data as { via?: unknown } | undefined)?.via;
   const pendingDuplicates = await ctx.db.duplicateMatch.count({
     where: {
       status: 'PENDING',
@@ -144,6 +153,9 @@ export async function getLead(ctx: Ctx, id: string, options: { justSaved?: boole
     contact: personRef(l.contact),
     organization: l.organization,
     createdBy: l.createdBy,
+    lastChange: last?.actor
+      ? { by: last.actor, at: iso(last.occurredAt), via: typeof via === 'string' ? via : null }
+      : null,
     touches: l.touches.map((t) => ({ ...t, occurredAt: iso(t.occurredAt) })),
     deals: l.deals,
     contactedAt: isoOrNull(l.contactedAt),
@@ -593,7 +605,10 @@ export async function bulkLeads(ctx: Ctx, input: z.output<typeof c.bulkLeadInput
           case 'update': {
             const { addTags, ...changes } = input.changes;
             await updateLeadIn(tx, ctx, id, changes);
-            if (addTags?.length) await syncTags(tx, id, addTags, true);
+            if (addTags?.length) {
+              await syncTags(tx, id, addTags, true);
+              await addActivity(tx, ctx, { type: 'lead.updated', summary: 'added tags', leadId: id });
+            }
           }
         }
       });

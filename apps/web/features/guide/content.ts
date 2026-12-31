@@ -335,7 +335,7 @@ export const TOPICS: Topic[] = [
           'Added by hand: you, unless you may assign and choose someone else.',
           'From an imported file: the person named in the file, or else whoever imports it.',
           'From a form made here: the person chosen under **Assign new leads to**.',
-          'From an email: the owner of the mailbox it came to.',
+          'From an email: the owner of the mailbox it came to. From the mailbox the team shares: nobody.',
           'From the website forms API, Google Ads, Meta, WhatsApp or a call: nobody. Managers and admins are notified.',
         ],
         tip: 'To share new leads out by itself, make an automation with **Lead created** and **Assign the lead**. It can take turns between people.',
@@ -346,7 +346,11 @@ export const TOPICS: Topic[] = [
         text: 'Press **Edit** on the lead and choose under **Assigned to**, or tick several in the list and use **Assign to…**. The person is notified.',
         permission: 'records.assign',
       },
-
+      {
+        id: 'who-handles',
+        title: 'See who handles a lead, and who changed it last',
+        text: 'On the lead, **Assigned to** is the person handling it. **Last update** is the last person who did something there, such as an edit, a note, a call or an email, and when. **Activity** has the whole history.',
+      },
       {
         id: 'layouts',
         title: 'List, board and groups',
@@ -641,6 +645,23 @@ export const TOPICS: Topic[] = [
         open: { href: '/settings/integrations/gmail', label: 'Open Gmail settings' },
       },
       {
+        id: 'team-mailbox',
+        title: 'Share one mailbox with the team',
+        steps: [
+          'Connect the mailbox of the company, such as the address customers write to.',
+          'On the same page, turn on **Let the team use this mailbox**.',
+        ],
+        points: [
+          'Everyone can then send from that address with their own login. The customer sees the name of the person who wrote.',
+          'The team sees email that belongs to a lead or deal they can open. Other mail in it stays with the person who connected it.',
+          'Read and unread are the same for everyone. Drafts stay with their writer.',
+          'Someone new who writes to it becomes a lead with nobody assigned, if the workspace allows leads from email.',
+          'Only one mailbox can be shared. Whoever connected their own mailbox sends new email from that one.',
+        ],
+        permission: 'connectors.manage',
+        open: { href: '/settings/integrations/gmail', label: 'Open Gmail settings' },
+      },
+      {
         id: 'write-email',
         title: 'Write, reply and save drafts',
         text: 'Press **New email**, or reply in a conversation. **Attach a file** adds files, and **Save draft** keeps it for later under **Drafts**.',
@@ -658,7 +679,7 @@ export const TOPICS: Topic[] = [
       {
         id: 'email-private',
         title: 'Who can read your email',
-        text: 'Only you see your mailbox here. An email with a lead or deal can also be read by everyone who may open that lead or deal. Your drafts stay yours.',
+        text: 'Only you see your mailbox here, unless you share it with the team. An email with a lead or deal can also be read by everyone who may open that lead or deal. Your drafts stay yours.',
       },
 
       {

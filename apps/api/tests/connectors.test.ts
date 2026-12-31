@@ -9,7 +9,7 @@ let tom: Client;
 
 /** A small Google: tokens, one mailbox, and a list of everything that was asked. */
 const google = {
-  calls: [] as { path: string; form: URLSearchParams; auth: string | null }[],
+  calls: [] as { path: string; form: URLSearchParams; auth: string | null; body: string }[],
   tokenStatus: 200,
   sendStatus: 200,
   history: [] as string[],
@@ -47,7 +47,8 @@ const fakeGoogle: typeof fetch = async (input, init) => {
   const url = new URL(String(input));
   const path = `${url.hostname}${url.pathname}`;
   const form = new URLSearchParams(init?.body instanceof URLSearchParams ? init.body : '');
-  google.calls.push({ path, form, auth: new Headers(init?.headers).get('authorization') });
+  const body = init?.body instanceof Uint8Array ? Buffer.from(init.body).toString() : '';
+  google.calls.push({ path, form, auth: new Headers(init?.headers).get('authorization'), body });
   if (path === 'oauth2.googleapis.com/token')
     return google.tokenStatus === 200
       ? Response.json({ access_token: `access-${google.calls.length}`, refresh_token: 'refresh-1', expires_in: 3600 })
@@ -310,6 +311,71 @@ test('mail with only a contact stays off the timeline others see', async () => {
   expect(await timeline(priya)).toContain('Quiet subject');
   expect(await timeline(tom)).not.toContain('Quiet subject');
   expect(await timeline(admin)).not.toContain('Quiet subject');
+});
+
+test('a shared mailbox: colleagues answer in it by name, and its other mail stays private', async () => {
+  const share = (client: Client, isShared: boolean) => client('PUT', '/connectors/gmail/shared', { isShared });
+  expect((await share(priya, true)).status).toBe(403);
+  await callback(admin, { state: await connect(admin), code: 'c' });
+  const [adminId, tomId] = await Promise.all([api.userId('admin'), api.userId('tom')]);
+  const row = { connectorKey: 'gmail', userId: adminId };
+  await tom('POST', '/connectors/gmail/disconnect');
+  const send = (subject: string, threadId?: string, isSent = true) =>
+    tom('POST', '/emails', { to: ['client@example.org'], subject, body: 'Text', send: isSent, threadId });
+  expect((await send('Too early')).status).toBe(400);
+  expect((await share(admin, true)).status).toBe(204);
+  expect((await tom('GET', '/connectors/gmail')).body.teamMailbox).toBe('priya@gmail.example');
+  // The database refuses a second one, whatever the code does.
+  await expect(
+    api.db.connectorConnection.updateMany({ where: { connectorKey: 'gmail' }, data: { isShared: true } }),
+  ).rejects.toThrow();
+
+  const lead = (await tom('POST', '/leads', { fullName: 'Client', email: 'client@example.org' })).body;
+  mail('client', 'Client <client@example.org>', 'Team question');
+  mail('bank', 'Bank <bank@example.org>', 'Bank statement', { headers: { 'List-Unsubscribe': '<https://x>' } });
+  mail('walkin', 'Walk In <walkin@example.org>', 'First contact');
+  const { id } = await api.db.connectorConnection.findFirstOrThrow({ where: row });
+  google.recent = [];
+  await syncConnection(api.deps, id);
+  google.history = ['client', 'bank', 'walkin'];
+  await syncConnection(api.deps, id);
+  // Nobody in particular was written to, so nobody is assigned.
+  expect(await api.db.lead.findFirst({ where: { emailNormalized: 'walkin@example.org' } })).toMatchObject({
+    ownerId: null,
+  });
+  const inbox = (await tom('GET', '/emails/threads?folder=inbox')).body.data;
+  expect(inbox.map((t: { subject: string }) => t.subject)).toContain('Team question');
+  expect(JSON.stringify(inbox)).not.toContain('Bank statement');
+  const bank = await api.db.emailThread.findFirstOrThrow({ where: { subject: 'Bank statement' } });
+  expect((await tom('GET', `/emails/threads/${bank.id}`)).status).toBe(404);
+
+  const thread = inbox.find((t: { subject: string }) => t.subject === 'Team question');
+  // A draft in the shared conversation is its writer's alone.
+  expect((await send('Half an answer', thread.id, false)).status).toBe(202);
+  expect((await tom('GET', '/emails/threads?folder=drafts')).body.data).toHaveLength(1);
+  expect(JSON.stringify((await admin('GET', `/emails/threads/${thread.id}`)).body)).not.toContain('Half an answer');
+  expect(JSON.stringify((await admin('GET', '/emails/threads?folder=drafts')).body)).not.toContain('Team question');
+
+  expect((await send('Re: Team question', thread.id)).body.threadId).toBe(thread.id);
+  const message = await api.db.emailMessage.findFirstOrThrow({ where: { subject: 'Re: Team question' } });
+  google.calls.length = 0;
+  await sendQueuedEmail(api.deps, message.id, 1, false);
+  expect((await again(message.id)).status).toBe('SENT');
+  const { body } = google.calls.find((c) => c.path.endsWith('/messages/send')) ?? { body: '' };
+  expect(body).toContain('"threadId":"t-client"');
+  expect(body).toContain('<client@x>');
+  expect(body).toMatch(/From: .*Tom.*<priya@gmail\.example>/i);
+  expect((await tom('GET', `/leads/${lead.id}`)).body.lastChange.by.id).toBe(tomId);
+
+  // Mail already waiting is not sent once the owner stops sharing.
+  await send('Waiting', thread.id);
+  const waiting = await api.db.emailMessage.findFirstOrThrow({ where: { subject: 'Waiting' } });
+  expect((await share(admin, false)).status).toBe(204);
+  await sendQueuedEmail(api.deps, waiting.id, 1, false);
+  expect(await again(waiting.id)).toMatchObject({ status: 'FAILED' });
+  expect((await send('Too late')).status).toBe(400);
+  const log = await api.db.auditLog.findMany({ where: { entityId: id, action: { contains: 'shared' } } });
+  expect(log.map((l) => l.action).sort()).toEqual(['connector.shared', 'connector.unshared']);
 });
 
 test('turning an account off ends access to its mailbox', async () => {

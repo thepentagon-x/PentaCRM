@@ -81,6 +81,7 @@ model User {
   auditLogs        AuditLog[]
   imports          ImportJob[]
   emailThreads     EmailThread[]
+  emailMessages    EmailMessage[]
   connections      ConnectorConnection[]
   duplicateReviews DuplicateMatch[]
   reportSchedules  ReportSchedule[]
@@ -828,6 +829,9 @@ model EmailMessage {
   bodyText          String       @default("")
   /// As received, so not trusted. The web app cleans it and shows it in a sandboxed frame.
   bodyHtml          String?
+  /// Who wrote it in the CRM. Others can write from a shared mailbox too.
+  authorId          String?      @db.Uuid
+  author            User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
   /// Written by an automation, which the mail then says, so that other programs do not answer it.
   isAutomated       Boolean      @default(false)
   sentAt            DateTime?
@@ -838,6 +842,7 @@ model EmailMessage {
 
   @@unique([threadId, providerMessageId])
   @@index([threadId, sentAt])
+  @@index([authorId])
   @@index([status])
 }
 
@@ -1121,6 +1126,8 @@ model ConnectorConnection {
   secretsEncrypted   String?
   accountLabel       String?
   authExpiresAt      DateTime?
+  /// The whole team sends from this mailbox. At most one for each connector, see the migration.
+  isShared           Boolean            @default(false)
   syncCursor         String?
   lastSyncAt         DateTime?
   lastHealthCheckAt  DateTime?

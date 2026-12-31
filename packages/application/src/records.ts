@@ -17,7 +17,7 @@ import {
   toDate,
   type Ctx,
 } from './context';
-import { visibleNotes } from './mappers';
+import { visibleActivity, visibleNotes } from './mappers';
 
 const person = { select: { id: true, name: true } } as const;
 const parentOf = ({ leadId, dealId, contactId, organizationId }: Parent) => ({
@@ -69,7 +69,7 @@ export async function listActivities(
                 { organizationId: { not: null } },
               ],
             },
-      { OR: [{ isPrivate: false }, ...(ctx.actor.userId ? [{ actorId: ctx.actor.userId }] : [])] },
+      visibleActivity(ctx),
       q.type ? { type: { startsWith: q.type } } : {},
     ],
   };
@@ -396,9 +396,9 @@ export const threadScope = (ctx: Ctx): Prisma.EmailThreadWhereInput => ({
   ],
 });
 
-/** Drafts belong to the mailbox owner, even on a thread that others can read through a shared lead. */
+/** Drafts belong to whoever writes them, even on a thread that others can read. */
 export const visibleMessages = (ctx: Ctx): Prisma.EmailMessageWhereInput => ({
-  OR: [{ status: { not: 'DRAFT' } }, { thread: { ownerId: ctx.actor.userId } }],
+  OR: [{ status: { not: 'DRAFT' } }, ...(ctx.actor.userId ? [{ authorId: ctx.actor.userId }] : [])],
 });
 
 async function visibleAttachment(ctx: Ctx, id: string) {

@@ -95,6 +95,12 @@ export function connectRoutes(app: App, deps: AppDeps): void {
     params: c.idParams,
     run: (ctx, { params: { id } }) => s.replayWebhookEvent(ctx, id),
   });
+  add('PUT /connectors/:key/shared', {
+    summary: 'Let the team send from the mailbox you connected, or stop that',
+    params,
+    body: c.shareMailboxInput,
+    run: (ctx, { params: { key }, body }) => s.shareMailbox(ctx, key, body.isShared),
+  });
   add('POST /connectors/:key/disconnect', {
     summary: 'Erase the stored access',
     params,
