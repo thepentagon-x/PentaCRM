@@ -282,10 +282,10 @@ export const SETTINGS: PageInfo[] = [
     href: '/settings/audit',
     label: 'Audit log',
     icon: ScrollText,
-    intro: 'Who changed what.',
+    intro: 'Logins, changes and errors of the last three months.',
     guide: 'audit',
     permission: 'audit.view',
-    words: 'history security changes',
+    words: 'history security changes log login errors',
   },
 ];
 

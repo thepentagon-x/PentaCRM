@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { TOPICS } from '@/features/guide/content';
@@ -48,4 +48,35 @@ test('search needs every word, ignores accents, and puts titles first', () => {
   ).toBe('Currency');
   for (const word of ['theme', 'documentation', 'currency', 'password', 'gmail', 'black white', 'time zone'])
     expect(search([...PLACES, ...ACTIONS], word).length, word).toBeGreaterThan(0);
+});
+
+test('every name the guide shows in bold is still somewhere in the app', () => {
+  const root = join(import.meta.dirname, '../../..');
+  const files = globSync(
+    [
+      'apps/web/{features,components,lib}/**/*.{ts,tsx}',
+      'packages/{contracts,domain}/src/**/*.ts',
+      'packages/connectors/*/src/**/*.ts',
+    ],
+    { cwd: root },
+  ).filter((f) => !/node_modules|\.test\.|features.guide/.test(f));
+  const app = files
+    .map((f) => readFileSync(join(root, f), 'utf8'))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+  // Keys on a keyboard, and states that the screen makes from their code, such as REQUIRES_ATTENTION.
+  const isKnown = (name: string) =>
+    /^(⌘ K|Enter)$/.test(name) ||
+    app.includes(name.toLowerCase()) ||
+    app.includes(`'${name.toLowerCase().replaceAll(' ', '_')}'`) ||
+    app.includes(`${name.toLowerCase().replaceAll(' ', '_')}:`);
+  const texts = articles.flatMap((a) =>
+    [a.text, ...(a.steps ?? []), ...(a.points ?? []), a.tip].filter((t) => t !== undefined),
+  );
+  const names = texts.flatMap((t) => t.split('**').filter((_, i) => i % 2));
+  expect(names.length).toBeGreaterThan(200);
+  expect([...new Set(names)].filter((n) => !isKnown(n))).toEqual([]);
+  // An odd number of marks would show the rest of the sentence in bold.
+  expect(texts.filter((t) => t.split('**').length % 2 === 0)).toEqual([]);
 });

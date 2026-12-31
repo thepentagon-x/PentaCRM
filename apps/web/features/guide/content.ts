@@ -75,8 +75,34 @@ export const TOPICS: Topic[] = [
           'An admin invites you with a link. It works for seven days, and you choose your own password.',
           'Forgot it? Press **Forgot your password?** on the login page. The link you get works for one hour. If your workspace has no mail server, an admin is told and sends you a link.',
           'After ten failed tries you have to wait 15 minutes.',
+          'Normally you have to log in again after seven days, also if you use the CRM every day.',
           'To log out, click your name at the bottom left.',
         ],
+      },
+      {
+        id: 'who-sees-what',
+        title: 'Who sees which records',
+        points: [
+          'With the permission "See every lead, deal and related record" you see every lead, deal, contact and task. Managers and admins have it.',
+          'Everyone else sees the leads and deals assigned to them, and what belongs to those.',
+          'If your lead is assigned to someone else, it disappears from your lists.',
+          'Private notes, email drafts and mailboxes stay with their owner, whatever the role.',
+        ],
+      },
+      {
+        id: 'by-itself',
+        title: 'What happens by itself, and what does not',
+        points: [
+          'Leads arrive from forms, ads, WhatsApp, calls and email. Emails, messages and calls are added to the right lead.',
+          'Reminders, the activity list and the figures keep themselves up to date.',
+          'A lead never changes its stage by itself, not even after you send an email. You move it, or an automation does.',
+          'WhatsApp messages are sent only by a person. Emails are sent by a person, or by an automation that someone turned on.',
+        ],
+      },
+      {
+        id: 'message-changed',
+        title: '"Someone else changed this lead"',
+        text: 'A colleague saved it while you had it open. Reload the page and make your change again. This way nobody overwrites the work of someone else.',
       },
     ],
   },
@@ -125,7 +151,7 @@ export const TOPICS: Topic[] = [
         points: [
           'On the page of a lead, deal, contact or organization you can say "this lead" or "them".',
           'It sees only the records that you may see.',
-          'A chat is forgotten one hour after its first question.',
+          'A chat is forgotten one hour after its first question. **New chat** starts again at once, and **Stop** ends an answer.',
         ],
         tip: 'The AI can be wrong. Check what matters on the record itself.',
       },
@@ -147,6 +173,7 @@ export const TOPICS: Topic[] = [
           'Read it and change what you want. Fill in anything between [brackets].',
           'Press **Send email** or **Send** yourself. The AI never sends anything.',
         ],
+        tip: 'If a draft replaced your own text, press **Undo** to get it back.',
       },
       {
         id: 'ai-record',
@@ -192,8 +219,10 @@ export const TOPICS: Topic[] = [
           'Open **AI assistant** in Settings and press **Check connection**.',
         ],
         points: [
-          '**Monthly limit**: the AI stops for everyone when it is reached. Admins are told at 80%.',
+          '**Use the AI assistant**: turn it off to hide every AI button and stop all requests.',
+          '**Monthly limit in US dollars**: the AI stops for everyone when it is reached. Admins are told at 80%.',
           '**Read emails and WhatsApp messages**: turn it off to keep the text of conversations inside the CRM. Drafts and summaries are then less exact.',
+          '**Used this month** shows the cost by use and by person. The bill from Anthropic is what counts.',
           '**Label new leads by itself**: off at first. Try **Judge enquiry** on some real leads before you turn it on.',
         ],
         open: { href: '/settings/ai', label: 'Open AI settings' },
@@ -249,7 +278,7 @@ export const TOPICS: Topic[] = [
       {
         id: 'period',
         title: 'Choose the period and person',
-        text: 'Pick a period at the top right, or your own dates. People who see every record can also choose one salesperson. Everyone else sees their own figures.',
+        text: 'Pick a period at the top right, or your own dates. People who see every record can also choose one salesperson. Everyone else sees their own figures. The small percentage compares with the period before.',
         open: { href: '/dashboard', label: 'Open the dashboard' },
       },
       {
@@ -269,7 +298,7 @@ export const TOPICS: Topic[] = [
       {
         id: 'dashboard-links',
         title: 'From a figure to the leads',
-        text: 'Click a stage in **Leads by stage** to see those leads, or a name in **Follow up next** to open the lead. **Show table** turns the chart into numbers.',
+        text: 'Click a stage in **Leads by stage** to see those leads, or a name in **Follow up next** to open the lead. **Show table** turns the chart into numbers. **Leads by source**, **Campaign quality** and **Sales team** compare where leads came from and who works on them. The last one needs the permission for team reports.',
       },
       {
         id: 'dashboard-delay',
@@ -300,12 +329,31 @@ export const TOPICS: Topic[] = [
         open: { href: '/leads?new=1', label: 'Add a lead' },
       },
       {
+        id: 'who-gets-lead',
+        title: 'Who a new lead is assigned to',
+        points: [
+          'Added by hand: you, unless you may assign and choose someone else.',
+          'From an imported file: the person named in the file, or else whoever imports it.',
+          'From a form made here: the person chosen under **Assign new leads to**.',
+          'From an email: the owner of the mailbox it came to.',
+          'From the website forms API, Google Ads, Meta, WhatsApp or a call: nobody. Managers and admins are notified.',
+        ],
+        tip: 'To share new leads out by itself, make an automation with **Lead created** and **Assign the lead**. It can take turns between people.',
+      },
+      {
+        id: 'assign-lead',
+        title: 'Assign a lead to someone',
+        text: 'Press **Edit** on the lead and choose under **Assigned to**, or tick several in the list and use **Assign to…**. The person is notified.',
+        permission: 'records.assign',
+      },
+
+      {
         id: 'layouts',
         title: 'List, board and groups',
         points: [
           '**List**: a table. Click a heading to sort.',
-          '**Board**: a column for each stage. Drag a card to move the lead.',
-          '**Groups**: the table in groups, such as by stage or by person.',
+          '**Board**: a column for each stage. Drag a card to move the lead. A column shows up to 50 cards. Filter the board to find the others.',
+          '**Groups**: the table in groups, by stage, person, source or campaign.',
         ],
         tip: 'Without a mouse: move to a card with Tab, press Space, use the arrow keys, and press Space again to drop it.',
       },
@@ -315,7 +363,9 @@ export const TOPICS: Topic[] = [
         text: 'Drag its card on the board, or choose the stage at the top of the lead.',
         points: [
           'Some stages want certain fields filled in first. The CRM tells you which.',
+          'An admin can also limit which stage may follow which.',
           'For a lost lead you give the reason. Reasons are counted in the closed lost report.',
+          'The time and the person are kept in **Activity**.',
         ],
         permission: 'records.write',
       },
@@ -324,14 +374,16 @@ export const TOPICS: Topic[] = [
         title: 'Filter a list',
         steps: [
           'Press **Filter** and add a condition: a field, how to compare it, and a value.',
-          'Add more, and choose whether all of them or any of them must be true.',
+          'Add more, and choose whether all of them or any of them must be true. **Add group** combines both.',
+          'Press **Apply filter**. **Clear** removes it.',
         ],
+        points: ['Choose **is empty** to find what is missing, such as leads without a phone number.'],
         tip: 'The address of the page includes your filter, so you can bookmark it or send it to a colleague.',
       },
       {
         id: 'columns',
         title: 'Choose the columns',
-        text: 'Press **Columns** to show, hide and reorder them. Your custom fields are there too.',
+        text: 'Press **Columns** to show, hide and reorder them. For leads, your custom fields are there too.',
       },
       {
         id: 'views',
@@ -343,6 +395,8 @@ export const TOPICS: Topic[] = [
         points: [
           '**Pin above the list** keeps it one click away.',
           '**Share with everyone** needs a permission that managers and admins have.',
+          'To change your view, open it, adjust the list and choose **Update with current settings** in the same menu. **Delete view** is there too. Only the person who saved a view can do this.',
+          '**All records** brings back the plain list.',
         ],
       },
       {
@@ -352,7 +406,10 @@ export const TOPICS: Topic[] = [
           'Tick the leads in the list.',
           'Choose **Assign to…**, **Move to…**, **Edit fields** or **Archive** in the bar that appears.',
         ],
-        points: ['If some cannot be changed, the others still are, and you are told why.'],
+        points: [
+          'If some cannot be changed, the others still are, and you are told why.',
+          'Assigning and archiving need their own permissions.',
+        ],
         permission: 'records.write',
       },
       {
@@ -362,6 +419,7 @@ export const TOPICS: Topic[] = [
           '**Details**: the facts, the assigned person, value, follow-up and your custom fields.',
           '**Where they came from**: source, campaign, and the first and latest visit to your website with its advertising data.',
           'The tabs hold activity, emails, messages, notes, tasks, calls, comments, attachments and conversions.',
+          '**Tags** are words of your own, such as "trade fair". Separate them with commas in **Edit**, and filter by them.',
         ],
       },
       {
@@ -387,8 +445,9 @@ export const TOPICS: Topic[] = [
         id: 'archive',
         title: 'Archive or delete',
         points: [
-          '**Archive** takes a lead out of lists and figures but keeps everything. Find it with **Show archived leads** in the menu with the three dots, and restore it any time.',
+          '**Archive** takes a lead out of lists and figures but keeps everything. Find it with **Show archived leads** in the menu with the three dots, and restore it any time. An archived lead cannot be changed.',
           '**Delete** removes it with its notes, tasks and history for good. By default only admins can.',
+          'Deals, contacts and organizations work the same way.',
         ],
       },
       {
@@ -410,14 +469,16 @@ export const TOPICS: Topic[] = [
         title: 'Import a file',
         steps: [
           'Go to **Leads**, open the menu with the three dots and choose **Import leads**.',
-          'Choose a CSV or Excel file.',
-          'Check which field each column goes into. The first values help you.',
+          'Choose a CSV or Excel file. Its first row must hold the names of the columns.',
+          'Check which field each column goes into. The first values help you. A column for the name is required.',
           'Choose what happens when a lead with the same email or phone exists.',
           'Press **Import** at the bottom. You can leave the page while it runs.',
         ],
         points: [
+          '**Skip the row** changes nothing. **Fill in blanks on the existing lead** adds what is missing and overwrites nothing. **Add it anyway and mark it for review** adds a second lead to **Review duplicates**.',
+          'Stages, people, sources and campaigns are found by their name.',
           'A file can be 10 MB, with 10,000 rows and 100 columns.',
-          'Rows with a problem are listed with the reason.',
+          'Rows with a problem are listed with the reason. The others are still imported.',
         ],
         permission: 'records.import',
         open: { href: '/leads/import', label: 'Import leads' },
@@ -438,7 +499,10 @@ export const TOPICS: Topic[] = [
           'Compare the two leads.',
           'Choose **Different people**, or **Same person, keep the older lead**.',
         ],
-        tip: 'Keeping the older lead fills its blanks from the newer one and archives the newer one.',
+        points: [
+          'Two leads are listed when they share an email address or phone number.',
+          'Keeping the older lead fills its blanks from the newer one and archives the newer one. This needs the permission to archive.',
+        ],
         open: { href: '/leads/duplicates', label: 'Review duplicates' },
       },
     ],
@@ -461,9 +525,10 @@ export const TOPICS: Topic[] = [
         title: 'Work on a deal',
         points: [
           'Move it on the **Board** or with the stage at the top of the deal.',
-          'The stage sets the **probability**, unless you change it.',
-          'Notes, tasks, calls, emails and files work as on a lead.',
-          'Search, filters, columns, views and export work as in the list of leads.',
+          'Each stage has its **probability**. Moving the deal sets it, and you can change it with **Edit**.',
+          'For a lost deal you give the reason.',
+          'Notes, tasks, calls, emails, comments and files work as on a lead.',
+          'Search, filters, columns, views and export work as in the list of leads. Only leads have groups and changes to many at once.',
         ],
       },
     ],
@@ -477,14 +542,14 @@ export const TOPICS: Topic[] = [
       {
         id: 'add-contact',
         title: 'Add a contact or organization',
-        text: 'Press **New contact** or **New organization**. They are also added when you create a deal from a lead.',
+        text: 'Press **New contact** or **New organization**. **Filter** works as in the list of leads, and **Show archived** shows the archived ones. They are also added when you create a deal from a lead.',
         permission: 'records.write',
         open: { href: '/contacts?new=1', label: 'Add a contact' },
       },
       {
         id: 'contact-page',
         title: 'What is on their page',
-        text: 'The details, and every lead and deal with this person or company that you may see. A company also lists its people.',
+        text: 'The details, and every lead and deal with this person or company that you may see. A company also lists its people. The tabs keep notes, calls, emails and files, as on a lead. An organization has only notes and files.',
       },
       {
         id: 'delete-contact',
@@ -507,17 +572,19 @@ export const TOPICS: Topic[] = [
           'Give it a title, a due time, a priority and the person who should do it.',
           'Choose a **Reminder** if you want a notification before it is due.',
         ],
+        points: ['Giving a task to someone else needs the permission to assign.'],
+        permission: 'records.write',
         open: { href: '/tasks?new=1', label: 'Add a task' },
       },
       {
         id: 'finish-task',
         title: 'Finish a task',
-        text: 'Tick the box in front of it. Click the title to change it.',
+        text: 'Tick the box in front of it. Click the title to change it. **Delete task** is there too. It works for tasks you added, or if your role may delete records.',
       },
       {
         id: 'task-lists',
         title: 'My tasks, team tasks and overdue',
-        text: 'Switch at the top of the list, and narrow it by status, priority or person. The assigned person is notified when a task becomes overdue.',
+        text: 'Switch at the top of the list, and narrow it by status or priority. People who see every record can also choose a person. The assigned person is notified when a task becomes overdue.',
       },
     ],
   },
@@ -531,12 +598,12 @@ export const TOPICS: Topic[] = [
       {
         id: 'notes',
         title: 'Notes',
-        text: 'What you want to remember about this person. Write one and save it. You can edit it later.',
+        text: 'What you want to remember about this person. Write one and press **Add note**. Tick **Only visible to me** to keep it from everyone else, also from admins. Only you can change or delete your notes.',
       },
       {
         id: 'comments',
         title: 'Comments and mentions',
-        text: 'Talk with your team. Type **@** and choose a name to notify that person. Customers never see comments.',
+        text: 'Talk with your team. Type **@** and choose a name to notify that person. Customers never see comments. You can delete your own.',
       },
       {
         id: 'calls',
@@ -550,7 +617,7 @@ export const TOPICS: Topic[] = [
       {
         id: 'files',
         title: 'Attachments',
-        text: 'Attach files of up to 20 MB each. Whoever may open the record can download them.',
+        text: 'Attach files of up to 20 MB each. Whoever may open the record can download them. Only the person who added a file, or someone who may delete records, can delete it.',
       },
     ],
   },
@@ -580,14 +647,29 @@ export const TOPICS: Topic[] = [
         open: { href: '/email?new=1', label: 'Write an email' },
       },
       {
+        id: 'read-email',
+        title: 'Find your way in the mailbox',
+        points: [
+          '**Inbox**, **Sent** and **Drafts** are at the top. **Unread only** and the search box narrow the list.',
+          'Opening a conversation marks it as read. **Mark as unread** keeps it for later.',
+          'An email shows **Sending** until Gmail has taken it. If it could not be sent, you are notified and see why.',
+        ],
+      },
+      {
+        id: 'email-private',
+        title: 'Who can read your email',
+        text: 'Only you see your mailbox here. An email with a lead or deal can also be read by everyone who may open that lead or deal. Your drafts stay yours.',
+      },
+
+      {
         id: 'email-link',
         title: 'Which lead an email belongs to',
-        text: 'Mail with the address of a lead is shown on that lead. If the workspace allows it, someone new who writes to you becomes a lead.',
+        text: 'Mail with the address of a lead is shown on that lead. If the workspace allows it, someone new who writes to you becomes a lead assigned to you.',
       },
       {
         id: 'email-safe',
         title: 'Pictures in emails',
-        text: 'Pictures from the internet are not loaded, so the sender cannot see that you opened the mail.',
+        text: 'Pictures from the internet are not loaded, so the sender cannot see that you opened the mail. **Show plain text** shows only the words.',
       },
     ],
   },
@@ -606,7 +688,7 @@ export const TOPICS: Topic[] = [
       {
         id: 'templates',
         title: 'Why it asks for a template',
-        text: "WhatsApp allows free text only within 24 hours of the person's last message. After that you send a template that Meta has approved.",
+        text: "WhatsApp allows free text only within 24 hours of the person's last message. After that you send a template that Meta has approved. Press **Template**, choose one and fill in its gaps.",
       },
       {
         id: 'message-limits',
@@ -615,6 +697,7 @@ export const TOPICS: Topic[] = [
           'A message from an unknown number becomes a new lead.',
           'Photos, voice messages and files are mentioned here. Open WhatsApp to see them.',
           'The lead needs a phone number before you can write to it.',
+          'If a message was not delivered, you are notified.',
         ],
       },
     ],
@@ -628,7 +711,7 @@ export const TOPICS: Topic[] = [
       {
         id: 'for-you',
         title: 'For you',
-        text: 'You hear about leads, deals and tasks assigned to you, reminders, mentions, new email and messages, missed calls, and reports that are ready. Managers and admins also hear about a new lead that still has nobody assigned a minute after it arrived. The number in the menu counts what you have not read.',
+        text: 'You hear about leads, deals and tasks assigned to you, reminders, mentions, new email and messages, missed calls, emails and messages that could not be delivered, and reports that are ready. Automations can notify you too. Managers and admins also hear about a new lead that still has nobody assigned a minute after it arrived. The number in the menu counts what you have not read. **Mark all as read** clears it.',
         open: { href: '/notifications', label: 'Open notifications' },
       },
       { id: 'recent', title: 'Recent activity', text: 'The latest changes on all records you may see.' },
@@ -650,7 +733,7 @@ export const TOPICS: Topic[] = [
       {
         id: 'export-report',
         title: 'Download a report',
-        text: 'Press **CSV** or **Excel**. You get the period and person you see.',
+        text: 'Press **CSV** or **Excel**. You get the period and person you see. Choose them at the top right, as on the dashboard.',
         permission: 'records.export',
       },
       {
@@ -676,6 +759,12 @@ export const TOPICS: Topic[] = [
           'Under **Do this**, add the steps in order.',
           'Turn it **On** at the top and press **Save automation**.',
         ],
+        points: [
+          '**On a schedule** runs every hour, every day, every weekday or every Monday, once for each lead that matches.',
+          '**Only if** splits the steps: some for leads that match, others for the rest. **Wait** pauses before the next step.',
+          '**Assign the lead** can give it always to the same person or take turns between several.',
+        ],
+        tip: 'Example: when a lead is created and its source is Google Ads, assign it to someone and create a task to call within two hours.',
         permission: 'automations.manage',
         open: { href: '/automations/new', label: 'New automation' },
       },
@@ -708,7 +797,7 @@ export const TOPICS: Topic[] = [
       {
         id: 'automation-edit',
         title: 'Turning off and editing',
-        text: 'Turning it off also ends runs that are waiting. Editing does not change runs that have started.',
+        text: 'Turning it off also ends runs that are waiting. Editing does not change runs that have started. **Delete** removes it with its run history.',
       },
     ],
   },
@@ -756,7 +845,7 @@ export const TOPICS: Topic[] = [
       {
         id: 'leads-from-email',
         title: 'Create leads from incoming email',
-        text: 'When someone new writes to a connected mailbox, they are added as a lead.',
+        text: 'When someone new writes to a connected mailbox, they are added as a lead, assigned to the owner of that mailbox. Automatic replies and people who are already a lead are left out.',
         permission: 'settings.manage',
       },
     ],
@@ -778,15 +867,28 @@ export const TOPICS: Topic[] = [
         open: { href: '/settings/users', label: 'Open users and teams' },
       },
       {
+        id: 'user-links',
+        title: 'New invitation or forgotten password',
+        text: 'Open the person and press **Create a new invitation link** or **Create a password reset link**. Send it to them privately. Whoever opens the link sets the password.',
+        permission: 'users.manage',
+      },
+      {
+        id: 'change-role',
+        title: 'Change what someone may do',
+        text: 'Open the person, choose another role and press **Save user**. Their email address cannot be changed. You cannot change your own access. Another admin does that.',
+        permission: 'users.manage',
+      },
+
+      {
         id: 'disable-user',
         title: 'When someone leaves',
-        text: 'Open the person and disable them. They are logged out everywhere at once. Their records stay assigned to them until you give them to someone else.',
+        text: 'Open the person and press **Disable user**. They are logged out everywhere at once. Their records stay assigned to them until you give them to someone else. **Allow sign-in** lets them back in.',
         permission: 'users.manage',
       },
       {
         id: 'teams',
         title: 'Teams',
-        text: 'Group people who work together. A team does not change what they may see. Roles do that.',
+        text: 'Group people who work together. **Leads the team** marks who leads it. A team does not change what its members may see. Roles do that.',
         permission: 'users.manage',
       },
     ],
@@ -808,7 +910,7 @@ export const TOPICS: Topic[] = [
       {
         id: 'own-role',
         title: 'Make your own role',
-        text: 'Press **New role**, name it and tick what it may do. A change counts from the next click of everyone with that role. Nobody can give away more access than they have.',
+        text: 'Press **New role**, name it and tick what it may do. A change counts from the next click of everyone with that role. Nobody can give away more access than they have. The Admin role always has every permission. A role you made can be deleted once nobody has it.',
         permission: 'roles.manage',
       },
     ],
@@ -822,7 +924,7 @@ export const TOPICS: Topic[] = [
       {
         id: 'edit-stages',
         title: 'Add, change and reorder stages',
-        text: 'Use the arrows to reorder and the pencil to edit. A stage that still holds records can be turned off instead of deleted.',
+        text: 'Use the arrows to reorder and the pencil to edit. A stage that still holds records cannot be deleted. Turn off **In use** instead: it then takes no new records. **New records start here** marks the first stage.',
         permission: 'settings.manage',
         open: { href: '/settings/pipelines', label: 'Open pipelines' },
       },
@@ -834,6 +936,7 @@ export const TOPICS: Topic[] = [
           '**Qualified**: a real chance. Reaching it can be reported to Google Ads.',
           '**Won**: a sale. It can be reported too.',
           '**Lost**: the end without a sale. It asks for a reason.',
+          'Stages for deals have no **Qualified**, but a probability.',
         ],
         tip: 'Under **Counted on the dashboard as** you choose which stage counts as contacted, and which as a site visit or meeting.',
       },
@@ -841,6 +944,12 @@ export const TOPICS: Topic[] = [
         id: 'stage-rules',
         title: 'Fields that must be filled in first',
         text: 'Tick them under **Must be filled in first**. A lead cannot enter the stage without them.',
+        permission: 'settings.manage',
+      },
+      {
+        id: 'stage-order',
+        title: 'Which stage may come next',
+        text: 'Tick them under **Next stages allowed**. If none is ticked, a lead can move to any stage. This is for leads only.',
         permission: 'settings.manage',
       },
     ],
@@ -857,8 +966,11 @@ export const TOPICS: Topic[] = [
         steps: [
           'Press **New field**, name it and choose where it is used: leads, deals, contacts or organizations.',
           'Choose the type. It cannot be changed later.',
+          'For a choice from a list, write one choice per line. Then press **Save field**.',
         ],
         points: [
+          'A **Required** field must be filled in when a record is added.',
+          'To stop using a field, turn off **Show this field**. Its values are kept.',
           'The field appears in the form and on the record. Lead fields are also offered as a column, on lead forms and in imports.',
         ],
         permission: 'settings.manage',
@@ -918,9 +1030,16 @@ export const TOPICS: Topic[] = [
       {
         id: 'form-options',
         title: 'After someone sends the form',
-        text: 'Show a message or go to another page, and choose who new leads are assigned to.',
+        text: 'Show a message or go to another page, and choose under **Assign new leads to** who gets them.',
         permission: 'forms.manage',
       },
+      {
+        id: 'stop-form',
+        title: 'Change or stop a form',
+        text: 'Saving a published form updates it on your website at once. **Stop accepting answers** takes it out of use, and **Delete form** removes it. The leads it brought in stay.',
+        permission: 'forms.manage',
+      },
+
       {
         id: 'forms-api',
         title: 'Connect forms you already have',
@@ -929,7 +1048,12 @@ export const TOPICS: Topic[] = [
           'Give the key and the API address on that page to whoever runs the server behind your forms.',
           'Press **Send a test event** to see a lead arrive.',
         ],
-        tip: 'One key serves every form. A custom field fills by itself when the form uses the same name, and answers without a field are kept in the description.',
+        points: [
+          'One key serves every form. **Create a new key** replaces it: once you save, the old key stops working.',
+          'A custom field fills by itself when the form uses the same name. Answers without a field are kept in the description.',
+          'Each accepted submission is listed under **Received events**, also if no lead could be made from it. One with a wrong key or in an unreadable format is refused and not listed.',
+        ],
+        tip: 'The key belongs on the server behind your forms. Never put it in the code of a web page.',
         permission: 'connectors.manage',
         open: { href: '/settings/integrations/website-forms', label: 'Open website forms API' },
       },
@@ -967,6 +1091,21 @@ export const TOPICS: Topic[] = [
         permission: 'connectors.manage',
       },
       {
+        id: 'form-answers',
+        title: 'Choose where the answers of an ad form go',
+        text: 'Open **Meta lead ads** and look under **Lead forms**. Choose a field for each question and press **Save fields**. This counts for new leads. Answers without a field are kept in the description.',
+        permission: 'connectors.manage',
+      },
+      {
+        id: 'disconnect-service',
+        title: 'Refresh or disconnect',
+        points: [
+          '**Sync now** fetches new data at once instead of waiting.',
+          '**Connect again** renews the access when it has expired.',
+          '**Disconnect** erases the access. The records you already have stay.',
+        ],
+      },
+      {
         id: 'service-states',
         title: 'What the states mean',
         points: [
@@ -981,7 +1120,7 @@ export const TOPICS: Topic[] = [
       {
         id: 'failed-events',
         title: 'When an event failed',
-        text: 'Open the integration and look under **Received events**. **Process again** repeats a failed one.',
+        text: 'Open the integration and look under **Received events**. **Process again** repeats a failed one. **Send a test event** adds an invented person with the tag Test, so you can see that it works.',
         permission: 'connectors.manage',
       },
     ],
@@ -995,7 +1134,7 @@ export const TOPICS: Topic[] = [
       {
         id: 'how-conversions',
         title: 'How it works',
-        text: 'When a lead first becomes qualified or is won, the CRM reports it once. Without a recorded yes to the use of data for ads, it waits.',
+        text: 'When a lead first becomes qualified or is won, the CRM reports it once. Someone who declined the use of their data for ads is never reported. The settings of **Google Ads conversions** decide what happens when nothing is recorded.',
         permission: 'conversions.view',
         open: { href: '/settings/conversions', label: 'Open conversion uploads' },
       },
@@ -1013,7 +1152,7 @@ export const TOPICS: Topic[] = [
       {
         id: 'consent',
         title: 'Recording consent',
-        text: 'On a lead, press **Edit** and open **Advertising consent**. Record only what the person told you.',
+        text: 'On a lead, press **Edit** and open **Advertising consent**. Record only what the person told you. After that, open the waiting conversion and press **Send again**.',
       },
     ],
   },
@@ -1026,7 +1165,14 @@ export const TOPICS: Topic[] = [
       {
         id: 'read-audit',
         title: 'See who changed what',
-        text: 'Each line says when, who, what and on which record. Choose a kind or a person to narrow it down. For example, **Logins and passwords** also shows failed logins, and **Errors** shows what went wrong. Amounts, dates, statuses and people are shown before and after the change. Names, email addresses, phone numbers and notes are not copied into the log, so there it only says which field changed. Entries are removed by themselves after three months. The timeline of a lead, deal or contact stays.',
+        text: 'Each line says when, who, what and on which record. Choose a kind or a person to narrow it down.',
+        points: [
+          '**Logins and passwords** also shows failed logins. **Errors** shows what went wrong.',
+          'Amounts, dates, statuses, stages and assigned people are shown before and after the change.',
+          'For names, email addresses, phone numbers and notes it only says which field changed. The text itself is not copied into the log.',
+          'If you may not see every record, you see which fields changed, but not the values.',
+          'Entries are removed by themselves after three months. The activity of a lead or deal stays.',
+        ],
         permission: 'audit.view',
         open: { href: '/settings/audit', label: 'Open the audit log' },
       },

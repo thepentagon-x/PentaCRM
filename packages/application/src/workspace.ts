@@ -2,7 +2,7 @@
 import * as contracts from '@pentacrm/contracts';
 import type * as c from '@pentacrm/contracts';
 import { Prisma, type CustomFieldDefinition } from '@pentacrm/database';
-import { conflict, forbidden, invalid, notFound, requirePermission } from '@pentacrm/domain';
+import { can, conflict, forbidden, invalid, notFound, requirePermission } from '@pentacrm/domain';
 import { STAGE_REQUIRABLE_FIELDS } from '@pentacrm/domain/stages';
 import type { z } from 'zod';
 import { contactScope } from './access';
@@ -208,6 +208,7 @@ export async function readNotifications(ctx: Ctx, ids?: string[]): Promise<void>
   });
 }
 
+const RECORD_ENTRIES = new Set(['lead', 'deal', 'contact', 'organization', 'task', 'duplicate']);
 export async function listAudit(ctx: Ctx, q: z.output<typeof c.auditQuery>): Promise<c.Paged<c.AuditEntry>> {
   requirePermission(ctx.actor, 'audit.view');
   const where = { entityType: q.entityType, actorId: q.actorId };
@@ -220,13 +221,19 @@ export async function listAudit(ctx: Ctx, q: z.output<typeof c.auditQuery>): Pro
     }),
     ctx.db.auditLog.count({ where }),
   ]);
+  const seesAll = can(ctx.actor, 'records.read_all');
+  /** What an entry says about a record is only for people who may see every record. Others see which fields changed. */
+  const visible = (entityType: string, changes: Record<string, unknown>) =>
+    seesAll || !RECORD_ENTRIES.has(entityType)
+      ? changes
+      : Object.fromEntries(Object.entries(changes).filter(([key]) => key === 'fields' || key === 'via'));
   const data = rows.map((a) => ({
     id: a.id,
     actor: a.actor,
     action: a.action,
     entityType: a.entityType,
     entityId: a.entityId,
-    changes: a.changes as Record<string, unknown>,
+    changes: visible(a.entityType, a.changes as Record<string, unknown>),
     createdAt: iso(a.createdAt),
   }));
   return { data, page: q.page, pageSize: q.pageSize, total };
