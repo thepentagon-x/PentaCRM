@@ -23,7 +23,7 @@ test('colors and dark mode are saved, and shown before anything loads', async ({
   const blue = await color(page, '--color-accent');
   const saved = () => page.waitForResponse((r) => r.request().method() === 'PATCH' && r.ok());
 
-  await Promise.all([saved(), primary.getByRole('radio', { name: 'Green' }).check()]);
+  await Promise.all([saved(), primary.getByRole('radio', { name: 'Green' }).click()]);
   const green = await color(page, '--color-accent');
   expect(green).not.toBe(blue);
   expect(await color(page, '--color-select'), 'the other colors stay').toBe(blue);
