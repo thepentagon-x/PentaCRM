@@ -75,7 +75,7 @@ export const TOPICS: Topic[] = [
           'An admin invites you with a link. It works for seven days, and you choose your own password.',
           'Forgot it? Press **Forgot your password?** on the login page. The link you get works for one hour. If your workspace has no mail server, an admin is told and sends you a link.',
           'After ten failed tries you have to wait 15 minutes.',
-          'You stay logged in for seven days in the same browser.',
+          'Normally you have to log in again after seven days, also if you use the CRM every day.',
           'To log out, click your name at the bottom left.',
         ],
       },
@@ -83,9 +83,10 @@ export const TOPICS: Topic[] = [
         id: 'who-sees-what',
         title: 'Who sees which records',
         points: [
-          'With the permission "See every lead, deal and related record" you see everything. Managers and admins have it.',
+          'With the permission "See every lead, deal and related record" you see every lead, deal, contact and task. Managers and admins have it.',
           'Everyone else sees the leads and deals assigned to them, and what belongs to those.',
-          'If a lead is assigned to someone else, it disappears from your lists.',
+          'If your lead is assigned to someone else, it disappears from your lists.',
+          'Private notes, email drafts and mailboxes stay with their owner, whatever the role.',
         ],
       },
       {
@@ -95,7 +96,7 @@ export const TOPICS: Topic[] = [
           'Leads arrive from forms, ads, WhatsApp, calls and email. Emails, messages and calls are added to the right lead.',
           'Reminders, the activity list and the figures keep themselves up to date.',
           'A lead never changes its stage by itself, not even after you send an email. You move it, or an automation does.',
-          'Emails and messages are sent only by a person, or by an automation that someone turned on.',
+          'WhatsApp messages are sent only by a person. Emails are sent by a person, or by an automation that someone turned on.',
         ],
       },
       {
@@ -332,6 +333,7 @@ export const TOPICS: Topic[] = [
         title: 'Who a new lead is assigned to',
         points: [
           'Added by hand: you, unless you may assign and choose someone else.',
+          'From an imported file: the person named in the file, or else whoever imports it.',
           'From a form made here: the person chosen under **Assign new leads to**.',
           'From an email: the owner of the mailbox it came to.',
           'From the website forms API, Google Ads, Meta, WhatsApp or a call: nobody. Managers and admins are notified.',
@@ -350,7 +352,7 @@ export const TOPICS: Topic[] = [
         title: 'List, board and groups',
         points: [
           '**List**: a table. Click a heading to sort.',
-          '**Board**: a column for each stage. Drag a card to move the lead.',
+          '**Board**: a column for each stage. Drag a card to move the lead. A column shows up to 50 cards. Filter the board to find the others.',
           '**Groups**: the table in groups, by stage, person, source or campaign.',
         ],
         tip: 'Without a mouse: move to a card with Tab, press Space, use the arrow keys, and press Space again to drop it.',
@@ -577,7 +579,7 @@ export const TOPICS: Topic[] = [
       {
         id: 'finish-task',
         title: 'Finish a task',
-        text: 'Tick the box in front of it. Click the title to change it. There you can also use **Delete task**, if you added it.',
+        text: 'Tick the box in front of it. Click the title to change it. **Delete task** is there too. It works for tasks you added, or if your role may delete records.',
       },
       {
         id: 'task-lists',
@@ -1049,7 +1051,7 @@ export const TOPICS: Topic[] = [
         points: [
           'One key serves every form. **Create a new key** replaces it: once you save, the old key stops working.',
           'A custom field fills by itself when the form uses the same name. Answers without a field are kept in the description.',
-          'Each submission is listed under **Received events**, also when it could not be read.',
+          'Each accepted submission is listed under **Received events**, also if no lead could be made from it. One with a wrong key or in an unreadable format is refused and not listed.',
         ],
         tip: 'The key belongs on the server behind your forms. Never put it in the code of a web page.',
         permission: 'connectors.manage',
