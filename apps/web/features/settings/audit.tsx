@@ -42,6 +42,7 @@ function details({ entityType, changes }: AuditEntry, nameOf: (id: string) => st
   const [from, to] = [text(changes.from), text(changes.to)];
   if (from || to) return `${from ? nameOf(from) : 'Nobody'} → ${to ? nameOf(to) : 'Nobody'}`;
   if (Array.isArray(changes.fields)) return changes.fields.map((f) => fieldName(String(f))).join(', ') || '–';
+  if (text(changes.via)) return `By ${text(changes.via)}`;
   return text(changes.name) ?? (Object.keys(changes).map(fieldName).join(', ') || '–');
 }
 /** "dealValue" becomes "Deal value". */
@@ -125,7 +126,11 @@ export function AuditPage() {
                     : 'Unknown account'
                   : titleCase(a.entityType),
             },
-            { key: 'changes', label: 'Details', cell: (a) => details(a, nameOf) },
+            {
+              key: 'changes',
+              label: 'Details',
+              cell: (a) => <span className="block min-w-60 break-words whitespace-normal">{details(a, nameOf)}</span>,
+            },
           ]}
           paging={data && { ...data, onPage: state.setPage }}
         />
