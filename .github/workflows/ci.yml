@@ -71,22 +71,24 @@ jobs:
         if: github.event_name == 'push'
         with: { name: images, path: images.tar.gz, retention-days: 1, compression-level: 0 }
 
-  # A server downloads these images instead of building them. Only this job may write packages, and it runs no project code.
+  # A server downloads these images instead of building them. A release of a public repository can be read without a key.
+  # Only this job may write to the repository, and it runs no project code.
   publish:
     needs: [check, production]
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
-    permissions: { packages: write }
+    permissions: { contents: write }
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
     steps:
       - uses: actions/download-artifact@v4
         with: { name: images }
-      - env:
-          TOKEN: ${{ github.token }}
-        run: |
-          docker load -i images.tar.gz
-          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          for part in web api worker tools; do
-            image="ghcr.io/${GITHUB_REPOSITORY,,}:$part-$GITHUB_SHA"
-            docker tag "pentacrm-$part:latest" "$image"
-            docker push -q "$image"
-          done
+      - run: |
+          file="images-$GITHUB_SHA.tar.gz"
+          mv images.tar.gz "$file"
+          gh release view images >/dev/null 2>&1 ||
+            gh release create images --prerelease --target "$GITHUB_SHA" --title 'Images for the server' \
+              --notes 'The newest tested version, made by GitHub. The server downloads it by itself.'
+          gh release upload images "$file" --clobber
+          # Only the newest is needed.
+          gh release view images --json assets --jq '.assets[].name' | grep -vxF "$file" |
+            while read -r old; do gh release delete-asset images "$old" --yes; done
