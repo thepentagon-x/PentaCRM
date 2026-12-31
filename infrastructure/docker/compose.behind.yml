@@ -1,6 +1,5 @@
 # Added to compose.prod.yml on a server where another web server already holds ports 80 and 443. That one has the
 # certificate and passes requests on. See "On a server with other sites" in docs/DEPLOYMENT.md.
-x-build: &build { args: { TURBO_CONCURRENCY: 1 } }
 services:
   proxy:
     environment:
@@ -12,9 +11,8 @@ services:
     command: ['nginx', '-g', 'daemon off;']
     mem_limit: 256m
   # Limits, so that a fault here cannot take the memory of the other sites.
-  web: { build: *build, mem_limit: 1g }
-  api: { build: *build, mem_limit: 1g }
-  worker: { build: *build, mem_limit: 1g }
-  migrate: { build: *build }
+  web: { mem_limit: 1g }
+  api: { mem_limit: 1g }
+  worker: { mem_limit: 1g }
   postgres: { mem_limit: 1g }
   redis: { mem_limit: 512m }
