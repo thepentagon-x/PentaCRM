@@ -24,7 +24,8 @@
       automations in plain words, a monthly limit, and clear warnings when Claude does not work
 - [x] Managers and admins are notified of a new lead that nobody has
 - [x] Audit log: also logouts, notes, comments, calls, files, views and errors, with a filter; entries are removed after
-      three months
+      three months; old and new values only for fields that are not personal
+- [x] User guide checked against every screen; a test fails when it names a button that no longer exists
 
 ## In Progress
 Nothing.

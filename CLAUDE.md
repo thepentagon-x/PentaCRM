@@ -40,6 +40,7 @@ Read this and [ARCHITECTURE.md](ARCHITECTURE.md) before changing code.
 - Branch from `master` as `feature/<name>`. Conventional commits. Never push unless asked.
 - Before merging: `pnpm lint && pnpm typecheck && pnpm test && pnpm build`.
 - Update `TASKS.md`, and any document the change makes untrue, in the same branch.
+- A change that users can see also updates the user guide (`apps/web/features/guide/content.ts`) in the same branch.
 
 ## Do not touch
 - The `crm-dev` Frappe containers and `../FrappeCRM`. They are a read-only reference.

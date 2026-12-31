@@ -121,8 +121,9 @@ test('the audit log shows failed logins and can be narrowed down', async ({ page
     data: { fullName: 'Audit Value', dealValue: 2500, expectedCloseDate: '2030-02-01' },
   });
   await page.getByLabel('Kind').selectOption({ label: 'Leads' });
-  const edited = page.getByRole('row', { name: /Lead updated/ }).first();
-  await expect(edited).toContainText('Deal value: 1,500 → 2,500');
+  // Other tests change leads at the same time, so the newest line may be theirs.
+  const edited = page.getByRole('row', { name: /Lead updated.*Deal value: 1,500 → 2,500/ }).first();
+  await expect(edited).toBeVisible();
   await expect(edited).toContainText('Expected close date: empty → Feb 1, 2030');
   await expect(edited).toContainText('Full name');
   await expect(edited).not.toContainText('Audit Value');
