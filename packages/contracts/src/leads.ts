@@ -16,7 +16,7 @@ import {
 } from './common';
 import { filterGroup, filterParam, tag } from './filters';
 
-export const stageCategory = z.enum(['OPEN', 'QUALIFIED', 'WON', 'LOST']);
+export const stageCategory = z.enum(['OPEN', 'QUALIFIED', 'NOT_QUALIFIED', 'WON', 'LOST']);
 export type StageCategory = z.infer<typeof stageCategory>;
 
 export const stageSummary = z.object({ id, name: z.string(), color, category: stageCategory, position: z.number() });

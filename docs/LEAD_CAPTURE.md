@@ -182,13 +182,19 @@ curl -X POST http://localhost:3100/api/v1/webhooks/google-ads-lead-forms \
 
 ## Reporting conversions to Google Ads
 
-When a lead first becomes Qualified, or is first won, the CRM records a conversion and sends it through Google's
+When a lead first becomes Qualified or Not Qualified, or is first won, the CRM records a conversion and sends it through Google's
 Data Manager API. Going back and returning does not make a second one.
 
 1. In Google Ads, create a conversion action for each milestone with the source **Import, from clicks**. Copy the number
    after `ctId=` in its address. That is the conversion action ID. The name of the action is not used.
 2. Fill in Settings, Integrations, Google Ads conversions, and connect. It starts in **Test only** mode.
 3. Send a conversion, check that Google accepts it, then switch to **Live**.
+
+**Not Qualified** is for leads that were never right: spam, a wrong number, another service or area. A real prospect who
+chose someone else is Closed Lost, which is not reported. Google has no signal for a bad lead, so it gets a conversion
+action of its own, always with the value 0. Keep that action **Secondary** in Google Ads: it then shows which campaigns
+bring such leads. As Primary, bidding would look for more of them. What steers bidding is Qualified and Closed Won.
+Nothing that Google recorded can be taken back from the CRM.
 
 | Status | Meaning |
 | --- | --- |

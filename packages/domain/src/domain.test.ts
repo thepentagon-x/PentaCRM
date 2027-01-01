@@ -56,7 +56,14 @@ const stage = (over: Partial<d.StageRule>): d.StageRule => ({
   requiredFields: [],
   ...over,
 });
-const none: d.MilestoneDates = { contactedAt: null, qualifiedAt: null, meetingAt: null, wonAt: null, lostAt: null };
+const none: d.MilestoneDates = {
+  contactedAt: null,
+  qualifiedAt: null,
+  notQualifiedAt: null,
+  meetingAt: null,
+  wonAt: null,
+  lostAt: null,
+};
 
 describe('stage changes', () => {
   const now = new Date('2026-01-02T03:04:05Z');
@@ -64,6 +71,12 @@ describe('stage changes', () => {
     const first = d.enterStage(stage({ category: 'QUALIFIED' }), none, now);
     expect(first).toEqual({ dates: { qualifiedAt: now }, milestones: ['QUALIFIED'] });
     const again = d.enterStage(stage({ category: 'QUALIFIED' }), { ...none, ...first.dates }, new Date());
+    expect(again).toEqual({ dates: {}, milestones: [] });
+  });
+  it('raises Not qualified once, and does not count the lead as lost', () => {
+    const first = d.enterStage(stage({ category: 'NOT_QUALIFIED' }), none, now);
+    expect(first).toEqual({ dates: { notQualifiedAt: now }, milestones: ['NOT_QUALIFIED'] });
+    const again = d.enterStage(stage({ category: 'NOT_QUALIFIED' }), { ...none, ...first.dates }, new Date());
     expect(again).toEqual({ dates: {}, milestones: [] });
   });
   it('raises Won after Qualified, and does not invent Qualified', () => {

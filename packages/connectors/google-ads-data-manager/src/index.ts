@@ -16,6 +16,7 @@ export const settings = z
     operatingAccountId: account,
     loginAccountId: account.nullable().default(null),
     qualifiedActionId: digits(null, 'Enter the numeric ID of the conversion action').nullable().default(null),
+    notQualifiedActionId: digits(null, 'Enter the numeric ID of the conversion action').nullable().default(null),
     wonActionId: digits(null, 'Enter the numeric ID of the conversion action').nullable().default(null),
     currency: z.string().regex(/^[A-Z]{3}$/, 'Use a three-letter currency code, for example USD'),
     consentPolicy: z.enum(['require', 'pass_on']).default('require'),
@@ -28,15 +29,24 @@ export const settings = z
     path: ['qualifiedActionId'],
     message: 'Enter at least one conversion action',
   })
-  .refine((c) => !c.qualifiedActionId || c.qualifiedActionId !== c.wonActionId, {
-    path: ['wonActionId'],
-    message: 'Use a different conversion action for each milestone',
+  .superRefine((c, ctx) => {
+    // Good and bad leads under one action would teach Google the opposite of what is meant.
+    const used = new Set<string>();
+    for (const key of ['qualifiedActionId', 'notQualifiedActionId', 'wonActionId'] as const) {
+      const action = c[key];
+      if (action && used.has(action))
+        ctx.addIssue({ code: 'custom', path: [key], message: 'Use a different conversion action for each milestone' });
+      if (action) used.add(action);
+    }
   });
 export type Settings = z.infer<typeof settings>;
 
 /** Sends an invented event with `validateOnly`. Google checks access, accounts and actions, and records nothing. */
 async function check(s: Session<Settings>) {
-  const actions = [s.config.qualifiedActionId, s.config.wonActionId].filter((a) => a !== null);
+  const actions = [s.config.qualifiedActionId, s.config.notQualifiedActionId, s.config.wonActionId].filter(
+    // Settings saved before Not qualified existed do not have it.
+    (a): a is string => !!a,
+  );
   try {
     await s.http(INGEST, {
       method: 'POST',
@@ -96,6 +106,13 @@ export const googleAdsDataManager = defineConnector<Settings>({
       type: 'text',
       required: false,
       help: 'The number after ctId= in the address of the conversion action. Its name does not work here.',
+    },
+    {
+      key: 'notQualifiedActionId',
+      label: 'Conversion action ID for Not qualified',
+      type: 'text',
+      required: false,
+      help: 'Sent with the value 0. Keep this action Secondary in Google Ads. As Primary, Google would look for more such leads.',
     },
     { key: 'wonActionId', label: 'Conversion action ID for Closed won', type: 'text', required: false },
     { key: 'currency', label: 'Default currency', type: 'text', required: true, help: 'For example USD.' },

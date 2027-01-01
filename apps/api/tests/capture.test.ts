@@ -255,7 +255,7 @@ test('a failed event says why, and can be processed again', async () => {
 // ───────────── Conversions ─────────────
 
 const manageApi = {
-  calls: [] as { path: string; json: { validateOnly?: boolean; events?: object[] } | null }[],
+  calls: [] as { path: string; json: { validateOnly?: boolean; destinations?: object[]; events?: object[] } | null }[],
   ingest: { status: 200, body: { requestId: 'req-1' } as object },
   status: { requestStatusPerDestination: [{ requestStatus: 'PROCESSING' }] } as object,
 };
@@ -279,6 +279,7 @@ const adsConfig = (over: object = {}) => ({
     operatingAccountId: '123-456-7890',
     qualifiedActionId: '11',
     wonActionId: '22',
+    notQualifiedActionId: '33',
     currency: 'USD',
     uploadMode: 'live',
     ...over,
@@ -287,7 +288,12 @@ const adsConfig = (over: object = {}) => ({
 const stageIds = async () => {
   const stages = await api.db.leadStage.findMany();
   const idOf = (category: string) => stages.find((s) => s.category === category)?.id ?? '';
-  return { open: idOf('OPEN'), qualified: idOf('QUALIFIED'), won: idOf('WON') };
+  return {
+    open: idOf('OPEN'),
+    qualified: idOf('QUALIFIED'),
+    notQualified: idOf('NOT_QUALIFIED'),
+    won: idOf('WON'),
+  };
 };
 const newLead = async (email: string, over: object = {}) => {
   const { body, status } = await manager('POST', '/leads', {
@@ -302,7 +308,7 @@ const newLead = async (email: string, over: object = {}) => {
   expect(status, JSON.stringify(body)).toBe(201);
   return body.id as string;
 };
-const conversionOf = (leadId: string, milestone: 'QUALIFIED' | 'CLOSED_WON' = 'QUALIFIED') =>
+const conversionOf = (leadId: string, milestone: 'QUALIFIED' | 'NOT_QUALIFIED' | 'CLOSED_WON' = 'QUALIFIED') =>
   api.db.conversionEvent.findUnique({ where: { leadId_milestone: { leadId, milestone } } });
 const later = (minutes: number) => new Date(Date.now() + minutes * 60_000);
 const qualify = async (email: string, over: object = {}) => {
@@ -366,6 +372,29 @@ test('a real upload is only a success once Google has processed it', async () =>
   expect(won).not.toBe(id);
   const log = (await manager('GET', `/conversions/${id}`)).body.logs;
   expect(log.map((l: { outcome: string }) => l.outcome)).toEqual(['succeeded', 'processing', 'accepted']);
+});
+
+test('a lead that is not qualified is reported under its own action, worth nothing', async () => {
+  const leadId = await newLead('wrong-number@example.org');
+  const { open, qualified, notQualified } = await stageIds();
+  const move = async (stageId: string) =>
+    expect((await manager('POST', `/leads/${leadId}/stage`, { stageId })).status).toBe(200);
+  // No reason is asked for, and going back and returning is not a second one.
+  for (const stageId of [qualified, notQualified, open, notQualified]) await move(stageId);
+  expect(await api.db.outboxEvent.count({ where: { type: 'lead.not_qualified', entityId: leadId } })).toBe(1);
+  expect(await api.db.lead.findUnique({ where: { id: leadId } })).toMatchObject({ lostAt: null, lostReason: null });
+
+  const id = (await startConversion(api.deps, leadId, 'NOT_QUALIFIED')) ?? '';
+  await runConversion(api.deps, id);
+  expect(manageApi.calls).toHaveLength(1);
+  const sent = manageApi.calls[0]?.json;
+  expect(sent?.destinations).toMatchObject([{ productDestinationId: '33' }]);
+  // The deal value of 500 would make a bad lead look like a good one.
+  expect(sent?.events).toMatchObject([{ conversionValue: 0, currency: 'EUR', adIdentifiers: { gclid: 'Gclid-1' } }]);
+
+  const good = await startConversion(api.deps, leadId, 'QUALIFIED');
+  expect(good).not.toBe(id);
+  expect(await conversionOf(leadId)).toMatchObject({ conversionActionId: '11' });
 });
 
 test('nothing is sent without consent, identifiers or a real lead', async () => {

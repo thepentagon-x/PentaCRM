@@ -31,8 +31,8 @@ export async function leadByPhone(tx: Tx, phone: string, isTest: boolean) {
     orderBy: { createdAt: 'asc' },
     select: { id: true, fullName: true, ownerId: true, contactId: true, stage: { select: { category: true } } },
   });
-  // Someone who comes back after a lost lead belongs to the new one.
-  const open = leads.filter((l) => l.stage.category !== 'LOST');
+  // Someone who comes back after a lead that led nowhere belongs to the new one.
+  const open = leads.filter((l) => l.stage.category !== 'LOST' && l.stage.category !== 'NOT_QUALIFIED');
   if (open.length < 2) return open[0] ?? leads.at(-1) ?? null;
   // Only what this number really sent counts. Calls that people log or start prove nothing.
   const where = {

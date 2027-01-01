@@ -165,3 +165,32 @@ test('a new lead reaches the AI queue when sorting is on', async () => {
     await redis.quit();
   }
 }, 20_000);
+
+test('a lead that is not qualified becomes a conversion by itself', async () => {
+  await t.db.connectorConnection.create({
+    data: { connectorKey: 'google-ads-data-manager', label: 'Google Ads', status: 'DEMO' },
+  });
+  const stage = await t.db.leadStage.findFirstOrThrow({ where: { category: 'NOT_QUALIFIED' } });
+  const lead = await t.db.lead.create({
+    data: {
+      fullName: 'Spam',
+      stageId: stage.id,
+      notQualifiedAt: new Date(),
+      dealValue: 900,
+      adUserDataConsent: 'GRANTED',
+    },
+  });
+  await t.db.outboxEvent.create({ data: { type: 'lead.not_qualified', entityType: 'lead', entityId: lead.id } });
+  const redis = new Redis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6390', { maxRetriesPerRequest: null });
+  const { stop } = await startJobs(deps(), redis, pino({ level: 'silent' }), { prefix: `test-${crypto.randomUUID()}` });
+  try {
+    await vi.waitFor(async () => {
+      const row = await t.db.conversionEvent.findFirstOrThrow({ where: { leadId: lead.id } });
+      expect(row).toMatchObject({ milestone: 'NOT_QUALIFIED', conversionActionId: 'demo-not-qualified' });
+      expect(row.value?.toNumber()).toBe(0);
+    }, 10_000);
+  } finally {
+    await stop();
+    await redis.quit();
+  }
+}, 20_000);

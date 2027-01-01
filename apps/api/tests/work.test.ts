@@ -241,6 +241,11 @@ test('reminders are sent once, to the right person', async () => {
   const id = await api.userId('priya');
   expect(sent.map((n) => n.userId)).toEqual([id, id]);
   expect(await sendReminders(api.deps)).toBe(0);
+
+  // Nobody has to follow up a lead that turned out not to be one.
+  const stage = await api.db.leadStage.findFirstOrThrow({ where: { category: 'NOT_QUALIFIED' } });
+  await api.db.lead.create({ data: { fullName: 'Spam', stageId: stage.id, ownerId: id, followUpAt: days(-1) } });
+  expect(await sendReminders(api.deps)).toBe(0);
 });
 
 test('managers and admins hear once about a new lead that nobody has', async () => {

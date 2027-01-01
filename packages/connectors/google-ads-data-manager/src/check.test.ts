@@ -17,6 +17,8 @@ test('settings are safe by default and refuse mix-ups', () => {
     { qualifiedActionId: 'Qualified lead' },
     { qualifiedActionId: undefined },
     { wonActionId: '11' },
+    { notQualifiedActionId: '11' },
+    { notQualifiedActionId: '22', wonActionId: '22' },
     { currency: 'dollars' },
   ])
     expect(settings.safeParse({ ...valid, ...wrong }).success, JSON.stringify(wrong)).toBe(false);

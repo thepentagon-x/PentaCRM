@@ -481,7 +481,7 @@ export const TOOLS: Record<string, Tool> = {
             { label: 'Stage', from: record.stage.name, to: stage.name },
             ...(input.lostReason ? [{ label: 'Reason', to: input.lostReason }] : []),
           ],
-          ...(stage.category === 'QUALIFIED' || stage.category === 'WON'
+          ...(['QUALIFIED', 'NOT_QUALIFIED', 'WON'].includes(stage.category)
             ? { warning: 'This can report a conversion to Google Ads, which cannot be taken back here.' }
             : {}),
         },

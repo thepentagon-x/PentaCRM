@@ -1,6 +1,9 @@
 import { conflict, invalid } from './errors';
 
-export type StageCategory = 'OPEN' | 'QUALIFIED' | 'WON' | 'LOST';
+export type StageCategory = 'OPEN' | 'QUALIFIED' | 'NOT_QUALIFIED' | 'WON' | 'LOST';
+
+/** Where nobody works on a record any more. */
+export const CLOSED_CATEGORIES = ['NOT_QUALIFIED', 'WON', 'LOST'] as const satisfies StageCategory[];
 
 export interface StageRule {
   id: string;
@@ -11,11 +14,12 @@ export interface StageRule {
   requiredFields: string[];
 }
 
-export type Milestone = 'QUALIFIED' | 'CLOSED_WON';
+export type Milestone = 'QUALIFIED' | 'NOT_QUALIFIED' | 'CLOSED_WON';
 
 export interface MilestoneDates {
   contactedAt: Date | null;
   qualifiedAt: Date | null;
+  notQualifiedAt: Date | null;
   meetingAt: Date | null;
   wonAt: Date | null;
   lostAt: Date | null;
@@ -72,6 +76,10 @@ export function enterStage(
   if (to.category === 'QUALIFIED' && !dates.qualifiedAt) {
     set.qualifiedAt = at;
     milestones.push('QUALIFIED');
+  }
+  if (to.category === 'NOT_QUALIFIED' && !dates.notQualifiedAt) {
+    set.notQualifiedAt = at;
+    milestones.push('NOT_QUALIFIED');
   }
   if (to.category === 'WON' && !dates.wonAt) {
     set.wonAt = at;

@@ -13,7 +13,7 @@ Google Ads conversion tracking. Built with Next.js, Fastify, PostgreSQL and Redi
 - **Deals, contacts, organizations, tasks, notes, comments, files** and one timeline for each record.
 - **Lead capture:** forms for your website, a REST endpoint, and lead forms from Google Ads and Meta. The ad, campaign and
   click ID stay with the lead.
-- **Google Ads conversions:** Qualified and Closed Won are reported through Google's Data Manager API, once, with visible
+- **Google Ads conversions:** Qualified, Not Qualified and Closed Won are reported through Google's Data Manager API, once, with visible
   status and retries.
 - **Email, WhatsApp and calls** beside the lead, through Gmail, WhatsApp Business and Twilio.
 - **Automations**, reminders, a dashboard, reports and scheduled report notices.

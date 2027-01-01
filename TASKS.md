@@ -26,6 +26,7 @@
 - [x] Each lead shows who last did something there, and when
 - [x] One mailbox for the team: everyone sends from the company's address under their own name
 - [x] Disconnecting a mailbox removes its emails from the CRM everywhere
+- [x] Not Qualified stage, reported to Google Ads under its own conversion action with the value 0
 - [x] Managers and admins are notified of a new lead that nobody has
 - [x] Audit log: also logouts, notes, comments, calls, files, views and errors, with a filter; entries are removed after
       three months; old and new values only for fields that are not personal

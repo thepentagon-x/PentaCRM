@@ -225,6 +225,7 @@ export const submissionQuery = z.object({
 export type SubmissionQuery = z.infer<typeof submissionQuery>;
 
 // Conversions
+export const conversionMilestone = z.enum(['QUALIFIED', 'NOT_QUALIFIED', 'CLOSED_WON']);
 export const conversionStatus = z.enum([
   'PENDING',
   'PROCESSING',
@@ -237,7 +238,7 @@ export type ConversionStatus = z.infer<typeof conversionStatus>;
 export const conversion = z.object({
   id,
   lead: ref.nullable(),
-  milestone: z.enum(['QUALIFIED', 'CLOSED_WON']),
+  milestone: conversionMilestone,
   transactionId: z.string(),
   conversionActionId: z.string().nullable(),
   occurredAt: isoDate,
@@ -305,7 +306,7 @@ export const automationAction = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('call_webhook'), url: httpUrl }),
   z.object({ type: z.literal('create_activity'), summary: z.string().trim().min(1).max(500) }),
-  z.object({ type: z.literal('start_conversion'), milestone: z.enum(['QUALIFIED', 'CLOSED_WON']) }),
+  z.object({ type: z.literal('start_conversion'), milestone: conversionMilestone }),
 ]);
 export type AutomationAction = z.infer<typeof automationAction>;
 const simpleStep = z.union([

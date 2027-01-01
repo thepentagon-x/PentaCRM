@@ -3,7 +3,16 @@ import { REPORTS, type Dashboard, type Report, type ReportBucket, type ReportKey
 import * as contracts from '@pentacrm/contracts';
 import type * as c from '@pentacrm/contracts';
 import { Prisma } from '@pentacrm/database';
-import { addDays, can, dayIn, requirePermission, resolveRange, startOfDay, type DateRange } from '@pentacrm/domain';
+import {
+  CLOSED_CATEGORIES,
+  addDays,
+  can,
+  dayIn,
+  requirePermission,
+  resolveRange,
+  startOfDay,
+  type DateRange,
+} from '@pentacrm/domain';
 import type { z } from 'zod';
 import { cached } from './cache';
 import { iso, ownScope, requireUser, settingsOf, type Ctx } from './context';
@@ -132,8 +141,6 @@ const buckets = (rows: Awaited<ReturnType<typeof named>>, limit = 8): ReportBuck
     revenue: counts.revenue,
   }));
 
-const CLOSED = ['WON', 'LOST'] as const;
-
 /** Kept for a few seconds under the person and what they may see. Their own changes show at once. */
 export const getDashboard = (ctx: Ctx, input: RangeInput): Promise<Dashboard> =>
   cached(
@@ -152,7 +159,7 @@ async function loadDashboard(ctx: Ctx, input: RangeInput): Promise<Dashboard> {
   const ownerId = ownerOf(ctx, input);
   const own = ownerId ? { ownerId } : {};
   const current = facts(range, ownerId, currency);
-  const openLeads = { ...own, archivedAt: null, stage: { category: { notIn: [...CLOSED] } } };
+  const openLeads = { ...own, archivedAt: null, stage: { category: { notIn: [...CLOSED_CATEGORIES] } } };
   const endOfToday = startOfDay(addDays(dayIn(now, timezone), 1), timezone);
 
   const [total, before, days, sources, campaigns, team, stages, totalLeads, deals, need, overdue, followUps, foreign] =
@@ -171,7 +178,7 @@ async function loadDashboard(ctx: Ctx, input: RangeInput): Promise<Dashboard> {
       ctx.db.lead.count({ where: { ...own, archivedAt: null } }),
       ctx.db.deal.groupBy({
         by: ['currency'],
-        where: { ...own, archivedAt: null, stage: { category: { notIn: [...CLOSED] } } },
+        where: { ...own, archivedAt: null, stage: { category: { notIn: [...CLOSED_CATEGORIES] } } },
         _count: true,
         _sum: { value: true },
       }),
@@ -355,7 +362,7 @@ export async function getReport(ctx: Ctx, key: ReportKey, input: RangeInput): Pr
         }),
         ctx.db.lead.groupBy({
           by: ['ownerId'],
-          where: { ...own, archivedAt: null, stage: { category: { notIn: [...CLOSED] } } },
+          where: { ...own, archivedAt: null, stage: { category: { notIn: [...CLOSED_CATEGORIES] } } },
           _count: true,
         }),
         ctx.db.lead.groupBy({
@@ -365,7 +372,7 @@ export async function getReport(ctx: Ctx, key: ReportKey, input: RangeInput): Pr
             archivedAt: null,
             contactedAt: null,
             qualifiedAt: null,
-            stage: { category: { notIn: [...CLOSED] } },
+            stage: { category: { notIn: [...CLOSED_CATEGORIES] } },
           },
           _count: true,
         }),

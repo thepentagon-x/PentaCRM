@@ -243,7 +243,7 @@ export interface CallOperations<C> {
 }
 
 // ───────────── Conversions ─────────────
-export type Milestone = 'QUALIFIED' | 'CLOSED_WON';
+export type Milestone = 'QUALIFIED' | 'NOT_QUALIFIED' | 'CLOSED_WON';
 export interface ConversionSettings {
   /** Null for a milestone that is not reported. */
   actionIds: Record<Milestone, string | null>;

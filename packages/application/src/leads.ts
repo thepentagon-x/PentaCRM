@@ -297,7 +297,7 @@ export async function createLeadIn(
   const now = new Date();
   const entered = enterStage(
     stage,
-    { contactedAt: null, qualifiedAt: null, meetingAt: null, wonAt: null, lostAt: null },
+    { contactedAt: null, qualifiedAt: null, notQualifiedAt: null, meetingAt: null, wonAt: null, lostAt: null },
     now,
   );
   const top = await tx.lead.aggregate({ where: { stageId: stage.id }, _min: { boardRank: true } });
@@ -390,6 +390,7 @@ export async function createLead(ctx: Ctx, input: CreateLead): Promise<c.Lead> {
 
 async function emitMilestones(tx: Tx, ctx: Ctx, leadId: string, stage: LeadStage, milestones: string[]) {
   if (milestones.includes('QUALIFIED')) await addEvent(tx, ctx, 'lead.qualified', 'lead', leadId);
+  if (milestones.includes('NOT_QUALIFIED')) await addEvent(tx, ctx, 'lead.not_qualified', 'lead', leadId);
   if (milestones.includes('CLOSED_WON')) await addEvent(tx, ctx, 'lead.won', 'lead', leadId);
   if (stage.category === 'WON' || stage.category === 'LOST')
     await addEvent(tx, ctx, 'lead.closed', 'lead', leadId, { outcome: stage.category });

@@ -160,6 +160,7 @@ model UserToken {
 enum StageCategory {
   OPEN
   QUALIFIED
+  NOT_QUALIFIED
   WON
   LOST
 }
@@ -264,6 +265,7 @@ model Lead {
   /// First time each milestone was reached. Never cleared by moving backward.
   contactedAt              DateTime?
   qualifiedAt              DateTime?
+  notQualifiedAt           DateTime?
   meetingAt                DateTime?
   wonAt                    DateTime?
   lostAt                   DateTime?
@@ -1204,6 +1206,7 @@ model WebhookDelivery {
 enum ConversionMilestone {
   QUALIFIED
   CLOSED_WON
+  NOT_QUALIFIED
 }
 
 enum ConversionStatus {

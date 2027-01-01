@@ -14,6 +14,7 @@ import {
   notFound,
   requirePermission,
   type Actor,
+  type Milestone,
 } from '@pentacrm/domain';
 import { z } from 'zod';
 import { actorForUser } from './auth';
@@ -571,7 +572,7 @@ async function nextInTurn(tx: Tx, automationId: string, userIds: string[]): Prom
   return userIds.filter((id) => active.some((u) => u.id === id)).sort((a, b) => since(a) - since(b))[0];
 }
 
-async function conversion(deps: Deps, leadId: string, milestone: 'QUALIFIED' | 'CLOSED_WON'): Promise<Outcome> {
+async function conversion(deps: Deps, leadId: string, milestone: Milestone): Promise<Outcome> {
   return (await startConversion(deps, leadId, milestone))
     ? done()
     : skipped('The lead has not reached this point, or conversions are not set up for it');

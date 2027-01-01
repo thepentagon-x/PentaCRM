@@ -556,6 +556,7 @@ function StepFields({
             onChange={(e) => onChange({ ...s, milestone: e.target.value as typeof s.milestone })}
           >
             <option value="QUALIFIED">Qualified</option>
+            <option value="NOT_QUALIFIED">Not qualified</option>
             <option value="CLOSED_WON">Closed won</option>
           </Select>
         </Field>
