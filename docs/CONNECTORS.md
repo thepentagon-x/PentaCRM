@@ -54,6 +54,10 @@ with the person who connected it. The database allows one shared mailbox.
 
 The first sync reads the last 30 days. After that the worker looks for new mail every two minutes.
 
+**Disconnecting a mailbox** removes its emails from the CRM for everyone, with their files, timeline lines and
+notifications. Gmail itself is not changed, and leads and contacts stay. Connecting again reads the last 30 days. Turning
+off a user erases only the access, so the emails on the team's leads stay. Backups hold removed email until they expire.
+
 Lead forms, the webhook and conversion uploads are described in [LEAD_CAPTURE.md](LEAD_CAPTURE.md).
 
 ## Connecting Meta lead ads and WhatsApp

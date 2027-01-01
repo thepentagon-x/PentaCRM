@@ -155,6 +155,8 @@ export const connector = z.object({
       lastSyncAt: isoDate.nullable(),
       lastHealthCheckAt: isoDate.nullable(),
       lastError: z.string().nullable(),
+      /** Emails in the CRM that came through this mailbox. Disconnecting removes them. */
+      storedEmails: z.number().int(),
     })
     .nullable(),
 });

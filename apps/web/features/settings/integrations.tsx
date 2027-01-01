@@ -126,11 +126,13 @@ export function ConnectorPage({ connectorKey }: { connectorKey: string }) {
     (isShared: boolean) => api(`/connectors/${connectorKey}/shared`, { method: 'PUT', body: { isShared } }),
     { success: 'Saved' },
   );
-  const disconnect = useAction(act('disconnect', '').run, { success: 'Disconnected' });
+  const disconnect = useAction(act('disconnect', '').run, { success: 'Done' });
   if (error && !c) return <ErrorState message={error.message} onRetry={() => void refetch()} />;
   if (!c) return <SkeletonRows />;
   const status = statusOf(c);
   const manage = c.scope === 'user' || can('connectors.manage');
+  const isMailbox = c.capabilities.includes('email');
+  const storedEmails = c.connection?.storedEmails ?? 0;
   const live = status === 'CONNECTED' || status === 'SYNCING' || status === 'ERROR' || status === 'DEMO';
   return (
     <div className="grid grid-cols-1 gap-4">
@@ -167,9 +169,16 @@ export function ConnectorPage({ connectorKey }: { connectorKey: string }) {
                   {live && status !== 'DEMO' ? 'Connect again' : 'Connect'}
                 </Button>
               )}
-              {live && (
-                <Button tip="Removes the access. Your records stay." onClick={() => setConfirm(true)}>
-                  Disconnect
+              {(live || storedEmails > 0) && (
+                <Button
+                  tip={
+                    isMailbox
+                      ? 'Removes the access and the emails of this mailbox from the CRM'
+                      : 'Removes the access. Your records stay.'
+                  }
+                  onClick={() => setConfirm(true)}
+                >
+                  {live ? 'Disconnect' : 'Remove its emails'}
                 </Button>
               )}
             </div>
@@ -268,9 +277,13 @@ export function ConnectorPage({ connectorKey }: { connectorKey: string }) {
       <Confirm
         open={confirm}
         onOpenChange={setConfirm}
-        title={`Disconnect ${c.name}?`}
-        description="Stored access is erased and syncing stops. Records already in the CRM stay."
-        action="Disconnect"
+        title={live ? `Disconnect ${c.name}?` : 'Remove the emails of this mailbox?'}
+        description={
+          isMailbox
+            ? `This removes ${storedEmails === 1 ? '1 email' : `${storedEmails.toLocaleString()} emails`} of this mailbox from the CRM for everyone, with attachments, drafts and email that is waiting to be sent. Leads and contacts stay, and nothing is deleted in ${c.name} itself. This cannot be undone.`
+            : 'Stored access is erased and syncing stops. Records already in the CRM stay.'
+        }
+        action={live ? 'Disconnect' : 'Remove emails'}
         danger
         onConfirm={() => disconnect.mutate()}
       />

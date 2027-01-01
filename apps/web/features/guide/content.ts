@@ -662,6 +662,22 @@ export const TOPICS: Topic[] = [
         open: { href: '/settings/integrations/gmail', label: 'Open Gmail settings' },
       },
       {
+        id: 'disconnect-mailbox',
+        title: 'Disconnect your mailbox',
+        steps: [
+          'Go to **Settings**, **Integrations**, **Gmail** and press **Disconnect**.',
+          'Read how many emails will be removed, and confirm.',
+        ],
+        points: [
+          'Every email of that mailbox leaves the CRM for everyone: from the inbox, leads, deals, contacts, timelines and notifications, with attachments, drafts and email that is waiting to be sent. This cannot be undone.',
+          'Nothing is deleted in Gmail. Leads and contacts stay, also those that an email created.',
+          'If you connect again, the CRM reads the last 30 days of email from Gmail.',
+          'If the mailbox was disconnected earlier and its emails are still here, press **Remove its emails**.',
+          'When an admin turns off the account of a colleague, the emails on your leads stay.',
+        ],
+        open: { href: '/settings/integrations/gmail', label: 'Open Gmail settings' },
+      },
+      {
         id: 'write-email',
         title: 'Write, reply and save drafts',
         text: 'Press **New email**, or reply in a conversation. **Attach a file** adds files, and **Save draft** keeps it for later under **Drafts**.',
@@ -1123,7 +1139,7 @@ export const TOPICS: Topic[] = [
         points: [
           '**Sync now** fetches new data at once instead of waiting.',
           '**Connect again** renews the access when it has expired.',
-          '**Disconnect** erases the access. The records you already have stay.',
+          '**Disconnect** erases the access. The records you already have stay, except the emails of a mailbox: those are removed.',
         ],
       },
       {
@@ -1135,7 +1151,7 @@ export const TOPICS: Topic[] = [
           '**Connected**: ready to use.',
           '**Syncing**: fetching new data now.',
           '**Error**: the last check or sync failed. The page says why.',
-          '**Disconnected**: access was removed. Records you already have stay.',
+          '**Disconnected**: access was removed.',
         ],
       },
       {

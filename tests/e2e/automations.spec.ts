@@ -31,7 +31,9 @@ test('an automation built on screen runs for a new lead', async ({ page }, info)
 });
 
 test('a report can be downloaded as Excel and announced each week', async ({ page }) => {
-  await page.goto('/reports?report=conversions&range=this_quarter');
+  // Not "this quarter": in its first days it holds no demo leads from Google Ads.
+  const day = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
+  await page.goto(`/reports?report=conversions&range=custom&from=${day(90)}&to=${day(0)}`);
   await expect(page.getByRole('columnheader', { name: 'Processed by Google' })).toBeVisible();
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Excel' }).click()]);
   expect(file.suggestedFilename()).toMatch(/^conversions-.*\.xlsx$/);

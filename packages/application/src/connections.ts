@@ -26,6 +26,7 @@ import {
 import { z } from 'zod';
 import { MAPPABLE } from './capture';
 import { addAudit, addEvent, isoOrNull, requireUser, type Ctx, type Deps } from './context';
+import { removeMailIn } from './emails';
 
 type Secrets = Record<string, string>;
 /** Connections that may be used for work. */
@@ -116,6 +117,10 @@ async function connectorOut(ctx: Ctx, connector: Connector): Promise<c.Connector
       lastSyncAt: isoOrNull(access?.lastSyncAt ?? null),
       lastHealthCheckAt: isoOrNull(access?.lastHealthCheckAt ?? null),
       lastError: own ? (access?.lastError ?? null) : null,
+      storedEmails:
+        access && connector.capabilities.includes('email')
+          ? await ctx.db.emailMessage.count({ where: { thread: { connectionId: access.id } } })
+          : 0,
     },
   };
 }
@@ -531,8 +536,35 @@ export async function eraseAccess(tx: Tx, ctx: Ctx, row: ConnectorConnection): P
   };
 }
 
+/**
+ * Erases the access and, for a mailbox, every email that came through it. Can be repeated, which also removes
+ * what an earlier attempt left. Turning off a colleague's account erases only the access: the emails on the
+ * team's leads stay.
+ */
 export async function disconnect(ctx: Ctx, key: string): Promise<void> {
-  const { row } = await ownConnection(ctx, key);
-  const revoke = await ctx.db.$transaction((tx) => eraseAccess(tx, ctx, row));
-  await revoke();
+  const { connector, row } = await ownConnection(ctx, key);
+  // First and by itself, so that access ends even if removing the mail fails.
+  const hasAccess = row.status !== 'DISCONNECTED' || !!row.secretsEncrypted;
+  const revoke = hasAccess ? await ctx.db.$transaction((tx) => eraseAccess(tx, ctx, row)) : null;
+  try {
+    if (connector.capabilities.includes('email')) await removeMail(ctx, key, row.id);
+  } finally {
+    await revoke?.();
+  }
+}
+
+async function removeMail(ctx: Ctx, key: string, id: string): Promise<void> {
+  const files = await ctx.db.$transaction(
+    async (tx) => {
+      const removed = await removeMailIn(tx, id);
+      // Connecting again reads the recent mail from the beginning.
+      await tx.connectorConnection.update({ where: { id }, data: { syncCursor: null } });
+      if (removed.count > 0)
+        await addAudit(tx, ctx, 'connector.emails_removed', id, { connector: key, count: removed.count });
+      return removed.files;
+    },
+    // A full mailbox takes longer than the usual five seconds.
+    { timeout: 60_000 },
+  );
+  await ctx.files.remove(files);
 }

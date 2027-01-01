@@ -302,12 +302,14 @@ export const emailActivity = (
   type: 'email.received' | 'email.sent',
   subject: string,
   occurredAt: Date,
+  messageId: string,
 ) => {
   const isPrivate = !thread.leadId && !thread.dealId;
   return addActivity(tx, isPrivate ? { ...ctx, actor: { ...ctx.actor, userId: thread.ownerId } } : ctx, {
     type,
     summary: type === 'email.sent' ? 'sent an email' : 'received an email',
     detail: subject,
+    refId: messageId,
     leadId: thread.leadId,
     dealId: thread.dealId,
     contactId: isPrivate ? thread.contactId : null,
@@ -315,3 +317,35 @@ export const emailActivity = (
     occurredAt,
   });
 };
+
+/**
+ * Removes every email of a mailbox, with its files, timeline lines and notifications. Leads and contacts stay,
+ * also those an email created. Returns the files to delete once the transaction is saved.
+ */
+export async function removeMailIn(tx: Tx, connectionId: string): Promise<{ count: number; files: string[] }> {
+  const files = await tx.attachment.findMany({
+    where: { emailMessage: { thread: { connectionId } } },
+    select: { storageKey: true },
+  });
+  // Two statements, because one with OR compares every line with every email.
+  await tx.$executeRaw`
+    DELETE FROM "Activity" a USING "EmailMessage" m, "EmailThread" t
+    WHERE t."connectionId" = ${connectionId}::uuid AND m."threadId" = t.id
+      AND a.type IN ('email.received', 'email.sent') AND a.data->>'refId' = m.id::text`;
+  // Lines written before they named their email are found by its subject and its exact time.
+  await tx.$executeRaw`
+    DELETE FROM "Activity" a USING "EmailMessage" m, "EmailThread" t
+    WHERE t."connectionId" = ${connectionId}::uuid AND m."threadId" = t.id
+      AND a.data->>'refId' IS NULL AND a."occurredAt" = m."sentAt"
+      AND a.type = CASE m.direction WHEN 'INBOUND' THEN 'email.received' ELSE 'email.sent' END
+      AND coalesce(a.data->>'detail', '') = left(m.subject, 500)`;
+  await tx.$executeRaw`
+    DELETE FROM "Notification" n USING "EmailMessage" m, "EmailThread" t
+    WHERE t."connectionId" = ${connectionId}::uuid AND m."threadId" = t.id
+      AND split_part(n."dedupeKey", ':', 1) IN ('email', 'email-failed')
+      AND split_part(n."dedupeKey", ':', 2) = m.id::text`;
+  const count = await tx.emailMessage.count({ where: { thread: { connectionId } } });
+  // Messages and attachments go with their conversation.
+  await tx.emailThread.deleteMany({ where: { connectionId } });
+  return { count, files: files.map((f) => f.storageKey) };
+}
