@@ -238,7 +238,7 @@ const STAGE_MIX: LeadStageKey[] = [
   'new',
   'qualified',
   'won',
-  'contacted',
+  'not_qualified',
   'meeting',
 ];
 const SOURCE_MIX: SourceKey[] = [
@@ -281,7 +281,7 @@ export function demoLeads(now: Date, count = 72): DemoLead[] {
           : source === 'website'
             ? pick(['search', 'pmax', 'linkedin', null] as const)
             : null;
-    const open = stage !== 'won' && stage !== 'lost';
+    const open = stage !== 'won' && stage !== 'lost' && stage !== 'not_qualified';
     const qualified = path.includes('qualified');
     const organizationIndex = Math.floor(rnd() * ORGANIZATIONS.length);
     return {
