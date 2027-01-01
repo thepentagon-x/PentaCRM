@@ -10,4 +10,8 @@ export const CONVERSION_TONE: Record<ConversionStatus, Tone> = {
   FAILED: 'red',
   REQUIRES_ATTENTION: 'amber',
 };
-export const MILESTONE_LABEL = { QUALIFIED: 'Qualified', CLOSED_WON: 'Closed won' } as const;
+export const MILESTONE_LABEL = {
+  QUALIFIED: 'Qualified',
+  NOT_QUALIFIED: 'Not qualified',
+  CLOSED_WON: 'Closed won',
+} as const;

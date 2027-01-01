@@ -27,6 +27,14 @@ export const LEAD_STAGES = [
   },
   { key: 'won', name: 'Closed Won', color: 'green', category: 'WON', metricKey: null, requiredFields: ['dealValue'] },
   { key: 'lost', name: 'Closed Lost', color: 'red', category: 'LOST', metricKey: null, requiredFields: ['lostReason'] },
+  {
+    key: 'not_qualified',
+    name: 'Not Qualified',
+    color: 'pink',
+    category: 'NOT_QUALIFIED',
+    metricKey: null,
+    requiredFields: [],
+  },
 ] as const;
 export type LeadStageKey = (typeof LEAD_STAGES)[number]['key'];
 
@@ -217,6 +225,7 @@ const PATHS: Record<LeadStageKey, LeadStageKey[]> = {
   meeting: ['new', 'contacted', 'qualified', 'meeting'],
   won: ['new', 'contacted', 'qualified', 'meeting', 'won'],
   lost: ['new', 'contacted', 'lost'],
+  not_qualified: ['new', 'contacted', 'not_qualified'],
 };
 const STAGE_MIX: LeadStageKey[] = [
   'new',
@@ -229,7 +238,7 @@ const STAGE_MIX: LeadStageKey[] = [
   'new',
   'qualified',
   'won',
-  'contacted',
+  'not_qualified',
   'meeting',
 ];
 const SOURCE_MIX: SourceKey[] = [
@@ -272,7 +281,7 @@ export function demoLeads(now: Date, count = 72): DemoLead[] {
           : source === 'website'
             ? pick(['search', 'pmax', 'linkedin', null] as const)
             : null;
-    const open = stage !== 'won' && stage !== 'lost';
+    const open = stage !== 'won' && stage !== 'lost' && stage !== 'not_qualified';
     const qualified = path.includes('qualified');
     const organizationIndex = Math.floor(rnd() * ORGANIZATIONS.length);
     return {

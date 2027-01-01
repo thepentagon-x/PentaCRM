@@ -62,8 +62,13 @@ export async function startConversion(deps: Deps, leadId: string, milestone: Mil
   const to = await target(deps);
   if (!to?.settings.actionIds[milestone]) return null;
   const lead = await deps.db.lead.findUnique({ where: { id: leadId } });
-  const occurredAt = milestone === 'QUALIFIED' ? lead?.qualifiedAt : lead?.wonAt;
-  if (!lead || !occurredAt) return null;
+  if (!lead) return null;
+  const occurredAt = { QUALIFIED: lead.qualifiedAt, NOT_QUALIFIED: lead.notQualifiedAt, CLOSED_WON: lead.wonAt }[
+    milestone
+  ];
+  if (!occurredAt) return null;
+  // Said outright, because Google fills in the action's default value when there is none.
+  const value = milestone === 'NOT_QUALIFIED' ? 0 : lead.dealValue;
   const isDemo = to.row.status === 'DEMO';
   // Invented leads must never teach a real ad account anything.
   if (lead.isDemo && !isDemo) return null;
@@ -77,8 +82,8 @@ export async function startConversion(deps: Deps, leadId: string, milestone: Mil
         conversionActionId: to.settings.actionIds[milestone],
         // When it really happened, however late it is sent.
         occurredAt,
-        value: lead.dealValue,
-        currency: lead.dealValue === null ? null : (lead.currency ?? to.settings.currency),
+        value,
+        currency: value === null ? null : (lead.currency ?? to.settings.currency),
         isDemo,
         nextAttemptAt: nextUpload(to.settings.schedule, new Date(), timezone),
       },

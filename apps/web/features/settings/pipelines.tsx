@@ -42,6 +42,7 @@ const COLORS = Object.keys(tones) as Color[];
 const CATEGORY = {
   OPEN: ['Open', 'Still being worked on'],
   QUALIFIED: ['Qualified', 'Reaching it records a qualified lead conversion'],
+  NOT_QUALIFIED: ['Not qualified', 'Ends the pipeline for a lead that was never right, and records it as a conversion'],
   WON: ['Won', 'Reaching it records a closed won conversion'],
   LOST: ['Lost', 'Ends the pipeline without a sale'],
 } as const;
@@ -222,7 +223,7 @@ function StageDrawer({
         <Field label="Meaning" hint={CATEGORY[form.category][1]}>
           <Select value={form.category} onChange={(e) => set({ category: e.target.value as Stage['category'] })}>
             {Object.entries(CATEGORY)
-              .filter(([key]) => isLead || key !== 'QUALIFIED')
+              .filter(([key]) => isLead || !key.endsWith('QUALIFIED'))
               .map(([key, [label]]) => (
                 <option key={key} value={key}>
                   {label}

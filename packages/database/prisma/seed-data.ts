@@ -252,6 +252,7 @@ export async function seedDemo(db: Db, password: string, now = new Date()): Prom
           meetingAt: reached('meeting'),
           wonAt: reached('won'),
           lostAt: reached('lost'),
+          notQualifiedAt: reached('not_qualified'),
           contactId,
           organizationId: organization?.id,
           isDemo: true,
@@ -349,7 +350,7 @@ export async function seedDemo(db: Db, password: string, now = new Date()): Prom
           });
         }
 
-        const open = p.stage !== 'won' && p.stage !== 'lost';
+        const open = p.stage !== 'won' && p.stage !== 'lost' && p.stage !== 'not_qualified';
         if (owner && open && i % 2 === 0) {
           const title = TASK_TITLES[i % TASK_TITLES.length] ?? 'Follow up';
           const done = i % 14 === 0;
@@ -468,6 +469,7 @@ export async function seedDemo(db: Db, password: string, now = new Date()): Prom
         if (p.gclid) {
           for (const [milestone, at] of [
             ['QUALIFIED', reached('qualified')],
+            ['NOT_QUALIFIED', reached('not_qualified')],
             ['CLOSED_WON', reached('won')],
           ] as const) {
             if (!at) continue;
@@ -478,9 +480,11 @@ export async function seedDemo(db: Db, password: string, now = new Date()): Prom
               leadId: id,
               milestone,
               transactionId: conversionTransactionId(id, milestone),
-              conversionActionId: milestone === 'QUALIFIED' ? '900000001' : '900000002',
+              conversionActionId: { QUALIFIED: '900000001', CLOSED_WON: '900000002', NOT_QUALIFIED: '900000003' }[
+                milestone
+              ],
               occurredAt: at,
-              value: milestone === 'CLOSED_WON' ? p.value : null,
+              value: { QUALIFIED: null, CLOSED_WON: p.value, NOT_QUALIFIED: 0 }[milestone],
               currency: 'USD',
               status: failed ? ConversionStatus.REQUIRES_ATTENTION : ConversionStatus.SUCCEEDED,
               requestId: `demo-${conversionId.slice(0, 8)}`,

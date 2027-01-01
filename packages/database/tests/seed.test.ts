@@ -27,7 +27,7 @@ test('the reset refuses every database but the local demo', () => {
 test('demo data is complete, and a reset gives the same workspace again', async () => {
   const { db } = t;
   await seedBase(db);
-  expect(await db.leadStage.count(), 'the base seed can run twice').toBe(6);
+  expect(await db.leadStage.count(), 'the base seed can run twice').toBe(7);
 
   const first = await seedDemo(db, 'a-long-demo-password');
   expect(first.leads).toBeGreaterThanOrEqual(50);

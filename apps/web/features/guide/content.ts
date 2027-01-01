@@ -971,9 +971,10 @@ export const TOPICS: Topic[] = [
         points: [
           '**Open**: still being worked on.',
           '**Qualified**: a real chance. Reaching it can be reported to Google Ads.',
+          '**Not qualified**: never the right lead, such as spam, a wrong number or another service. It can be reported too, with the value 0.',
           '**Won**: a sale. It can be reported too.',
           '**Lost**: the end without a sale. It asks for a reason.',
-          'Stages for deals have no **Qualified**, but a probability.',
+          'Stages for deals have no **Qualified** or **Not qualified**, but a probability.',
         ],
         tip: 'Under **Counted on the dashboard as** you choose which stage counts as contacted, and which as a site visit or meeting.',
       },
@@ -1171,9 +1172,21 @@ export const TOPICS: Topic[] = [
       {
         id: 'how-conversions',
         title: 'How it works',
-        text: 'When a lead first becomes qualified or is won, the CRM reports it once. Someone who declined the use of their data for ads is never reported. The settings of **Google Ads conversions** decide what happens when nothing is recorded.',
+        text: 'When a lead first becomes qualified or not qualified, or is won, the CRM reports it once. Someone who declined the use of their data for ads is never reported. The settings of **Google Ads conversions** decide what happens when nothing is recorded.',
         permission: 'conversions.view',
         open: { href: '/settings/conversions', label: 'Open conversion uploads' },
+      },
+      {
+        id: 'good-and-bad-leads',
+        title: 'Tell Google which leads are good and bad',
+        text: 'Move a real chance to **Qualified**, and a lead that was never right to **Not Qualified**. Google Ads gets each under its own conversion action.',
+        points: [
+          '**Not Qualified**: spam, a wrong number, or another service or area. It is sent with the value 0.',
+          '**Closed Lost**: a real prospect who did not buy. This is not reported, because the ad did reach the right person.',
+          'Only changes made while Google Ads is connected are reported. What Google has recorded cannot be taken back here.',
+        ],
+        tip: 'In Google Ads, keep the action for **Not Qualified** on **Secondary**. As Primary, Google would look for more leads like these.',
+        permission: 'conversions.view',
       },
       {
         id: 'conversion-states',

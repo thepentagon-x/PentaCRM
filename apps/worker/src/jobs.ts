@@ -26,7 +26,7 @@ import {
 import { ProviderError } from '@pentacrm/connector-sdk';
 import { TRIGGERS } from '@pentacrm/contracts';
 import type { Prisma, Tx } from '@pentacrm/database';
-import { SYSTEM_ACTOR } from '@pentacrm/domain';
+import { SYSTEM_ACTOR, type Milestone } from '@pentacrm/domain';
 import { Queue, UnrecoverableError, Worker, type ConnectionOptions, type Job, type JobsOptions } from 'bullmq';
 import type { Logger } from 'pino';
 
@@ -60,6 +60,7 @@ const ROUTES: Record<string, QueueName | undefined> = {
   'call.requested': 'outbound',
   'webhook.received': 'inbound',
   'lead.qualified': 'conversions',
+  'lead.not_qualified': 'conversions',
   'lead.won': 'conversions',
   'conversion.queued': 'conversions',
   'lead.created': 'ai',
@@ -109,14 +110,15 @@ const ACTIVE_OWNER: Prisma.ConnectorConnectionWhereInput = {
   OR: [{ userId: null }, { user: { status: 'ACTIVE' } }],
 };
 
+const MILESTONES: Record<string, Milestone | undefined> = {
+  'lead.qualified': 'QUALIFIED',
+  'lead.not_qualified': 'NOT_QUALIFIED',
+  'lead.won': 'CLOSED_WON',
+};
 /** A lead event first records the conversion. Everything else about it is kept in its own row. */
 async function conversionJob(deps: Deps, { type, entityId }: EventJob): Promise<void> {
-  const id =
-    type === 'lead.qualified'
-      ? await startConversion(deps, entityId, 'QUALIFIED')
-      : type === 'lead.won'
-        ? await startConversion(deps, entityId, 'CLOSED_WON')
-        : entityId;
+  const milestone = MILESTONES[type];
+  const id = milestone ? await startConversion(deps, entityId, milestone) : entityId;
   if (id) await runConversion(deps, id);
 }
 

@@ -142,9 +142,9 @@ export function StageRail({
   current: RailStage;
   className?: string;
 }) {
-  const steps = stages.filter((s) => s.category !== 'LOST').sort((a, b) => a.position - b.position);
-  const lost = current.category === 'LOST';
-  const reached = lost ? steps.length - 1 : steps.findIndex((s) => s.id === current.id);
+  const ended = (s: RailStage) => s.category === 'LOST' || s.category === 'NOT_QUALIFIED';
+  const steps = stages.filter((s) => !ended(s)).sort((a, b) => a.position - b.position);
+  const reached = ended(current) ? steps.length - 1 : steps.findIndex((s) => s.id === current.id);
   return (
     <span role="img" aria-label={`Stage: ${current.name}`} className={cn('inline-flex w-20 gap-0.5', className)}>
       {steps.map((s, i) => (

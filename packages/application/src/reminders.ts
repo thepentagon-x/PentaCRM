@@ -1,5 +1,5 @@
 /** Due-date reminders, and new leads that nobody has. Run every minute by one worker at a time; safe to repeat. */
-import { SYSTEM_ACTOR } from '@pentacrm/domain';
+import { CLOSED_CATEGORIES, SYSTEM_ACTOR } from '@pentacrm/domain';
 import { addEvent, notify, type Ctx, type Deps } from './context';
 import { OPEN_TASK } from './mappers';
 
@@ -62,7 +62,7 @@ export async function sendReminders(deps: Deps, now = new Date()): Promise<numbe
       followUpRemindedAt: null,
       archivedAt: null,
       ownerId: { not: null },
-      stage: { category: { notIn: ['WON', 'LOST'] } },
+      stage: { category: { notIn: [...CLOSED_CATEGORIES] } },
     },
     orderBy: { followUpAt: 'asc' },
     take: BATCH,

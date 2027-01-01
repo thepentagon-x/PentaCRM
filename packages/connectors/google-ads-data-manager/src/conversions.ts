@@ -94,7 +94,12 @@ const statusAnswer = z.object({
 
 export const conversions: ConversionOperations<Settings> = {
   settings: (c): ConversionSettings => ({
-    actionIds: { QUALIFIED: c.qualifiedActionId, CLOSED_WON: c.wonActionId },
+    // Settings saved before Not qualified existed do not have it.
+    actionIds: {
+      QUALIFIED: c.qualifiedActionId,
+      NOT_QUALIFIED: c.notQualifiedActionId ?? null,
+      CLOSED_WON: c.wonActionId,
+    },
     currency: c.currency,
     consentPolicy: c.consentPolicy,
     schedule: c.schedule,
@@ -170,7 +175,7 @@ export const conversions: ConversionOperations<Settings> = {
 /** Accepts everything and confirms it at the first status check. Contacts nobody. */
 export const demoConversions: ConversionOperations<Settings> = {
   settings: () => ({
-    actionIds: { QUALIFIED: 'demo-qualified', CLOSED_WON: 'demo-won' },
+    actionIds: { QUALIFIED: 'demo-qualified', NOT_QUALIFIED: 'demo-not-qualified', CLOSED_WON: 'demo-won' },
     currency: null,
     consentPolicy: 'require',
     schedule: 'immediately',
