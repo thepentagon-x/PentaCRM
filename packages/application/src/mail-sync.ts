@@ -50,7 +50,7 @@ export async function syncConnection(deps: Deps, id: string): Promise<{ saved: n
         where: { id, status: { in: isDemo ? ['DEMO'] : ['CONNECTED', 'SYNCING', 'ERROR'] } },
         data: { syncCursor: cursor },
       });
-      // Disconnected while reading: stop, and leave what is already saved.
+      // Disconnected while reading: stop. Disconnecting has removed what was saved.
       if (count === 0) return { saved };
     }
     await deps.db.connectorConnection.updateMany({
@@ -140,6 +140,10 @@ async function saveEmailIn(
   isBackfill: boolean,
 ): Promise<boolean> {
   const ctx = system(deps);
+  // Disconnecting waits for this lock and then removes the mail, so nothing can be saved after it.
+  const [mailbox] = await tx.$queryRaw<{ status: string }[]>`
+    SELECT status::text FROM "ConnectorConnection" WHERE id = ${row.id}::uuid FOR SHARE`;
+  if (!mailbox || mailbox.status === 'DISCONNECTED') return false;
   if (email.rfcMessageId) {
     // Sent from the CRM a moment ago, and now seen in the mailbox.
     const ours = await tx.emailMessage.findFirst({
@@ -242,7 +246,7 @@ async function saveEmailIn(
     },
   });
   if (links.leadId || links.contactId)
-    await emailActivity(tx, ctx, thread, inbound ? 'email.received' : 'email.sent', subject, email.sentAt);
+    await emailActivity(tx, ctx, thread, inbound ? 'email.received' : 'email.sent', subject, email.sentAt, message.id);
   if (inbound && !isBackfill) {
     if (links.leadId) {
       const lead = await tx.lead.findUnique({ where: { id: links.leadId } });
@@ -344,7 +348,7 @@ export async function sendQueuedEmail(deps: Deps, messageId: string, attempt: nu
           ...(thread.providerThreadId || taken ? {} : { providerThreadId: sent.threadId, connectionId: mailbox.id }),
         },
       });
-      await emailActivity(tx, { ...deps, actor }, thread, 'email.sent', email.subject, now);
+      await emailActivity(tx, { ...deps, actor }, thread, 'email.sent', email.subject, now, messageId);
     });
   } catch (error) {
     if (!(error instanceof ProviderError)) {

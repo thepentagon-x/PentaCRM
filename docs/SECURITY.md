@@ -44,7 +44,7 @@
 - Secrets typed into the CRM and access to accounts are encrypted with AES-256-GCM (`ENCRYPTION_KEY`), each tied to its own row. The API
   names which secrets are stored and never returns them. Losing the key means connecting again.
 - OAuth uses PKCE and an encrypted state that belongs to one person and lasts ten minutes.
-- Disconnecting erases the access first, then asks the provider to revoke it.
+- Disconnecting erases the access first, then asks the provider to revoke it. For a mailbox it then removes its emails.
 - A mailbox is private to its owner. Email about a lead can also be read by people who can open that lead.
 - Its owner can share it with the team, which needs `connectors.manage` and is logged. The team can then send from it. Mail
   without a lead or deal stays private, and a draft is seen only by its writer.

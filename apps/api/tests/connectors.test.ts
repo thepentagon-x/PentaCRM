@@ -303,6 +303,117 @@ test('disconnecting erases the access and tells Google', async () => {
   expect((await priya('GET', '/connectors/gmail')).body.signIn).toBe('ready');
 });
 
+test('disconnecting a mailbox removes its emails everywhere, and nothing else', async () => {
+  const lead = (await priya('POST', '/leads', { fullName: 'Both', email: 'both@example.org' })).body;
+  await callback(priya, { state: await connect(priya), code: 'c' });
+  const { id } = await mailbox();
+  google.recent = [];
+  await syncConnection(api.deps, id);
+  mail('both', 'Both <both@example.org>', 'To be removed', { file: true });
+  mail('older', 'Both <both@example.org>', 'Older line');
+  mail('fresh', 'Fresh <fresh@example.org>', 'Makes a lead');
+  google.history = ['both', 'older', 'fresh'];
+  await syncConnection(api.deps, id);
+  // Lines from before they named their email.
+  const old = await api.db.emailMessage.findFirstOrThrow({ where: { subject: 'Older line' } });
+  await api.db.activity.updateMany({
+    where: { data: { path: ['refId'], equals: old.id } },
+    data: { data: { detail: 'Older line' } },
+  });
+  // The same email, at the same moment, in a colleague's mailbox.
+  const removed = await api.db.emailMessage.findFirstOrThrow({
+    where: { subject: 'To be removed' },
+    include: { attachments: true },
+  });
+  const other = await api.db.connectorConnection.findFirstOrThrow({
+    where: { connectorKey: 'gmail', userId: await api.userId('tom') },
+  });
+  const kept = await api.db.emailThread.create({
+    data: {
+      connectionId: other.id,
+      subject: 'To be removed',
+      leadId: lead.id,
+      messages: {
+        create: {
+          direction: 'INBOUND',
+          status: 'RECEIVED',
+          fromAddress: 'both@example.org',
+          subject: 'To be removed',
+          sentAt: removed.sentAt,
+        },
+      },
+    },
+    include: { messages: true },
+  });
+  const keptLine = { detail: 'To be removed', refId: kept.messages[0]?.id ?? '' };
+  await api.db.activity.create({
+    data: {
+      type: 'email.received',
+      summary: 'received an email',
+      leadId: lead.id,
+      occurredAt: removed.sentAt ?? undefined,
+      data: keptLine,
+    },
+  });
+  await priya('POST', '/notes', { leadId: lead.id, body: 'A note stays' });
+
+  const lines = () =>
+    api.db.activity.findMany({ where: { leadId: lead.id, type: { startsWith: 'email.' } }, select: { data: true } });
+  const told = () => api.db.notification.count({ where: { type: 'email.received', link: `/leads/${lead.id}` } });
+  const files = async () => {
+    const all: string[] = [];
+    for await (const keys of api.deps.files.olderThan(new Date(Date.now() + 60_000))) all.push(...keys);
+    return all;
+  };
+  const fileKey = removed.attachments[0]?.storageKey;
+  expect(await lines()).toHaveLength(3);
+  expect(await told()).toBe(2);
+  expect(await files()).toContain(fileKey);
+  const count = await api.db.emailMessage.count({ where: { thread: { connectionId: id } } });
+  expect((await priya('GET', '/connectors/gmail')).body.connection.storedEmails).toBe(count);
+
+  expect((await priya('POST', '/connectors/gmail/disconnect')).status).toBe(204);
+  expect(await api.db.emailThread.count({ where: { connectionId: id } })).toBe(0);
+  expect(await api.db.emailMessage.findUnique({ where: { id: removed.id } })).toBeNull();
+  expect(await api.db.attachment.count({ where: { storageKey: fileKey } })).toBe(0);
+  expect(await files()).not.toContain(fileKey);
+  expect(await lines()).toEqual([{ data: keptLine }]);
+  expect(await told()).toBe(0);
+  expect(await api.db.emailThread.count({ where: { id: kept.id } })).toBe(1);
+  expect(await api.db.note.count({ where: { leadId: lead.id } })).toBe(1);
+  expect(await api.db.lead.count({ where: { emailNormalized: 'fresh@example.org' } })).toBe(1);
+  expect(await mailbox()).toMatchObject({ status: 'DISCONNECTED', syncCursor: null });
+  expect((await priya('GET', '/connectors/gmail')).body.connection.storedEmails).toBe(0);
+  const log = await api.db.auditLog.findFirst({
+    where: { action: 'connector.emails_removed', entityId: id },
+    orderBy: { createdAt: 'desc' },
+  });
+  expect(log?.changes).toEqual({ connector: 'gmail', count });
+});
+
+test('a sync that is still reading saves nothing after disconnecting', async () => {
+  await callback(priya, { state: await connect(priya), code: 'c' });
+  const { id } = await mailbox();
+  google.recent = [];
+  await syncConnection(api.deps, id);
+  mail('late', 'Late <late@example.org>', 'Too late', { file: true });
+  google.history = ['late'];
+  const { http } = api.deps;
+  // The mailbox is disconnected while the file of the email is on its way.
+  api.deps.http = async (input, init) => {
+    if (String(input).includes('/attachments/')) await priya('POST', '/connectors/gmail/disconnect');
+    return http(input, init);
+  };
+  try {
+    expect((await syncConnection(api.deps, id)).saved).toBe(0);
+  } finally {
+    api.deps.http = http;
+  }
+  expect(await api.db.emailThread.count({ where: { connectionId: id } })).toBe(0);
+  expect(await api.db.lead.count({ where: { emailNormalized: 'late@example.org' } })).toBe(0);
+  expect((await mailbox()).status).toBe('DISCONNECTED');
+});
+
 test('mail with only a contact stays off the timeline others see', async () => {
   const contact = (await tom('POST', '/contacts', { fullName: 'Shared Contact', email: 'shared@example.org' })).body;
   await callback(priya, { state: await connect(priya), code: 'c' });
@@ -424,10 +535,15 @@ test('a shared mailbox: colleagues answer in it by name, and its other mail stay
 test('turning an account off ends access to its mailbox', async () => {
   await callback(priya, { state: await connect(priya), code: 'c' });
   const { id } = await mailbox();
+  mail('stays', 'Stays <stays@example.org>', 'Stays with the team');
+  google.history = ['stays'];
+  await syncConnection(api.deps, id);
   google.calls.length = 0;
   expect((await admin('PATCH', `/users/${await api.userId('priya')}`, { status: 'DISABLED' })).status).toBe(200);
   expect(await mailbox()).toMatchObject({ status: 'DISCONNECTED', secretsEncrypted: null });
   expect(google.calls.map((c) => c.path)).toEqual(['oauth2.googleapis.com/revoke']);
+  // Unlike disconnecting, this keeps the emails.
+  expect(await api.db.emailThread.count({ where: { connectionId: id, subject: 'Stays with the team' } })).toBe(1);
   // Even if a row were left behind, nothing opens it.
   await api.db.connectorConnection.update({ where: { id }, data: { status: 'CONNECTED' } });
   await expect(syncConnection(api.deps, id)).rejects.toThrow(/turned off/);
