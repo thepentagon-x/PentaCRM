@@ -544,16 +544,23 @@ export async function eraseAccess(tx: Tx, ctx: Ctx, row: ConnectorConnection): P
 export async function disconnect(ctx: Ctx, key: string): Promise<void> {
   const { connector, row } = await ownConnection(ctx, key);
   // First and by itself, so that access ends even if removing the mail fails.
-  const revoke = await ctx.db.$transaction((tx) => eraseAccess(tx, ctx, row));
-  await revoke();
-  if (!connector.capabilities.includes('email')) return;
+  const hasAccess = row.status !== 'DISCONNECTED' || !!row.secretsEncrypted;
+  const revoke = hasAccess ? await ctx.db.$transaction((tx) => eraseAccess(tx, ctx, row)) : null;
+  try {
+    if (connector.capabilities.includes('email')) await removeMail(ctx, key, row.id);
+  } finally {
+    await revoke?.();
+  }
+}
+
+async function removeMail(ctx: Ctx, key: string, id: string): Promise<void> {
   const files = await ctx.db.$transaction(
     async (tx) => {
-      const removed = await removeMailIn(tx, row.id);
+      const removed = await removeMailIn(tx, id);
       // Connecting again reads the recent mail from the beginning.
-      await tx.connectorConnection.update({ where: { id: row.id }, data: { syncCursor: null } });
+      await tx.connectorConnection.update({ where: { id }, data: { syncCursor: null } });
       if (removed.count > 0)
-        await addAudit(tx, ctx, 'connector.emails_removed', row.id, { connector: key, count: removed.count });
+        await addAudit(tx, ctx, 'connector.emails_removed', id, { connector: key, count: removed.count });
       return removed.files;
     },
     // A full mailbox takes longer than the usual five seconds.

@@ -391,6 +391,34 @@ test('disconnecting a mailbox removes its emails everywhere, and nothing else', 
   expect(log?.changes).toEqual({ connector: 'gmail', count });
 });
 
+test('mail left by an earlier disconnect can still be removed, once', async () => {
+  const lead = (await priya('POST', '/leads', { fullName: 'Left', email: 'left@example.org' })).body;
+  await callback(priya, { state: await connect(priya), code: 'c' });
+  const { id } = await mailbox();
+  mail('left', 'Left <left@example.org>', 'Left behind', { file: true });
+  google.recent = ['left'];
+  await syncConnection(api.deps, id);
+  // As an older version left it: no access, a line that does not name its email, and all the mail.
+  await api.db.activity.updateMany({
+    where: { leadId: lead.id, type: 'email.received' },
+    data: { data: { detail: 'Left behind' } },
+  });
+  await api.db.connectorConnection.update({ where: { id }, data: { status: 'DISCONNECTED', secretsEncrypted: null } });
+  const ended = () => api.db.auditLog.count({ where: { action: 'connector.disconnected', entityId: id } });
+  const before = await ended();
+  expect((await priya('GET', '/connectors/gmail')).body.connection).toMatchObject({
+    status: 'DISCONNECTED',
+    storedEmails: 1,
+  });
+  google.calls.length = 0;
+  for (let i = 0; i < 2; i++) expect((await priya('POST', '/connectors/gmail/disconnect')).status).toBe(204);
+  expect(google.calls).toEqual([]);
+  expect(await ended()).toBe(before);
+  expect(await api.db.emailThread.count({ where: { connectionId: id } })).toBe(0);
+  expect(await api.db.activity.count({ where: { leadId: lead.id, type: 'email.received' } })).toBe(0);
+  expect((await priya('GET', '/connectors/gmail')).body.connection.storedEmails).toBe(0);
+});
+
 test('a sync that is still reading saves nothing after disconnecting', async () => {
   await callback(priya, { state: await connect(priya), code: 'c' });
   const { id } = await mailbox();
